@@ -1,0 +1,49 @@
+/* CollapsibleColumn */
+.gu-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  min-width: 0;
+}
+
+.gu-col-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 26px;
+  padding: 0 2px 0 4px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--pv-text-3);
+}
+
+.gu-col.right .gu-col-h {
+  flex-direction: row-reverse;
+}
+
+.gu-col-toggle {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--pv-line);
+  border-radius: 50%;
+  background: none;
+  color: var(--pv-text-2);
+  cursor: pointer;
+}
+
+.gu-col-toggle:hover {
+  background: rgb(255 255 255 / .08);
+  color: var(--pv-text);
+}
+
+.gu-col.collapsed .gu-col-title {
+  display: none;
+}
+
+.gu-col.collapsed .gu-col-h {
+  justify-content: center;
+}

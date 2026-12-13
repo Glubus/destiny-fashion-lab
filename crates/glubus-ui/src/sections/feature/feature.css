@@ -1,0 +1,50 @@
+/* feature and more: a landing page's feature, and the link with its arrow. */
+.home-feature {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: center;
+  gap: clamp(32px, 6vw, 80px);
+}
+
+.home-feature.flip {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+}
+
+.home-feature.flip .feature-copy {
+  order: 2;
+}
+
+.feature-copy {
+  display: grid;
+  gap: 18px;
+  justify-items: start;
+}
+
+.feature-kicker {
+  color: var(--pv-accent);
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: .01em;
+}
+
+.feature-copy > p:not(.feature-kicker):not(.feature-links), .themes-copy > p:not(.feature-kicker):not(.feature-links) {
+  color: var(--pv-text-2);
+  font-size: 18px;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.feature-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+@media (max-width: 900px) {
+  .home-feature, .home-feature.flip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-feature.flip .feature-copy {
+    order: 0;
+  }
+}

@@ -1,0 +1,41 @@
+/* RankRow: the number and the name of a row of a ranking. */
+.board-rank {
+  color: var(--pv-text-3);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.board-card li:nth-child(1) .board-rank {
+  color: #ffd84d;
+}
+
+.board-card li:nth-child(2) .board-rank {
+  color: #d6dbe4;
+}
+
+.board-card li:nth-child(3) .board-rank {
+  color: #ff9f40;
+}
+
+.board-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--pv-text);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.board-name:hover {
+  text-decoration: underline;
+}
+
+.board-name .flag {
+  flex: none;
+  border-radius: 2px;
+}

@@ -1,0 +1,20 @@
+.menu-toggle {
+  min-height: 40px;
+  padding: 0 14px 0 12px;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  font: 500 14px/1 var(--pv-font-ui);
+  letter-spacing: 0;
+  color: var(--pv-text);
+}
+
+.menu-toggle:hover {
+  color: var(--pv-text);
+  background: color-mix(in srgb, var(--pv-text) 7%, transparent);
+}
+
+.menu-toggle[aria-expanded="true"] {
+  color: var(--pv-text);
+  background: color-mix(in srgb, var(--pv-text) 10%, transparent);
+}

@@ -1,0 +1,14 @@
+/* RatingRange */
+.gu-range {
+  display: inline-flex;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / .5);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gu-range-dash {
+  color: rgb(255 255 255 / .7);
+}

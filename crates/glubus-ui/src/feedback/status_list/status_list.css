@@ -1,0 +1,82 @@
+/* StatusList */
+.gu-status {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+}
+
+.gu-status-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 8px;
+  align-items: baseline;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--pv-text) 4%, transparent);
+}
+
+.gu-status-label {
+  display: grid;
+  gap: 1px;
+  color: var(--pv-text);
+}
+
+.gu-status-value {
+  color: var(--pv-text-3);
+  font-size: 11.5px;
+}
+
+.gu-status-state {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+
+.gu-status-waiting {
+  opacity: .55;
+}
+
+.gu-status-waiting .gu-status-state {
+  color: var(--pv-text-3);
+}
+
+.gu-status-working {
+  box-shadow: inset 0 0 0 1px var(--pv-accent);
+}
+
+.gu-status-working .gu-status-state {
+  color: var(--pv-accent);
+  animation: gu-status-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes gu-status-pulse {
+  50% {
+    opacity: .35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gu-status-working .gu-status-state {
+    animation: none;
+  }
+}
+
+.gu-status-done .gu-status-state {
+  color: #34d399;
+}
+
+.gu-status-same .gu-status-state {
+  color: var(--pv-text-3);
+}
+
+.gu-status-skipped .gu-status-state {
+  color: #ffb4c0;
+}
+
+.gu-status-detail {
+  grid-column: 1 / -1;
+  color: var(--pv-text-3);
+}

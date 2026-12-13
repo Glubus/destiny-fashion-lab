@@ -1,0 +1,11 @@
+/* SortControl */
+.gu-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gu-sort-label {
+  color: var(--pv-text-3);
+  font-size: 13px;
+}

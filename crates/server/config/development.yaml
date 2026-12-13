@@ -1,0 +1,101 @@
+# Loco configuration file documentation
+
+# Application logging configuration
+logger:
+  # Enable or disable logging.
+  enable: true
+  # Enable pretty backtrace (sets RUST_BACKTRACE=1)
+  pretty_backtrace: true
+  # Log level, options: trace, debug, info, warn or error.
+  level: <%= get_env(name="LOG_LEVEL", default="debug") %>
+  # Define the logging format. options: compact, pretty or json
+  format: compact
+  # By default the logger has filtering only logs that came from your code or logs that came from `loco` framework. to see all third party libraries
+  # Uncomment the line below to override to see all third party libraries you can enable this config and override the logger filters.
+  # override_filter: trace
+
+# Web server configuration
+server:
+  # Port on which the server will listen. the server binding is 0.0.0.0:{PORT}
+  # Every Loco app defaults to 5150, so a second one on this machine will
+  # collide. Override without editing this file: `PORT=5151 cargo loco start`.
+  port: <%= get_env(name="PORT", default="5150") %>
+  # Binding for the server (which interface to bind to)
+  binding: <%= get_env(name="BINDING", default="localhost") %>
+  # The UI hostname or IP address that mailers will point to.
+  host: http://localhost
+  # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
+  middlewares:
+    # Loco's request logger writes the full URL, query string included
+    # (the OAuth `code` and `state`). `app.rs` logs method, path, status
+    # and latency instead.
+    logger:
+      enable: false
+
+# Worker Configuration
+workers:
+  # specifies the worker mode. Options:
+  #   - BackgroundQueue - Workers operate asynchronously in the background, processing queued.
+  #   - ForegroundBlocking - Workers operate in the foreground and block until tasks are completed.
+  #   - BackgroundAsync - Workers operate asynchronously in the background, processing tasks with async capabilities.
+  mode: BackgroundAsync
+
+  
+
+# Database Configuration
+database:
+  # Database connection URI
+  uri: <%= get_env(name="DATABASE_URL", default="sqlite://server_development.sqlite?mode=rwc") %>
+  # When enabled, the sql query will be logged.
+  enable_logging: <%= get_env(name="DB_LOGGING", default="false") %>
+  # Set the timeout duration when acquiring a connection.
+  connect_timeout: <%= get_env(name="DB_CONNECT_TIMEOUT", default="500") %>
+  # Set the idle duration before closing a connection.
+  idle_timeout: <%= get_env(name="DB_IDLE_TIMEOUT", default="500") %>
+  # Minimum number of connections for a pool.
+  min_connections: <%= get_env(name="DB_MIN_CONNECTIONS", default="1") %>
+  # Maximum number of connections for a pool. One for SQLite: it has a single
+  # writer, and a second pooled connection only waits on `busy_timeout`.
+  max_connections: <%= get_env(name="DB_MAX_CONNECTIONS", default="1") %>
+  # Run migration up when application loaded
+  auto_migrate: true
+  # Truncate database when application loaded. This is a dangerous operation, make sure that you using this flag only on dev environments or test mode
+  dangerously_truncate: false
+  # Recreating schema when application loaded.  This is a dangerous operation, make sure that you using this flag only on dev environments or test mode
+  dangerously_recreate: false
+
+# Application settings (crate::settings::Settings)
+settings:
+  # Encrypts the Bungie tokens of the sessions at rest: 32 random bytes,
+  # base64 (`openssl rand -base64 32`). This default is public: development only.
+  token_key: "<%= get_env(name="TOKEN_KEY", default="ZGV2LW9ubHktZml4ZWQta2V5LW5vdC1hLXNlY3JldCE=") %>"
+  bungie_base_url: <%= get_env(name="BUNGIE_BASE_URL", default="https://www.bungie.net") %>
+  # Bungie.net OAuth application (https://www.bungie.net/en/Application). Sign-in is off while one is empty.
+  bungie:
+    api_key: "<%= get_env(name="BUNGIE_API_KEY", default="") %>"
+    client_id: "<%= get_env(name="BUNGIE_CLIENT_ID", default="") %>"
+    client_secret: "<%= get_env(name="BUNGIE_CLIENT_SECRET", default="") %>"
+  # Cookies are marked Secure: on where the site is served over HTTPS.
+  secure_cookies: false
+  # Outfits are saved signed in only. Creations per account: `burst` at once,
+  # then one every `replenish_seconds`; at most `max_per_account` stored.
+  outfit_rate:
+    replenish_seconds: 6
+    burst: 10
+    max_per_account: 200
+  # Output of `cargo leptos build` (run at the workspace root).
+  site:
+    root: <%= get_env(name="SITE_ROOT", default="../../target/site") %>
+    public_url: <%= get_env(name="PUBLIC_URL", default="http://localhost:5150") %>
+  # Copies of the Bungie CDN files the viewer downloads.
+  cdn_cache:
+    dir: <%= get_env(name="CDN_CACHE_DIR", default="storage/cdn") %>
+
+# Recurring jobs (`cargo loco scheduler`). Times are UTC; Bungie ships new
+# manifests at the 17:00 UTC reset.
+scheduler:
+  output: stdout
+  jobs:
+    import_manifest:
+      run: "import_manifest"
+      schedule: "0 30 17 * * *"

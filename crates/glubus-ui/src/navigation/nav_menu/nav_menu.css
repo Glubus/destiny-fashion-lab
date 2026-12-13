@@ -1,0 +1,76 @@
+.site-nav ul {
+  gap: 2px;
+}
+
+.site-nav a {
+  position: relative;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  box-shadow: none;
+  font: 500 14px/1 var(--pv-font-ui);
+  letter-spacing: 0;
+  color: var(--pv-text-2);
+  transition: color var(--pv-dur-2) var(--pv-ease), background-color var(--pv-dur-2) var(--pv-ease);
+}
+
+.site-nav a:hover {
+  color: var(--pv-text);
+  background: color-mix(in srgb, var(--pv-text) 7%, transparent);
+}
+
+.site-nav a:active {
+  background: color-mix(in srgb, var(--pv-text) 4%, transparent);
+}
+
+.site-nav a[aria-current="page"] {
+  color: var(--pv-text);
+  box-shadow: none;
+}
+
+.site-nav a[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -10px;
+  width: 16px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--pv-accent);
+  transform: translateX(-50%);
+}
+
+@media (min-width: 760px) and (max-width: 1099px) {
+  .site-nav a {
+    padding: 0 9px;
+  }
+}
+@media (max-width: 759px) {
+  /* Opaque: a blur inside the header's own blur shows the page through (a backdrop filter does not nest). */
+  .site-nav.open {
+    background: var(--pv-bg);
+    box-shadow: 0 24px 48px rgb(0 0 0 / .5);
+  }
+  .site-nav.open ul {
+    gap: 0;
+    padding: 4px 20px 20px;
+  }
+  .site-nav.open li + li {
+    border-top: 1px solid var(--pv-line);
+  }
+  .site-nav.open a {
+    min-height: 52px;
+    padding: 0 4px;
+    border-radius: 0;
+    font-size: 17px;
+    color: var(--pv-text);
+  }
+  .site-nav.open a:not(.nav-download):hover {
+    background: none;
+    color: var(--pv-accent);
+  }
+  .site-nav.open li:has(> .nav-download) {
+    padding: 16px 0 8px;
+    border-top: 0;
+  }
+}

@@ -1,0 +1,88 @@
+/* The pages: landing, gallery, API. Written on the Slate tokens (`--pv-*`) and GlubusUI's components. */
+
+.page-status {
+  padding: 32px 0;
+  color: var(--pv-text-3);
+  text-align: center;
+}
+
+/* One grid of outfit cards, on the landing and in the gallery. */
+.outfit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  gap: 20px;
+}
+
+/* ---- landing ---- */
+/* The same column as the gallery. The hero's glow is as wide as the window, so the route clips what overflows sideways. */
+.page.home {
+  max-width: 1280px;
+  gap: clamp(40px, 5vw, 72px);
+  padding: 0 20px clamp(48px, 6vw, 88px);
+}
+
+.route:has(> .page.home) {
+  overflow-x: clip;
+}
+
+@media (max-width: 560px) {
+  .page.home {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+/* ---- gallery ---- */
+.page.gallery {
+  padding-top: 28px;
+  padding-left: 20px;
+  padding-right: 20px;
+}
+
+.page.gallery {
+  max-width: 1280px;
+  gap: 24px;
+}
+
+.gallery-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.gallery-head h1 {
+  font: 600 32px/1.1 var(--pv-font-display);
+  letter-spacing: var(--pv-title-ls);
+}
+
+.gallery-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--pv-line);
+}
+
+/* ---- /loadouts: the characters to switch between, the chosen one's grid of cards ---- */
+.loadouts-switch {
+  margin-bottom: 18px;
+}
+
+.loadouts-switch.single {
+  max-width: 460px;
+}
+
+.loadout-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.loadout-none {
+  margin: 12px 0 0;
+  color: var(--pv-text-3);
+  font-size: 14px;
+}

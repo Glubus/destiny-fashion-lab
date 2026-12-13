@@ -1,0 +1,128 @@
+/* UserMenu: the signed-in user's button and the panel under it. */
+.gu-user {
+  position: relative;
+}
+
+.gu-user-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  max-width: 240px;
+  padding: 0 12px 0 5px;
+  border: 1px solid var(--pv-line);
+  border-radius: 999px;
+  background: rgb(255 255 255 / .03);
+  color: var(--pv-text);
+  font: 550 14px/1 var(--pv-font-ui);
+  cursor: pointer;
+}
+
+.gu-user-button:hover, .gu-user-button[aria-expanded="true"] {
+  border-color: var(--pv-border-strong);
+  background: rgb(255 255 255 / .08);
+}
+
+.gu-user-initial {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #f1b66a, #e0674f);
+  color: var(--pv-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.gu-user-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gu-user-chevron {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--pv-text-3);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.gu-user-panel {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 360px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 90px);
+  overflow-y: auto;
+  padding: 14px;
+  border: 1px solid var(--pv-border-strong);
+  border-radius: 12px;
+  background: var(--pv-plate-raised);
+  box-shadow: var(--pv-shadow-3);
+}
+
+.gu-user-panel[hidden] {
+  display: none;
+}
+
+.gu-user-links {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.gu-user-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border: 1px solid var(--pv-line);
+  border-radius: 8px;
+  background: rgb(255 255 255 / .03);
+  color: var(--pv-text);
+  font: 600 14px/1 var(--pv-font-ui);
+  text-decoration: none;
+}
+
+.gu-user-link:hover {
+  border-color: var(--pv-border-strong);
+  background: rgb(255 255 255 / .07);
+  color: var(--pv-text);
+}
+
+.gu-user-link svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--pv-text-3);
+}
+
+.gu-user-action {
+  width: 100%;
+  margin-top: 12px;
+  padding: 9px 12px;
+  border: 1px solid var(--pv-line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pv-text-2);
+  font: 550 14px/1 var(--pv-font-ui);
+  cursor: pointer;
+}
+
+.gu-user-action:hover {
+  border-color: var(--pv-border-strong);
+  background: rgb(255 255 255 / .06);
+  color: var(--pv-text);
+}

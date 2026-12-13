@@ -1,0 +1,12 @@
+.board-filters .board-count {
+  margin: 0 0 0 auto;
+  color: var(--pv-text-3);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .board-filters .board-count {
+    margin-left: 0;
+  }
+}

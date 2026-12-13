@@ -1,0 +1,34 @@
+/* Page: the width, the gap and the headings of a page of the site. */
+/* The pages drawn in the home page's manner: a centred
+title in the display face, then plates with soft corners; the buttons, steps and arrow links are the home page's own (`home.css`). */
+.page {
+  display: grid;
+  gap: clamp(44px, 6vw, 80px);
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: clamp(24px, 4vw, 56px) 0 clamp(64px, 8vw, 104px);
+}
+
+.page > * {
+  min-width: 0;
+}
+
+.page h1, .page h2, .page h3 {
+  margin: 0;
+  font-family: var(--pv-font-display);
+  text-transform: none;
+  letter-spacing: -.02em;
+  color: var(--pv-text);
+}
+
+.page p {
+  margin: 0;
+}
+
+.page code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / .06);
+  font: .92em var(--pv-font-mono);
+}

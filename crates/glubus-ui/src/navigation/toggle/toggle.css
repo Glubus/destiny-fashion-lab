@@ -1,0 +1,47 @@
+/* Toggle: an on/off filter. */
+.gu-toggle {
+  display: inline-flex;
+  align-items: center;
+  align-self: start;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px 0 8px;
+  border: 1px solid var(--pv-line);
+  border-radius: 999px;
+  background: rgb(0 0 0 / .28);
+  color: var(--pv-text-2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.gu-toggle:hover {
+  color: var(--pv-text);
+}
+
+.gu-toggle:focus-visible {
+  outline: 2px solid var(--pv-accent);
+  outline-offset: 2px;
+}
+
+.gu-toggle-box {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid rgb(255 255 255 / .3);
+  border-radius: 4px;
+}
+
+.gu-toggle[aria-pressed="true"] {
+  border-color: var(--pv-accent);
+  color: var(--pv-text);
+}
+
+.gu-toggle[aria-pressed="true"] .gu-toggle-box {
+  border-color: var(--pv-accent);
+  background: var(--pv-accent);
+  color: var(--pv-ink);
+}

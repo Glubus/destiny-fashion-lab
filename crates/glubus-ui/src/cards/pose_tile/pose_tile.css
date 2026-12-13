@@ -1,0 +1,89 @@
+/* PoseTile: a stick figure over its name. */
+.gu-pose {
+  display: grid;
+  grid-template-rows: auto auto;
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 4px 7px;
+  border: 1px solid rgb(255 255 255 / .12);
+  border-radius: 10px;
+  background: #1a1d24;
+  color: var(--pv-text-2);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color .16s, box-shadow .16s, color .16s;
+}
+
+.gu-pose:hover {
+  border-color: rgb(255 255 255 / .38);
+  color: var(--pv-text);
+}
+
+.gu-pose:focus-visible {
+  outline: 2px solid var(--pv-accent);
+  outline-offset: 2px;
+}
+
+.gu-pose.on {
+  border-color: var(--pv-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pv-accent) 45%, transparent);
+  color: var(--pv-text);
+}
+
+.gu-pose-figure {
+  width: 100%;
+  max-width: 52px;
+  aspect-ratio: 64 / 88;
+  fill: currentColor;
+  stroke: currentColor;
+}
+
+.gu-pose-figure path {
+  fill: none;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.gu-pose-figure circle {
+  stroke: none;
+}
+
+.gu-pose.on .gu-pose-figure {
+  color: var(--pv-accent);
+}
+
+.gu-pose.playing .gu-pose-figure {
+  animation: gu-pose-sway 1.6s ease-in-out infinite;
+}
+
+@keyframes gu-pose-sway {
+  50% {
+    transform: translateY(-2px) rotate(2deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gu-pose.playing .gu-pose-figure {
+    animation: none;
+  }
+}
+
+.gu-pose-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.25;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gu-pose.on .gu-pose-name {
+  font-weight: 600;
+}
+
+.gu-col.collapsed .gu-pose-name {
+  display: none;
+}

@@ -1,0 +1,29 @@
+/* PageHero */
+.page-hero {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.page-hero h1 {
+  font-size: clamp(36px, 5vw, 60px);
+  font-weight: 650;
+  line-height: 1.05;
+  letter-spacing: -.035em;
+}
+
+.page-hero > p {
+  max-width: 40em;
+  color: var(--pv-text-2);
+  font-size: clamp(17px, 1.5vw, 19px);
+  line-height: 1.5;
+}
+
+/* ---- Weekly challenge ---- */
+.page-hero > .page-kicker {
+  color: var(--pv-accent);
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: .02em;
+}

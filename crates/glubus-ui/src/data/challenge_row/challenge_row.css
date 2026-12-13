@@ -1,0 +1,55 @@
+/* ChallengeRow: a map of the week in a BoardCard. */
+.challenge-card li {
+  grid-template-columns: 70px minmax(0, 1fr) auto;
+}
+
+.challenge-section {
+  justify-self: start;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  background: rgb(255 255 255 / .06);
+  color: var(--pv-text-2);
+}
+
+.challenge-section[data-section="easy"] {
+  color: #7be08a;
+  background: rgb(123 224 138 / .12);
+}
+
+.challenge-section[data-section="medium"] {
+  color: #ffd84d;
+  background: rgb(255 216 77 / .12);
+}
+
+.challenge-section[data-section="hard"] {
+  color: #ff7a8a;
+  background: rgb(255 122 138 / .12);
+}
+
+.challenge-map {
+  display: grid;
+  min-width: 0;
+}
+
+.challenge-map b, .challenge-map small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.challenge-map b {
+  color: var(--pv-text);
+  font-weight: 600;
+}
+
+.challenge-map small {
+  color: var(--pv-text-3);
+  font-size: 12px;
+}
+
+.challenge-msd {
+  font-variant-numeric: tabular-nums;
+  color: var(--pv-text);
+}

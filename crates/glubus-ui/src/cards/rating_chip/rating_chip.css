@@ -1,0 +1,45 @@
+/* Chips and RatingChip. */
+.gu-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gu-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--chip) 70%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--chip) 16%, rgb(0 0 0 / .5));
+  color: var(--chip);
+  font-size: 11px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 8px color-mix(in srgb, var(--chip) 60%, transparent);
+}
+
+.gu-chip.dim {
+  opacity: .78;
+  text-shadow: none;
+}
+
+.gu-seg {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 6px;
+}
+
+.gu-seg + .gu-seg {
+  border-left: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+  background: rgb(255 255 255 / .07);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  font-size: 10px;
+}

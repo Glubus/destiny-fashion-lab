@@ -1,0 +1,180 @@
+//! A small catalog for request tests.
+
+use sea_orm::DatabaseConnection;
+use serde_json::json;
+use server::models::{
+    items::{Class, Entry, Kind, Placement, Slot},
+    manifest_imports,
+};
+
+pub const TITAN_EXOTIC_HELMET: u32 = 1001;
+pub const TITAN_HELMET: u32 = 1002;
+pub const HUNTER_HELMET: u32 = 1003;
+pub const TITAN_ARMS: u32 = 1004;
+pub const TITAN_EXOTIC_HELMET_ORNAMENT: u32 = 2001;
+pub const SHARED_HELMET_ORNAMENT: u32 = 2002;
+pub const TITAN_ARMS_ORNAMENT: u32 = 2003;
+pub const HUNTER_HELMET_ORNAMENT: u32 = 2004;
+pub const SHADER: u32 = 3001;
+pub const WEAPON: u32 = 4001;
+/// A newer copy of `TITAN_ARMS`: same name, class, slot and geometry.
+pub const REISSUED_ARMS: u32 = 1005;
+
+/// Where the exotic helmet comes from.
+pub const EXOTIC_HELMET_SOURCE: &str = "Raid: Vault of Glass";
+
+fn entry(
+    hash: u32,
+    name: &str,
+    kind: Kind,
+    class: Option<Class>,
+    slot: Option<Slot>,
+    exotic: bool,
+) -> Entry {
+    Entry {
+        hash,
+        placement: Placement {
+            kind,
+            class,
+            slot,
+            exotic,
+        },
+        name: name.to_owned(),
+        icon: Some(format!("/icons/{hash}.jpg")),
+        season: None,
+        collectible_hash: None,
+        source: (hash == TITAN_EXOTIC_HELMET).then(|| EXOTIC_HELMET_SOURCE.to_owned()),
+        asset: json!({ "gear": [format!("{hash}.js")], "content": [] }),
+        dye_slots: [(hash + 10_000, 0)].into(),
+    }
+}
+
+pub async fn seed_catalog(db: &DatabaseConnection) {
+    use Kind::{Armor, Ornament, Shader, Weapon};
+    let titan = Some(Class::Titan);
+    let hunter = Some(Class::Hunter);
+    let helmet = Some(Slot::Helmet);
+    let arms = Some(Slot::Arms);
+    let entries = vec![
+        entry(
+            TITAN_EXOTIC_HELMET,
+            "Helm of Saint-14",
+            Armor,
+            titan,
+            helmet,
+            true,
+        ),
+        entry(TITAN_HELMET, "Iron Will Helm", Armor, titan, helmet, false),
+        entry(HUNTER_HELMET, "Wing Hood", Armor, hunter, helmet, false),
+        entry(TITAN_ARMS, "Plate Gauntlets", Armor, titan, arms, false),
+        entry(
+            TITAN_EXOTIC_HELMET_ORNAMENT,
+            "Frosted Retinue",
+            Ornament,
+            titan,
+            helmet,
+            true,
+        ),
+        entry(
+            SHARED_HELMET_ORNAMENT,
+            "Glacial Crown",
+            Ornament,
+            None,
+            helmet,
+            false,
+        ),
+        entry(
+            TITAN_ARMS_ORNAMENT,
+            "Iron Gauntlets Ornament",
+            Ornament,
+            titan,
+            arms,
+            false,
+        ),
+        entry(
+            HUNTER_HELMET_ORNAMENT,
+            "Hunter Hood Ornament",
+            Ornament,
+            hunter,
+            helmet,
+            false,
+        ),
+        entry(SHADER, "Iron Battalion", Shader, None, None, false),
+        entry(WEAPON, "Choir of One", Weapon, None, None, true),
+    ];
+    manifest_imports::Model::import(db, "fixture", entries)
+        .await
+        .expect("fixture catalog imports");
+}
+
+/// Adds a reissue of the titan gauntlets (`REISSUED_ARMS`, season 1, so it
+/// is the look's representative) to the catalog, and gives the shared
+/// helmet ornament and the titan helmet a collectible each.
+pub async fn seed_reissue_and_collectibles(
+    db: &DatabaseConnection,
+    shared_ornament: u32,
+    titan_helmet: u32,
+) {
+    use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter};
+    use server::models::items;
+
+    let mut reissue = entry(
+        REISSUED_ARMS,
+        "Plate Gauntlets",
+        Kind::Armor,
+        Some(Class::Titan),
+        Some(Slot::Arms),
+        false,
+    );
+    reissue.season = Some(1);
+    items::ActiveModel::from(reissue)
+        .insert(db)
+        .await
+        .expect("reissue inserts");
+    for (hash, collectible) in [
+        (SHARED_HELMET_ORNAMENT, shared_ornament),
+        (TITAN_HELMET, titan_helmet),
+    ] {
+        items::Entity::update_many()
+            .col_expr(
+                items::Column::CollectibleHash,
+                sea_orm::sea_query::Expr::value(i64::from(collectible)),
+            )
+            .filter(items::Column::Hash.eq(i64::from(hash)))
+            .exec(db)
+            .await
+            .expect("collectible set");
+    }
+}
+
+/// A WebP file's header, what the server checks read: the RIFF header,
+/// then a lossless (`VP8L`) chunk holding only the size. `padding` bytes
+/// of metadata come after, to make the file larger. It is not a picture a
+/// viewer could show, which the server never asks for.
+pub fn webp(width: u32, height: u32, padding: usize) -> Vec<u8> {
+    fn chunk(tag: &[u8; 4], data: &[u8]) -> Vec<u8> {
+        let mut chunk = tag.to_vec();
+        chunk.extend(u32::try_from(data.len()).expect("small").to_le_bytes());
+        chunk.extend(data);
+        if data.len() % 2 == 1 {
+            chunk.push(0);
+        }
+        chunk
+    }
+    // Signature, then width - 1 and height - 1 on 14 bits each.
+    let mut lossless = vec![0x2F];
+    lossless.extend(((width - 1) | ((height - 1) << 14)).to_le_bytes());
+    let mut chunks = chunk(b"VP8L", &lossless);
+    if padding > 0 {
+        chunks.extend(chunk(b"XMP ", &vec![b'x'; padding]));
+    }
+    let mut bytes = b"RIFF".to_vec();
+    bytes.extend(
+        u32::try_from(chunks.len() + 4)
+            .expect("small")
+            .to_le_bytes(),
+    );
+    bytes.extend(b"WEBP");
+    bytes.extend(chunks);
+    bytes
+}

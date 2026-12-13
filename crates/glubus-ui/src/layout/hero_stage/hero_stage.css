@@ -1,0 +1,223 @@
+/* HeroStage: the top of a landing page. Its words on one side, what goes with them (`aside`) on the other, over a glow that bleeds to both edges of the window and fades out. */
+.gu-hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(32px, 5vw, 72px);
+  padding: clamp(32px, 5vw, 72px) 0 clamp(8px, 2vw, 24px);
+}
+
+/* The glow is as wide as the window (the page clips the sideways overflow) and fades to nothing on every side: no edge to see. */
+.gu-hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: -72px;
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+  background:
+    radial-gradient(48% 80% at 74% 28%, color-mix(in srgb, var(--pv-accent) 20%, transparent), transparent 72%),
+    radial-gradient(36% 64% at 16% 78%, color-mix(in srgb, var(--pv-accent-2) 9%, transparent), transparent 72%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent);
+  mask-image: linear-gradient(to bottom, #000 45%, transparent);
+  pointer-events: none;
+}
+
+.gu-hero-copy {
+  display: grid;
+  justify-items: start;
+  gap: 18px;
+}
+
+.gu-hero-kicker {
+  color: var(--pv-accent);
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.gu-hero h1 {
+  font: 650 clamp(38px, 5.2vw, 68px) / 1.03 var(--pv-font-display);
+  letter-spacing: var(--pv-hero-ls);
+}
+
+.gu-hero-lead {
+  max-width: 30em;
+  color: var(--pv-text-2);
+  font-size: clamp(17px, 1.5vw, 19px);
+  line-height: 1.55;
+}
+
+.gu-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.gu-hero-aside {
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  animation: gu-hero-in .4s ease both;
+}
+
+@keyframes gu-hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gu-hero-aside {
+    animation: none;
+  }
+}
+
+/* HeroPanel: a titled plate in the aside. */
+.gu-hero-panel {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--pv-line);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--pv-plate) 82%, transparent);
+  box-shadow: var(--pv-shadow-3);
+  backdrop-filter: blur(10px);
+}
+
+.gu-hero-panel > h2 {
+  color: var(--pv-text-2);
+  font: 600 15px var(--pv-font-display);
+  letter-spacing: .01em;
+}
+
+/* HeroFigure: an outfit's picture, cropped to its guardian, with its name under it. */
+.gu-hero-figure {
+  display: grid;
+  grid-template-rows: auto auto;
+  overflow: hidden;
+  border: 1px solid var(--pv-line);
+  border-radius: 18px;
+  background: var(--pv-plate);
+  box-shadow: var(--pv-shadow-3);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color .15s;
+}
+
+.gu-hero-figure:hover {
+  border-color: var(--pv-accent);
+}
+
+.gu-hero-figure:focus-visible {
+  outline: 2px solid var(--pv-accent);
+  outline-offset: 3px;
+}
+
+.gu-hero-figure img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  background: var(--pv-plate-raised);
+  transition: transform .4s;
+}
+
+.gu-hero-figure:hover img {
+  transform: scale(1.03);
+}
+
+.gu-hero-figure-caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+}
+
+.gu-hero-figure-caption b {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gu-hero-figure-caption span {
+  flex: none;
+  color: var(--pv-accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* HeroSteps: what the site does, in three short numbered lines. */
+.gu-hero-steps {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: gu-step;
+}
+
+.gu-hero-steps li {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: center;
+  counter-increment: gu-step;
+}
+
+.gu-hero-steps li::before {
+  content: counter(gu-step);
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--pv-accent) 18%, transparent);
+  color: var(--pv-accent);
+  font-weight: 650;
+}
+
+.gu-hero-steps b {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.gu-hero-steps span {
+  color: var(--pv-text-3);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+@media (max-width: 900px) {
+  .gu-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+}
+
+@media (max-width: 560px) {
+  .gu-hero-panel {
+    padding: 14px;
+    border-radius: 14px;
+  }
+
+  .gu-hero-figure {
+    border-radius: 14px;
+  }
+
+  .gu-hero-actions {
+    width: 100%;
+  }
+}

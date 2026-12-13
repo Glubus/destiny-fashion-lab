@@ -1,0 +1,28 @@
+/* Badge */
+.gu-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / .5);
+  color: rgb(255 255 255 / .86);
+  font-size: 11px;
+  letter-spacing: .02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.gu-badge-source {
+  background: var(--pv-accent);
+  color: var(--pv-ink);
+  font-weight: 600;
+}
+
+.gu-badge-other {
+  background: #34d399;
+  color: var(--pv-ink);
+  font-weight: 600;
+}
+
+.gu-badge-warn {
+  background: color-mix(in srgb, #ff7185 22%, rgb(0 0 0 / .55));
+  color: #ffb4c0;
+}

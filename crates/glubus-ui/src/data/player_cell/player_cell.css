@@ -1,0 +1,56 @@
+.rank-table .player-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.rank-table .avatar {
+  border-radius: 10px;
+}
+
+.rank-table .player-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rank-table .player-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rank-table .player-name {
+  overflow: hidden;
+  color: var(--pv-text);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rank-table .player-name:hover {
+  color: var(--pv-accent);
+}
+
+.rank-table .flag-link {
+  display: inline-flex;
+  flex: none;
+}
+
+.rank-table .clan-tag {
+  margin: 0;
+}
+
+.rank-table .player-sub {
+  font-size: 12.5px;
+}
+
+@media (max-width: 560px) {
+  .rank-table .avatar {
+    display: none;
+  }
+}

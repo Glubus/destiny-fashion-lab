@@ -1,0 +1,30 @@
+header.site .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 28px;
+  padding: 6px 4px;
+  border-radius: 8px;
+  font: 600 19px/1 var(--pv-font-display);
+  letter-spacing: -.01em;
+  text-transform: none;
+  color: var(--pv-text);
+}
+
+header.site .brand .brand-mark {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--pv-accent);
+}
+
+@media (min-width: 760px) and (max-width: 1099px) {
+  header.site .brand {
+    margin-right: 12px;
+  }
+}
+@media (max-width: 759px) {
+  header.site .brand {
+    margin-right: auto;
+  }
+}

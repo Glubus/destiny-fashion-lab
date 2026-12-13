@@ -1,0 +1,22 @@
+.account {
+  min-height: 34px;
+  padding: 0 12px 0 10px;
+  gap: 7px;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  font: 500 13px/1 var(--pv-font-ui);
+  letter-spacing: 0;
+  color: var(--pv-text);
+  transition: background-color var(--pv-dur-2) var(--pv-ease);
+}
+
+.account:hover {
+  background: color-mix(in srgb, var(--pv-text) 7%, transparent);
+}
+
+@media (min-width: 760px) and (max-width: 1099px) {
+  .account {
+    padding: 0 10px;
+  }
+}

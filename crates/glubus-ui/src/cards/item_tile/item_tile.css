@@ -1,0 +1,244 @@
+/* ItemTile: an item's icon in a square. */
+.gu-item {
+  position: relative;
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  align-content: start;
+}
+
+.gu-item.mini {
+  width: 36px;
+}
+
+.gu-item.small {
+  width: 44px;
+}
+
+.gu-item.big {
+  width: 76px;
+}
+
+.gu-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / .12);
+  border-radius: 10px;
+  background: #1a1d24;
+  color: var(--pv-text-3);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color .16s, box-shadow .16s;
+}
+
+.gu-item.mini .gu-tile {
+  border-radius: 6px;
+}
+
+.gu-tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.gu-tile:hover:not(:disabled) {
+  border-color: rgb(255 255 255 / .38);
+}
+
+.gu-tile:focus-visible {
+  outline: 2px solid var(--pv-accent);
+  outline-offset: 2px;
+}
+
+.gu-tile:disabled {
+  cursor: default;
+  opacity: .45;
+}
+
+.gu-tile.exotic {
+  border-color: var(--pv-gold);
+  box-shadow: inset 0 0 0 1px rgb(232 200 114 / .35), 0 0 18px -6px rgb(232 200 114 / .6);
+}
+
+.gu-tile.exotic::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  background: var(--pv-gold);
+  transform: rotate(45deg);
+  box-shadow: 0 0 6px rgb(232 200 114 / .9);
+}
+
+.gu-item.mini .gu-tile.exotic::after {
+  display: none;
+}
+
+.gu-tile.sel {
+  border-color: var(--pv-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pv-accent) 45%, transparent);
+}
+
+/* An item the viewer does not own: grey and dark, so owned items stand out in colour; a red outline and a lock say why. Hover shows its colours again. */
+.gu-tile.missing {
+  border-color: color-mix(in srgb, var(--pv-danger) 70%, transparent);
+}
+
+.gu-tile.missing img {
+  filter: grayscale(1) brightness(.42);
+  transition: filter .15s;
+}
+
+.gu-tile.missing:hover img {
+  filter: grayscale(.2) brightness(.85);
+}
+
+.gu-item.missing .gu-item-name {
+  color: var(--pv-text-3);
+}
+
+.gu-tile.missing.sel {
+  box-shadow: 0 0 0 1px var(--pv-danger), 0 0 0 3px color-mix(in srgb, var(--pv-accent) 55%, transparent);
+}
+
+.gu-item-lock {
+  position: absolute;
+  z-index: 2;
+  right: 4px;
+  top: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--pv-danger);
+  color: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / .6);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.gu-item.mini .gu-item-lock {
+  right: 2px;
+  top: 2px;
+  width: 15px;
+  height: 15px;
+}
+
+.gu-item.mini .gu-item-lock svg {
+  width: 9px;
+  height: 9px;
+}
+
+.gu-item.small .gu-item-lock {
+  width: 18px;
+  height: 18px;
+}
+
+.gu-item.small .gu-item-lock svg {
+  width: 11px;
+  height: 11px;
+}
+
+/* An item the game animates (a shader's colour cycle, an ornament's moving glow): sparkles in the top right, left of the lock when there is one. */
+.gu-item-spark {
+  position: absolute;
+  z-index: 2;
+  right: 4px;
+  top: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / .62);
+  border: 1px solid rgb(255 255 255 / .28);
+  color: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / .6);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.gu-item.missing .gu-item-spark {
+  right: 32px;
+}
+
+.gu-item.mini .gu-item-spark {
+  right: 2px;
+  top: 2px;
+  width: 15px;
+  height: 15px;
+}
+
+.gu-item.mini.missing .gu-item-spark {
+  right: 19px;
+}
+
+.gu-item.mini .gu-item-spark svg {
+  width: 9px;
+  height: 9px;
+}
+
+.gu-item.small .gu-item-spark {
+  width: 18px;
+  height: 18px;
+}
+
+.gu-item.small.missing .gu-item-spark {
+  right: 26px;
+}
+
+.gu-item.small .gu-item-spark svg {
+  width: 11px;
+  height: 11px;
+}
+
+.gu-tile.empty {
+  background: transparent;
+  border-style: dashed;
+  border-color: rgb(255 255 255 / .2);
+}
+
+.gu-item-name {
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: var(--pv-text-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 32px;
+}
+
+.gu-item:hover .gu-item-name {
+  color: var(--pv-text);
+}
+
+.gu-item.on .gu-item-name {
+  color: var(--pv-text);
+  font-weight: 600;
+}
+
+.gu-item.gold .gu-item-name {
+  color: var(--pv-gold);
+}
+
+.gu-item-check {
+  position: absolute;
+  z-index: 2;
+  left: 6px;
+  top: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--pv-accent);
+  color: var(--pv-ink);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}

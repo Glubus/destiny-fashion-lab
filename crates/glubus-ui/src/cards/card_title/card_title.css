@@ -1,0 +1,59 @@
+/* CardTitle: the title is the link of the whole card. */
+.gu-card-title {
+  min-width: 0;
+}
+
+.gu-card-title h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #fff;
+}
+
+.gu-card-title h3 a, .gu-card-title h3 span {
+  display: block;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gu-card-title h3 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.gu-card-title h3 a:hover {
+  color: var(--pv-accent);
+}
+
+.gu-card .gu-card-by {
+  margin: 2px 0 0;
+  overflow: hidden;
+  font-size: 12px;
+  color: rgb(255 255 255 / .82);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gu-card-by a, .gu-card-by b {
+  position: relative;
+  z-index: 2;
+  color: #fff;
+  font-weight: 700;
+}
+
+.gu-card-by a {
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / .35);
+}
+
+.gu-card-by a:hover {
+  color: var(--pv-accent);
+  text-decoration-color: currentColor;
+}

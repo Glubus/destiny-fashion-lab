@@ -1,0 +1,7 @@
+/* MapCard: the badges at the bottom left. */
+.gu-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}

@@ -1,0 +1,45 @@
+/* FilterBar, FilterRow, ChipRow, Chip, SearchBox, ResultCount: the bar above a list. */
+.board-filters {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+  padding: 14px 18px;
+  border: 1px solid var(--pv-line);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--pv-text) 2.5%, transparent);
+}
+
+.filter-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.filter-label {
+  color: var(--pv-text-3);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.board-filters {
+  align-items: center;
+}
+
+@media (max-width: 560px) {
+  .board-filters {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .filter-row {
+    flex-wrap: wrap;
+  }
+}
+@media (min-width: 1101px) {
+  .board-filters {
+    flex-wrap: nowrap;
+    gap: 12px 16px;
+  }
+}

@@ -1,0 +1,77 @@
+/* Segmented */
+.gu-choice {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--pv-line);
+  border-radius: 999px;
+  background: rgb(0 0 0 / .28);
+}
+
+.gu-choice button {
+  flex: 1;
+  height: 28px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--pv-text-2);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.gu-choice button:hover:not(:disabled) {
+  color: var(--pv-text);
+}
+
+.gu-choice button[aria-pressed="true"] {
+  background: var(--pv-thumb);
+  color: #fff;
+}
+
+.gu-choice button:disabled {
+  cursor: default;
+  opacity: .4;
+}
+
+.gu-choice button:focus-visible {
+  outline: 2px solid var(--pv-accent);
+  outline-offset: 1px;
+}
+
+.gu-choice.underline {
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--pv-line);
+  border-radius: 0;
+  background: none;
+}
+
+.gu-choice.underline button {
+  position: relative;
+  flex: none;
+  height: auto;
+  padding: 8px 14px 12px;
+  border-radius: 0;
+  font-size: 14px;
+}
+
+.gu-choice.underline button[aria-pressed="true"] {
+  background: none;
+  color: var(--pv-text);
+}
+
+.gu-choice.underline button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--pv-accent);
+}

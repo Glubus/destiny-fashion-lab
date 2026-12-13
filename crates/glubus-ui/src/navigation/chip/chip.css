@@ -1,0 +1,53 @@
+.pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  color: var(--pv-text-2);
+  font-size: 14px;
+  font-weight: 550;
+  text-decoration: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.chip:hover {
+  background: rgb(255 255 255 / .06);
+  color: var(--pv-text);
+}
+
+.chip[aria-current] {
+  background: var(--pv-accent);
+  color: var(--pv-ink);
+}
+
+.chip-tinted {
+  color: var(--tint);
+}
+
+.chip-tinted:hover {
+  background: color-mix(in srgb, var(--tint) 14%, transparent);
+  color: var(--tint);
+}
+
+.chip-tinted[aria-current] {
+  background: var(--tint);
+  color: var(--pv-ink);
+}
+
+.pill-row-center {
+  justify-content: center;
+}
+
+@media (min-width: 1101px) {
+  .board-filters .chip {
+    padding: 5px 10px;
+  }
+}

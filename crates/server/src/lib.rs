@@ -1,0 +1,15 @@
+// The editor's view types nest deeply; server rendering builds them
+// without the type erasure of the browser's dev builds.
+#![recursion_limit = "256"]
+
+pub mod app;
+pub mod bungie;
+pub mod client_ip;
+pub mod controllers;
+pub mod data;
+pub mod dtos;
+pub mod frontend;
+pub mod initializers;
+pub mod models;
+pub mod settings;
+pub mod tasks;

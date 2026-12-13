@@ -1,0 +1,74 @@
+/* FacetGroup and FacetField */
+.gu-group {
+  padding: 4px 0;
+  border-top: 1px solid var(--pv-line);
+}
+
+.gu-group:first-of-type {
+  border-top: 0;
+}
+
+.gu-group summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  color: var(--pv-text);
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+
+.gu-group summary::-webkit-details-marker {
+  display: none;
+}
+
+.gu-group summary::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-right: 2px solid var(--pv-text-3);
+  border-bottom: 2px solid var(--pv-text-3);
+  transform: rotate(-45deg);
+  transition: transform var(--pv-dur-2) var(--pv-ease);
+}
+
+.gu-group[open] summary::before {
+  transform: rotate(45deg);
+}
+
+.gu-group summary b {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--pv-accent);
+  color: var(--pv-ink);
+  font-size: 11px;
+  text-align: center;
+}
+
+.gu-group-fields {
+  display: grid;
+  gap: 14px;
+  padding: 4px 0 14px;
+}
+
+.gu-field {
+  display: grid;
+  gap: 6px;
+}
+
+.gu-field-label {
+  color: var(--pv-text-3);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.gu-field small {
+  color: var(--pv-text-3);
+  font-size: 12px;
+  line-height: 1.4;
+}

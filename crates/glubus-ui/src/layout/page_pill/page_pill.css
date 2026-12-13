@@ -1,0 +1,21 @@
+/* PagePill */
+.page-hero > .page-pill {
+  margin-top: 6px;
+  padding: 8px 16px;
+  border: 1px solid rgb(255 191 102 / .3);
+  border-radius: 999px;
+  background: rgb(255 191 102 / .07);
+  color: #ffd9a3;
+  font-size: 14px;
+}
+
+.page-hero > .page-pill-live {
+  border-color: color-mix(in srgb, var(--pv-accent) 35%, transparent);
+  background: color-mix(in srgb, var(--pv-accent) 9%, transparent);
+  color: var(--pv-text-2);
+}
+
+.page-pill-live b {
+  color: var(--pv-text);
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,96 @@
+/* Prose: headings, paragraphs, lists and tables in a reading width. */
+.gu-prose {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  max-width: 72ch;
+  margin: 0 auto;
+}
+
+.gu-prose h2 {
+  margin: 18px 0 0;
+  font-size: clamp(20px, 2vw, 24px);
+  font-weight: 650;
+}
+
+.gu-prose p, .gu-prose li {
+  color: var(--pv-text-2);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.gu-prose ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.gu-prose strong {
+  color: var(--pv-text);
+}
+
+.gu-prose a {
+  color: var(--pv-accent);
+}
+
+.gu-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.gu-prose th, .gu-prose td {
+  padding: 12px 14px 12px 0;
+  border-top: 1px solid var(--pv-line);
+  color: var(--pv-text-2);
+  line-height: 1.5;
+  text-align: left;
+  vertical-align: top;
+}
+
+.gu-prose thead th {
+  border-top: 0;
+  color: var(--pv-text-3);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.gu-prose tbody th {
+  color: var(--pv-text);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+  .gu-prose thead {
+    display: none;
+  }
+
+  .gu-prose tr, .gu-prose th, .gu-prose td {
+    display: block;
+  }
+
+  .gu-prose tr {
+    padding: 12px 0;
+    border-top: 1px solid var(--pv-line);
+  }
+
+  .gu-prose th, .gu-prose td {
+    padding: 2px 0;
+    border: 0;
+  }
+
+  .gu-prose td::before {
+    display: block;
+    margin-top: 6px;
+    color: var(--pv-text-3);
+    content: attr(data-label);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+}

@@ -1,0 +1,66 @@
+/* BoardCard: a card with a short list. */
+.board-card {
+  padding: 20px 22px 10px;
+  border: 1px solid var(--pv-line);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--pv-text) 2.5%, transparent);
+}
+
+.board-card header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.board-card h3 {
+  margin: 0;
+  font: 650 16px/1.2 var(--pv-font-ui);
+  color: var(--pv-text);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.board-card header a, .board-card header span {
+  color: var(--pv-text-3);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.board-card header a {
+  color: var(--pv-accent);
+  font-weight: 600;
+}
+
+.board-card ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board-card li {
+  display: grid;
+  grid-template-columns: 22px 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--pv-line);
+}
+
+.board-card li:first-child {
+  border-top: 0;
+}
+
+.board-card li > b {
+  font: 650 15px/1 var(--pv-font-ui);
+  color: var(--pv-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.board-card li > b small {
+  margin-left: 3px;
+  color: var(--pv-text-3);
+  font-size: 12px;
+  font-weight: 500;
+}

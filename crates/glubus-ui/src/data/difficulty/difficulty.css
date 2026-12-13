@@ -1,0 +1,113 @@
+/* DifficultyMarker: the Prism mark (two cut corners) with the rating inside, stretching sideways to hold the name. */
+.gu-diff {
+  display: inline-flex;
+  flex: none;
+  height: 42px;
+  color: var(--c);
+  text-decoration: none;
+}
+
+.gu-diff-shape {
+  --cut: 11px;
+  --line: 1.5px;
+  --fill: transparent;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 42px;
+  height: 42px;
+  padding: 0 4px;
+  border: var(--line) solid var(--c);
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+  background:
+    linear-gradient(to top right, transparent calc(50% - var(--line)), var(--c) calc(50% - var(--line)) 50%, transparent 50%) right top / var(--cut) var(--cut) no-repeat,
+    linear-gradient(to top right, transparent 50%, var(--c) 50% calc(50% + var(--line)), transparent calc(50% + var(--line))) left bottom / var(--cut) var(--cut) no-repeat,
+    linear-gradient(var(--fill), var(--fill));
+  background-origin: border-box;
+  color: var(--c);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: padding .18s ease;
+}
+
+.gu-diff[data-dashed] .gu-diff-shape {
+  border-style: dashed;
+}
+
+.gu-diff-shape b {
+  flex: none;
+  width: 31px;
+  font: inherit;
+  text-align: center;
+}
+
+.gu-diff-name {
+  max-width: 0;
+  margin-left: 0;
+  overflow: hidden;
+  font-weight: 650;
+  opacity: 0;
+  text-overflow: ellipsis;
+  transition: max-width .18s ease, margin-left .18s ease, opacity .12s ease;
+}
+
+.gu-diff[data-open] .gu-diff-shape {
+  padding-right: 16px;
+  padding-left: 6px;
+}
+
+.gu-diff[data-open] b {
+  width: auto;
+}
+
+.gu-diff[data-open] .gu-diff-name {
+  max-width: 36ch;
+  margin-left: 6px;
+  opacity: 1;
+}
+
+.gu-diff[aria-current="true"] .gu-diff-shape {
+  --fill: var(--c);
+  color: var(--pv-ink);
+}
+
+.gu-diff:focus-visible .gu-diff-shape {
+  --fill: color-mix(in srgb, var(--c) 22%, transparent);
+  padding-right: 16px;
+  padding-left: 6px;
+}
+
+.gu-diff:focus-visible b {
+  width: auto;
+}
+
+.gu-diff:focus-visible .gu-diff-name {
+  max-width: 36ch;
+  margin-left: 6px;
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .gu-diff:hover .gu-diff-shape {
+    --fill: color-mix(in srgb, var(--c) 22%, transparent);
+    padding-right: 16px;
+    padding-left: 6px;
+  }
+
+  .gu-diff:hover b {
+    width: auto;
+  }
+
+  .gu-diff:hover .gu-diff-name {
+    max-width: 36ch;
+    margin-left: 6px;
+    opacity: 1;
+  }
+
+  .gu-diff[aria-current="true"]:hover .gu-diff-shape {
+    --fill: var(--c);
+  }
+}

@@ -1,0 +1,236 @@
+/* OutfitCard: a shared outfit in a grid. */
+.gu-outfit {
+  --h: 208;
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--pv-line);
+  border-radius: 12px;
+  background: var(--pv-plate);
+  color: var(--pv-text);
+  text-decoration: none;
+  transition: border-color .16s, transform .16s;
+}
+
+.gu-outfit:hover {
+  border-color: var(--pv-accent);
+  color: var(--pv-text);
+  transform: translateY(-2px);
+}
+
+.gu-outfit-shot {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: #1b1e26;
+}
+
+.gu-outfit-shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform .3s var(--pv-ease);
+}
+
+.gu-outfit:hover .gu-outfit-shot img {
+  transform: scale(1.04);
+}
+
+.gu-outfit-shot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 60%, rgb(8 9 12 / .55));
+  pointer-events: none;
+}
+
+.gu-outfit-none {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(80% 90% at 50% 20%, hsl(var(--h) 40% 22%), #14161c);
+  color: var(--pv-text-3);
+  font: 600 20px/1 var(--pv-font-display);
+}
+
+/* The title's link covers the card; what else is clickable (the author, the overlay) sits above it. */
+.gu-outfit-title {
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.gu-outfit-title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.gu-outfit-title:focus-visible {
+  outline: none;
+}
+
+.gu-outfit-title:focus-visible::after {
+  border-radius: 12px;
+  outline: 2px solid var(--pv-accent);
+  outline-offset: -2px;
+}
+
+.gu-outfit-overlay {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  right: 8px;
+}
+
+.gu-outfit-badge {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 10px 3px 8px;
+  border: 1px solid rgb(255 255 255 / .12);
+  border-radius: 99px;
+  background: rgb(8 9 12 / .66);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.gu-outfit-badge i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: hsl(var(--h) 65% 55%);
+}
+
+.gu-outfit-status {
+  position: absolute;
+  z-index: 1;
+  bottom: 10px;
+  left: 10px;
+  padding: 2px 10px;
+  border: 1px solid rgb(255 255 255 / .12);
+  border-radius: 99px;
+  background: rgb(8 9 12 / .66);
+  backdrop-filter: blur(6px);
+  color: var(--pv-text-2);
+  pointer-events: none;
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.gu-outfit-status-on {
+  border-color: color-mix(in srgb, var(--pv-ok) 60%, transparent);
+  color: var(--pv-ok);
+}
+
+/* The look row under the picture, and what the viewer lacks of it. */
+.gu-outfit-look {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px 0;
+}
+
+.gu-outfit-lack,
+.gu-outfit-have {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.gu-outfit-lack {
+  border: 1px solid var(--pv-danger);
+  background: color-mix(in srgb, var(--pv-danger) 16%, transparent);
+  color: var(--pv-danger);
+}
+
+.gu-outfit-have {
+  color: var(--pv-text-3);
+  font-weight: 500;
+}
+
+.gu-outfit-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.gu-outfit-names {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.gu-outfit-info b,
+.gu-outfit-author {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gu-outfit-info b {
+  display: block;
+  font: 600 15px/1.3 var(--pv-font-display);
+}
+
+.gu-outfit-author {
+  color: var(--pv-text-3);
+  font-size: 12.5px;
+}
+
+.gu-outfit-author-link {
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+  max-width: 100%;
+  text-decoration: none;
+}
+
+.gu-outfit-author-link:hover,
+.gu-outfit-author-link:focus-visible {
+  color: var(--pv-accent);
+  text-decoration: underline;
+}
+
+.gu-outfit-stats {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gu-outfit-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--pv-text-3);
+  font: 12.5px var(--pv-font-num);
+}
+
+.gu-outfit-stat svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

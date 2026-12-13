@@ -1,0 +1,38 @@
+# Build context of the deployment image: sources only.
+.git
+.gitignore
+.github
+.claude
+.agents
+**/.agents
+
+# Build output and caches (BuildKit cache mounts hold them in the builder)
+target
+**/target
+
+# Secrets and local state, wherever they sit
+**/.env
+**/.env.*
+**/*.sqlite
+**/*.sqlite-*
+**/*.local.yaml
+**/*.pem
+**/*.key
+crates/server/storage
+
+# Node and tooling leftovers
+node_modules
+**/node_modules
+package*.json
+
+# Not needed to build
+docs
+reprise.md
+compose.yaml
+docker
+deploy
+*.bundle
+Dockerfile
+.dockerignore
+*.md
+!crates/**/*.md

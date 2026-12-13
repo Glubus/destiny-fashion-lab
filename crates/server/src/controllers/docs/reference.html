@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API — Destiny Fashion Lab</title>
+<meta name="description" content="Read Destiny Fashion Lab's catalog, outfits and gallery over HTTP.">
+<meta name="color-scheme" content="dark">
+<style>
+  :root { --scalar-custom-header-height: 44px; }
+  html, body { margin: 0; background: #0b0c0f; }
+  .site-bar {
+    position: sticky; top: 0; z-index: 1000; box-sizing: border-box; height: 44px;
+    display: flex; align-items: center; gap: 20px; padding: 0 20px;
+    background: #15171c; border-bottom: 1px solid rgb(255 255 255 / .08);
+    font: 500 14px/1 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  }
+  .site-bar a { color: #a8aeba; text-decoration: none; }
+  .site-bar a:hover { color: #eceef3; }
+  .site-bar .brand { color: #eceef3; font-weight: 600; margin-right: 8px; }
+  .site-bar a[aria-current] { color: #eceef3; }
+</style>
+</head>
+<body>
+<header class="site-bar">
+  <a class="brand" href="/">&larr; Destiny Fashion Lab</a>
+  <a href="/editor">Editor</a>
+  <a href="/gallery">Gallery</a>
+  <a href="/api" aria-current="page">API</a>
+</header>
+<div id="reference"></div>
+<script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.88.0/dist/browser/standalone.js" integrity="sha384-EqxZbpc6fWzLoOtNJjm24j61zNQ6Rx5036TDFn84mI+ScgpUOYBghjuYMGddOviy" crossorigin="anonymous"></script>
+<script>
+  Scalar.createApiReference('#reference', {
+    url: '/api/openapi.json',
+    forceDarkModeState: 'dark',
+    hideDarkModeToggle: true,
+    hideClientButton: true,
+    showDeveloperTools: 'never',
+    telemetry: false,
+    agent: { disabled: true },
+    mcp: { disabled: true },
+    defaultHttpClient: { targetKey: 'shell', clientKey: 'curl' },
+    metaData: { title: 'API — Destiny Fashion Lab' },
+    customCss: `
+      .dark-mode {
+        --scalar-font: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+        --scalar-font-code: 'Cascadia Mono', Consolas, monospace;
+        --scalar-radius: 6px;
+        --scalar-radius-lg: 10px;
+        --scalar-radius-xl: 10px;
+        --scalar-background-1: #0b0c0f;
+        --scalar-background-2: #15171c;
+        --scalar-background-3: #1c1f25;
+        --scalar-background-accent: rgb(106 168 255 / .12);
+        --scalar-color-1: #eceef3;
+        --scalar-color-2: #a8aeba;
+        --scalar-color-3: #8c93a0;
+        --scalar-color-accent: #6aa8ff;
+        --scalar-border-color: rgb(255 255 255 / .08);
+        --scalar-button-1: #6aa8ff;
+        --scalar-button-1-hover: #8bbcff;
+        --scalar-button-1-color: #07101f;
+        --scalar-color-green: #52c78f;
+        --scalar-color-red: #f0736d;
+        --scalar-color-yellow: #e9b65c;
+        --scalar-color-orange: #f1b66a;
+        --scalar-color-blue: #6aa8ff;
+        --scalar-sidebar-background-1: #0b0c0f;
+        --scalar-sidebar-color-1: #eceef3;
+        --scalar-sidebar-color-2: #a8aeba;
+        --scalar-sidebar-color-active: #eceef3;
+        --scalar-sidebar-border-color: rgb(255 255 255 / .08);
+        --scalar-sidebar-item-hover-background: rgb(38 42 50 / .97);
+        --scalar-sidebar-item-active-background: rgb(28 31 37 / .96);
+        --scalar-sidebar-search-background: #15171c;
+        --scalar-sidebar-search-border-color: rgb(255 255 255 / .08);
+        --scalar-sidebar-search-color: #8c93a0;
+      }
+    `,
+  });
+</script>
+</body>
+</html>

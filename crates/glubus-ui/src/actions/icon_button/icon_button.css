@@ -1,0 +1,23 @@
+/* IconButton */
+.gu-icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--pv-line);
+  border-radius: 999px;
+  color: var(--pv-text-2);
+  text-decoration: none;
+  transition: color var(--pv-dur-2) var(--pv-ease), border-color var(--pv-dur-2) var(--pv-ease), background-color var(--pv-dur-2) var(--pv-ease);
+}
+
+.gu-icon-button:hover {
+  border-color: color-mix(in srgb, var(--pv-accent) 50%, var(--pv-line));
+  background: rgb(255 255 255 / .04);
+  color: var(--pv-text);
+}
+
+.gu-icon-button[aria-pressed="true"] {
+  border-color: var(--pv-accent);
+  color: var(--pv-accent);
+}

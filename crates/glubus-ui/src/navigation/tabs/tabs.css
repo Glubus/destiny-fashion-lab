@@ -1,0 +1,50 @@
+/* Tabs: the sections of a page as links. */
+.gu-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.gu-tabs.centered {
+  justify-content: center;
+}
+
+.gu-tabs a {
+  padding: 8px 16px;
+  border-radius: 999px;
+  color: var(--pv-text-2);
+  font-size: 15px;
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.gu-tabs a:hover {
+  background: rgb(255 255 255 / .05);
+  color: var(--pv-text);
+}
+
+.gu-tabs a[aria-current="page"] {
+  background: rgb(255 255 255 / .09);
+  color: var(--pv-text);
+}
+
+.gu-tabs a.away {
+  margin-left: auto;
+  background: none;
+  color: var(--pv-text-3);
+  font-size: 14px;
+}
+
+.gu-tabs.segmented {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / .28);
+}
+
+.gu-tabs.segmented a {
+  padding: 6px 16px;
+  font-size: 14px;
+}

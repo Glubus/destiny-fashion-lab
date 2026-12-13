@@ -1,0 +1,39 @@
+/* FilterTags */
+.gu-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gu-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 8px 0 11px;
+  border: 1px solid var(--pv-line);
+  border-radius: 999px;
+  color: var(--pv-text);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.gu-tag-name {
+  color: var(--pv-text-3);
+}
+
+.gu-tag b {
+  font-weight: 600;
+}
+
+.gu-tag svg {
+  color: var(--pv-text-3);
+}
+
+.gu-tag:hover {
+  border-color: var(--pv-accent);
+}
+
+.gu-tag:hover svg {
+  color: var(--pv-accent);
+}

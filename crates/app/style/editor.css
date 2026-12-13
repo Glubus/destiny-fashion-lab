@@ -1,0 +1,278 @@
+/* The editor page: three columns under the navigation bar. */
+.fit {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 16px;
+  height: calc(100dvh - var(--nav-h, 57px));
+  padding: 14px 20px 18px;
+}
+
+.fit .gu-col {
+  width: 300px;
+}
+
+.fit .gu-col.collapsed {
+  width: 98px;
+}
+
+.fit .gu-col > .gu-slot {
+  flex: 1;
+  max-height: 150px;
+}
+
+/* ---- the stage ---- */
+.fit-stage {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--pv-line);
+  border-radius: 16px;
+  background: #2a2d38;
+}
+
+.viewport {
+  position: absolute;
+  inset: 0;
+}
+
+.stage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.stage:active {
+  cursor: grabbing;
+}
+
+.stage-status {
+  position: absolute;
+  left: 16px;
+  bottom: 14px;
+  color: var(--pv-text-2);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.joints {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.joint {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid var(--pv-text);
+  background: rgb(20 23 28 / .55);
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+
+.joint:hover:not(:disabled),
+.joint.selected {
+  border-color: var(--pv-accent);
+  background: var(--pv-accent);
+}
+
+.fit-top {
+  position: absolute;
+  z-index: 20;
+  left: 14px;
+  right: 14px;
+  top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.fit-top > *,
+.fit-actions > * {
+  pointer-events: auto;
+}
+
+.fit-top .gu-choice {
+  background: rgb(8 9 12 / .55);
+  backdrop-filter: blur(8px);
+}
+
+.fit-top .gu-choice button {
+  padding: 0 12px;
+}
+
+.fit-name {
+  width: 100%;
+  min-width: 240px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--pv-border-strong);
+  border-radius: 999px;
+  background: var(--pv-bg);
+  color: var(--pv-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  outline: none;
+}
+
+.fit-name:focus {
+  border-color: var(--pv-accent);
+}
+
+.fit-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+  pointer-events: none;
+}
+
+.fit-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--pv-text-2);
+}
+
+.fit-check input {
+  width: auto;
+  margin: 0;
+  accent-color: var(--pv-accent);
+}
+
+.fit-note {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--pv-text-3);
+}
+
+.problems {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 13px;
+  color: var(--pv-danger);
+}
+
+.problems:empty {
+  display: none;
+}
+
+/* ---- the picker flyout ---- */
+.fit-stage .gu-flyout {
+  top: 58px;
+}
+
+/* The search box grows along a filter bar; in the flyout's column the grid
+   takes the height. */
+.gu-flyout .board-search {
+  flex: none;
+  max-width: none;
+}
+
+.fit-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px 12px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: start;
+  padding: 2px 4px 2px 2px;
+}
+
+.fit-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fit-foot span {
+  font-size: 12.5px;
+  color: var(--pv-text-3);
+  white-space: nowrap;
+}
+
+.error {
+  color: var(--pv-danger);
+}
+
+/* ---- the outfit / pose column ---- */
+.fit-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 14px;
+  overflow-y: auto;
+  border: 1px solid var(--pv-line);
+  border-radius: 12px;
+  background: var(--pv-plate);
+}
+
+.fit-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fit-tab[hidden] {
+  display: none;
+}
+
+/* Collapsed, the column keeps the weapon's tiles and nothing else. */
+.gu-col.collapsed .fit-panel {
+  flex: none;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
+}
+
+.gu-col.collapsed .fit-panel > .gu-choice,
+.gu-col.collapsed .fit-tab.pose {
+  display: none;
+}
+
+.gu-col.collapsed .fit-tab.outfit {
+  display: flex;
+}
+
+/* ---- pieces the pose panel still draws ---- */
+.heading {
+  margin: 0 0 .3rem;
+  font-size: .8rem;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--pv-text-3);
+}
+
+.choice {
+  display: flex;
+  gap: .4rem;
+}
+
+.choice button {
+  flex: 1;
+}
+
+.choice button.selected {
+  background: var(--pv-accent);
+  color: var(--pv-ink);
+}
+
+.hint {
+  margin: 0;
+  font-size: .85rem;
+  color: var(--pv-text-3);
+}

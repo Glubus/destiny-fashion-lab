@@ -1,0 +1,31 @@
+.nav-download {
+  min-height: 34px;
+  padding: 0 16px;
+  margin: 0 2px 0 0;
+  border-radius: 999px;
+  clip-path: none;
+  box-shadow: none;
+  font: 600 13px/1 var(--pv-font-ui);
+  letter-spacing: 0;
+  transition: background-color var(--pv-dur-2) var(--pv-ease), transform var(--pv-dur-1) var(--pv-ease);
+}
+
+.nav-download:hover, .nav-download[aria-current="page"] {
+  background: color-mix(in srgb, var(--pv-accent) 86%, var(--pv-text));
+  color: var(--pv-ink);
+}
+
+.nav-download:active {
+  transform: scale(.97);
+}
+
+@media (max-width: 759px) {
+  .site-nav.open a.nav-download {
+    display: flex;
+    min-height: 46px;
+    justify-content: center;
+    border-radius: 999px;
+    font-size: 15px;
+    color: var(--pv-ink);
+  }
+}

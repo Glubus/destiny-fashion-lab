@@ -1,0 +1,29 @@
+/* PageSection */
+.page-section {
+  display: grid;
+  gap: 8px;
+}
+
+.page-section h2, .page-split h2 {
+  font-size: clamp(24px, 2.6vw, 32px);
+  font-weight: 650;
+  letter-spacing: -.025em;
+}
+
+.page-split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 32px;
+  padding: clamp(22px, 3vw, 32px);
+  border: 1px solid var(--pv-line);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--pv-text) 2.5%, transparent);
+}
+
+.page-split p {
+  margin-top: 8px;
+  color: var(--pv-text-2);
+  font-size: 17px;
+}

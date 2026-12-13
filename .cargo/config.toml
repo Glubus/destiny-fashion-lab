@@ -1,0 +1,6 @@
+[env]
+# Name of the wasm/js/css bundle, as cargo-leptos sets it. Leptos reads it at
+# compile time to link the bundle; without it the server built by plain
+# `cargo` (e.g. `cargo loco start`) asks for `<name>_bg.wasm`. Must match
+# `name` in `[[workspace.metadata.leptos]]`.
+LEPTOS_OUTPUT_NAME = "destiny-fashion-lab"

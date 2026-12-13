@@ -1,0 +1,29 @@
+/* SaveToggle */
+.gu-save-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / .14);
+  border-radius: 999px;
+  background: rgb(8 9 12 / .66);
+  backdrop-filter: blur(6px);
+  color: var(--pv-text-2);
+  cursor: pointer;
+  transition: color var(--pv-dur-2) var(--pv-ease), border-color var(--pv-dur-2) var(--pv-ease), background-color var(--pv-dur-2) var(--pv-ease);
+}
+
+.gu-save-toggle:hover {
+  border-color: color-mix(in srgb, var(--pv-accent) 50%, var(--pv-line));
+  color: var(--pv-text);
+}
+
+.gu-save-toggle[aria-pressed="true"] {
+  border-color: var(--pv-accent);
+  color: var(--pv-accent);
+}
+
+.gu-save-toggle[aria-pressed="true"] svg {
+  fill: currentColor;
+}

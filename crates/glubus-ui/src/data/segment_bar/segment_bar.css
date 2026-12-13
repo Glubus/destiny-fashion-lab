@@ -1,0 +1,22 @@
+/* SegmentBar: one bar cut in parts as wide as their counts. */
+.tierbar {
+  display: flex;
+  height: 6px;
+  min-width: 100px;
+  background: var(--pv-track);
+}
+
+.tierbar i {
+  display: block;
+  min-width: 0;
+  filter: brightness(.82);
+}
+
+.tierbar:hover i {
+  filter: none;
+}
+
+.tip:has(> .tierbar) {
+  display: flex;
+  width: 100%;
+}

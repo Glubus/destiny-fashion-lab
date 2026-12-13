@@ -1,0 +1,31 @@
+.dev-sep {
+  height: 20px;
+  margin: 0 4px;
+}
+
+.dev-label {
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  box-shadow: none;
+  font: 500 12px/1 var(--pv-font-mono);
+  color: var(--pv-text-3);
+  transition: color var(--pv-dur-2) var(--pv-ease), background-color var(--pv-dur-2) var(--pv-ease);
+}
+
+.dev-label:hover {
+  color: var(--pv-text);
+  background: color-mix(in srgb, var(--pv-text) 7%, transparent);
+}
+
+.dev-label[aria-current="page"] {
+  color: var(--pv-text);
+  box-shadow: none;
+}
+
+@media (max-width: 759px) {
+  /* app.css hides the separator here, then shows it again in its next rule. */
+  .dev-sep {
+    display: none;
+  }
+}

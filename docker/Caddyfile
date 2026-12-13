@@ -1,0 +1,9 @@
+{
+	# Certificates from Caddy's own local authority: no public domain needed.
+	local_certs
+}
+
+https://localhost:5443 {
+	# The dev server (`server-cli start`) on the host.
+	reverse_proxy host.docker.internal:5150
+}

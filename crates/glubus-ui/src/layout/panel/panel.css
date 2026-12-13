@@ -1,0 +1,21 @@
+/* Panel: a bordered surface with a title and its words. */
+.gu-panel {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: clamp(22px, 3vw, 30px);
+  border: 1px solid var(--pv-line);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--pv-text) 2.5%, transparent);
+}
+
+.gu-panel h2 {
+  font-size: 22px;
+  font-weight: 650;
+}
+
+.gu-panel p {
+  color: var(--pv-text-2);
+  font-size: 16px;
+  line-height: 1.55;
+}

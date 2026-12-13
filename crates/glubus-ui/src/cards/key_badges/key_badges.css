@@ -1,0 +1,22 @@
+/* KeyBadges */
+.gu-keys {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gu-keys li {
+  margin: 0;
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--pv-accent) 60%, transparent);
+  border-radius: 6px;
+  background: rgb(0 0 0 / .3);
+  color: var(--pv-accent);
+  font-size: 10px;
+  letter-spacing: .06em;
+}

@@ -1,0 +1,18 @@
+/target/
+# Secrets: see .env.example
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-*
+# Python bytecode (crates/app/tools/*.py)
+__pycache__/
+# Local only: notes, deployment of the hosted instance, agent tooling
+/docs/
+/deploy/
+/reprise.md
+/crates/server/.agents/
+/crates/server/AGENTS.md
+/crates/server/README.md
+# Extracted from the game: shipped in the image, not published
+/game-assets/

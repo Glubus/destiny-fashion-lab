@@ -1,0 +1,18 @@
+# HTTPS in front of the dev server: Bungie OAuth only redirects to https
+# URLs. Run `docker compose up -d`, then browse https://localhost:5443.
+services:
+  https:
+    image: caddy:2-alpine
+    ports:
+      - "5443:5443"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Keeps Caddy's local certificate authority across restarts, so the
+      # root certificate trusted once stays valid.
+      - caddy-data:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+volumes:
+  caddy-data:

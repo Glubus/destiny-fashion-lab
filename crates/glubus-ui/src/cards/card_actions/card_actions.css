@@ -1,0 +1,47 @@
+/* CardActions: slide in on hover or focus. */
+.gu-card-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: grid;
+  grid-auto-rows: 1fr;
+  width: 46px;
+  transform: translateX(100%);
+  transition: transform var(--pv-dur-2) var(--pv-ease);
+}
+
+.gu-card:hover .gu-card-actions, .gu-card:focus-within .gu-card-actions {
+  transform: none;
+}
+
+.gu-card-action {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--pv-bg) 70%, var(--pv-text));
+  color: var(--pv-text);
+  text-decoration: none;
+}
+
+.gu-card-action.primary {
+  background: var(--pv-accent);
+  color: var(--pv-ink);
+}
+
+.gu-card-action:hover {
+  background: #fff;
+  color: var(--pv-ink);
+}
+
+@media (hover: none) {
+  .gu-card-actions {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gu-card-actions {
+    transition: none;
+  }
+}

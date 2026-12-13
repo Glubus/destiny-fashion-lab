@@ -1,0 +1,37 @@
+/* PatternBars: one coloured bar per pattern. */
+.pattern-bars {
+  display: grid;
+  gap: 6px;
+}
+
+.pattern-bar {
+  display: grid;
+  grid-template-columns: 92px 1fr 40px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.pattern-bar span {
+  color: var(--p);
+  font-weight: 600;
+}
+
+.pattern-bar i {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: rgb(255 255 255 / .08);
+}
+
+.pattern-bar u {
+  display: block;
+  height: 100%;
+  border-radius: 9px;
+  background: var(--p);
+}
+
+.pattern-bar b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

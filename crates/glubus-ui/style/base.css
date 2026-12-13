@@ -1,0 +1,473 @@
+/* The Slate theme and the site-wide base GlubusUI's components are written on, from prism-site's style/base.css (tokens, base, shell,
+   primitives, the Browse rules the components share). The PrismLegacy font and Prism's own pages are left out. */
+/* ---- content/themes/slate/tokens.css ---- */
+/*
+ * Slate: a calm, clean interface theme (docs/ui-refonte/README.md). First of the list in Settings → Interface; Vinyl stays the default.
+ *
+ * Rules this file keeps, so every screen reads as one product:
+ *  - ONE neutral graphite family (three surface levels, one hairline). The map's cover art is the only colour on the page; difficulty colours are data.
+ *  - ONE accent, used for what is actionable or selected (Play, the chosen row, the focus ring). A chosen tab or segment is a raised plate (`--pv-thumb`), not a second accent fill.
+ *  - Flat surfaces: no glow, no gradient plate, no cut corner, no stripe on a plate. Depth is a step of tone and a 1px hairline; shadows come in
+ *    THREE levels (`--pv-shadow-1` to `-3`; `-4` is the third).
+ *  - THREE radii (6 controls, 10 panels and cards, pill chips and switches) and a 4px spacing grid (4 8 12 16 24 32 48).
+ *  - ONE type scale, 12 13 14 16 20 26 36 56, three weights (400 500 600), sentence-case labels (no tracked capitals), numerals in a mono face so columns align.
+ *  - Motion: three durations (100 / 160 / 260 ms), one decelerating curve, no overshoot, nothing that loops.
+ * The composition is the base's (`content/themes/_base`) with a class on each screen's root and the leaderboard row (`theme.ts`); `theme.css` is the polish that
+ * tokens cannot say.
+ */
+:root {
+  /* Palette */
+  --pv-color-scheme: dark;
+  --pv-bg: #0b0c0f;
+  --pv-plate: rgb(21 23 28 / .94);
+  --pv-plate-raised: rgb(28 31 37 / .96);
+  --pv-plate-hover: rgb(38 42 50 / .97);
+  --pv-plate-active: color-mix(in srgb, var(--pv-accent) 16%, #15171c);
+  --pv-plate-active-hover: color-mix(in srgb, var(--pv-accent) 24%, #15171c);
+  --pv-line: rgb(255 255 255 / .08);
+  --pv-track: rgb(255 255 255 / .1);
+  --pv-text: #eceef3;
+  --pv-text-2: #a8aeba;
+  --pv-text-3: #8c93a0;
+  --pv-ink: #07101f;
+  --pv-accent: #6aa8ff;
+  --pv-accent-2: #f1b66a;
+  --pv-ok: #52c78f;
+  --pv-warn: #e9b65c;
+  --pv-danger: #f0736d;
+  --pv-gold: #e8c872;
+  --pv-silver: #c9d0da;
+  --pv-bronze: #d9a066;
+  --pv-bg-image: none;
+  --pv-tier-dark: 0;
+  --pv-rating-dark: 0;
+
+  /* Surfaces: three levels (page < panel < raised) and one sunken for fields */
+  --pv-surface-sunken: rgb(8 9 12 / .7);
+  --pv-border: rgb(255 255 255 / .08);
+  --pv-border-strong: rgb(255 255 255 / .22);
+  --pv-scrim: rgb(5 6 8 / .62);
+  --pv-elev-0: none;
+  --pv-elev-1: none;
+  --pv-elev-2: 0 1px 2px rgb(0 0 0 / .3);
+  --pv-shadow-1: 0 2px 6px rgb(0 0 0 / .3);
+  --pv-shadow-2: 0 8px 20px rgb(0 0 0 / .36);
+  --pv-shadow-3: 0 16px 36px rgb(0 0 0 / .46);
+  --pv-shadow-4: 0 16px 36px rgb(0 0 0 / .46);
+  --pv-glow-accent: none;
+  --pv-glow-danger: none;
+
+  /* Shape: one language of rounded rectangles, no edge stripe */
+  --pv-clip-lg: inset(0 round 10px);
+  --pv-clip-md: inset(0 round 10px);
+  --pv-clip-sm: inset(0 round 6px);
+  --pv-clip-edge-lg: inset(0 100% 0 0);
+  --pv-clip-edge-md: inset(0 100% 0 0);
+  --pv-clip-edge-sm: inset(0 100% 0 0);
+  --pv-clip-meter: inset(0 round 99px);
+  --pv-inset-lg: 16px;
+  --pv-inset-md: 12px;
+  --pv-inset-sm: 8px;
+  --pv-edge-w: 2px;
+  --pv-meter-h: 4px;
+  --pv-radius-md: 6px;
+  --pv-radius-lg: 10px;
+  --pv-radius-xl: 10px;
+  --pv-radius-input: 6px;
+  --pv-radius-panel: 10px;
+  --pv-h-sm: 28px;
+  --pv-h-md: 36px;
+  --pv-thumb: #5a6479;
+
+  /* Spacing: the defaults of fallback.css already are the 4px grid (s0..s7 = 0 4 8 12 16 24 32 48), so the theme sets none. */
+
+  /* Type: Segoe UI Variable on Windows 11, Segoe UI on Windows 10, mono numerals (Cascadia Mono / Consolas). The theme carries Inter and DM Mono (theme.json `fonts`, SIL OFL)
+     AFTER them, so Windows keeps its own faces and any other system (where `system-ui` can be a monospace) gets a real sans and the same mono numerals. */
+  --pv-font-display: 'Segoe UI Variable Display', 'Segoe UI Variable Text', 'Segoe UI', 'Slate Sans', system-ui, sans-serif;
+  --pv-font-body: 'Segoe UI Variable Text', 'Segoe UI', 'Slate Sans', system-ui, sans-serif;
+  --pv-font-ui: 'Segoe UI Variable Text', 'Segoe UI', 'Slate Sans', system-ui, sans-serif;
+  --pv-font-num: 'Cascadia Mono', Consolas, 'Slate Mono', monospace;
+  --pv-font-label: 'Segoe UI Variable Text', 'Segoe UI', 'Slate Sans', system-ui, sans-serif;
+  --pv-font-mono: 'Cascadia Mono', Consolas, 'Slate Mono', monospace;
+  --pv-fw-display: 600;
+  --pv-fw-num: 500;
+  --pv-fw-label: 500;
+  --pv-fw-bold: 600;
+  --pv-display-ls: -.01em;
+  --pv-display-case: none;
+  --pv-label-ls: 0em;
+  --pv-label-case: none;
+  --pv-title-ls: -.015em;
+  --pv-hero-ls: -.03em;
+  --pv-ls-tight: -.02em;
+  --pv-ls-wide: .02em;
+  --pv-lh-tight: 1.1;
+  --pv-lh-snug: 1.3;
+  --pv-lh-normal: 1.45;
+  --pv-lh-loose: 1.65;
+  --pv-fs-xs: 12px;
+  --pv-fs-sm: 13px;
+  --pv-fs-md: 14px;
+  --pv-fs-lg: 16px;
+  --pv-fs-xl: 20px;
+  --pv-fs-2xl: 26px;
+  --pv-fs-3xl: 36px;
+  --pv-fs-4xl: 72px;
+  --pv-fs-hero: 56px;
+  --pv-fs-meta: 12px;
+  --pv-fs-accuracy: clamp(44px, 4.4vw, 68px);
+  --pv-fs-title: clamp(26px, 2.4vw, 36px);
+  --pv-fs-rating: clamp(36px, 3.4vw, 52px);
+
+  /* Motion: three durations, one decelerating curve, short travel */
+  --pv-dur-1: 100ms;
+  --pv-dur-2: 160ms;
+  --pv-dur-3: 260ms;
+  --pv-dur-4: 320ms;
+  --pv-stagger-step: 16ms;
+  --pv-ease: cubic-bezier(.2, 0, 0, 1);
+  --pv-ease-spring: cubic-bezier(.2, 0, 0, 1);
+  --pv-ease-in: cubic-bezier(.4, 0, 1, 1);
+  --pv-ease-out: cubic-bezier(.2, 0, 0, 1);
+  --pv-ease-in-out: cubic-bezier(.4, 0, .2, 1);
+  --pv-ease-emphasis: cubic-bezier(.2, 0, 0, 1);
+  --pv-shift-base: 6px;
+  --pv-motion-intensity: .7;
+
+  /* Rows, background and effects: the cover is a calm, dimmed backdrop; the list is a column of quiet rows */
+  --pv-art-clip: inset(0 round 6px);
+  --pv-art-inset: 0px;
+  --pv-art-left: 0px;
+  --pv-art-w: 72px;
+  --pv-art-opacity: 1;
+  --pv-art-mask: none;
+  --pv-art-pad: 84px;
+  --pv-set-row: 72px;
+  --pv-set-gap: 4px;
+  --pv-set-grid-w: 0px;
+  --pv-set-grid-aspect: 1;
+  --pv-diff-row: 44px;
+  --pv-diff-gap: 4px;
+  --pv-row-h: 44px;
+  --pv-art-filter: blur(12px) saturate(.85) brightness(.55);
+  --pv-shade: linear-gradient(180deg, rgb(11 12 15 / .25), rgb(11 12 15 / .72));
+  --pv-plate-filter: none;
+  --pv-plate-sheen: none;
+  --pv-overlay-image: none;
+  --pv-page-scrim: rgb(11 12 15 / .8);
+  --pv-page-art-blur: 18px;
+
+  /* Graphs: one cool-to-warm ramp, quiet grid */
+  --pv-graph-bar-clip: inset(0 round 2px 2px 0 0);
+  --pv-graph-low: #4a78c9;
+  --pv-graph-mid: #46c9b3;
+  --pv-graph-high: #e8d26c;
+  --pv-graph-peak: #f4f6fa;
+  --pv-graph-bar-stroke: transparent;
+  --pv-graph-surface: rgb(8 9 12 / .55);
+  --pv-graph-grid: rgb(255 255 255 / .07);
+  --pv-graph-zero: rgb(255 255 255 / .45);
+  --pv-graph-cursor: rgb(255 255 255 / .6);
+  --pv-graph-scan: none;
+  --pv-graph-bar-gap: 1px;
+  --pv-graph-line-w: 2px;
+  --pv-graph-progression: area;
+  --pv-graph-grid-style: lines;
+  --pv-graph-cursor-shape: solid;
+  --pv-graph-marker: dot;
+  --pv-graph-miss-style: bands;
+  --pv-graph-curve-w: 2px;
+  --pv-graph-fill-opacity: .16;
+  --pv-graph-combo: #6aa8ff;
+  --pv-graph-accuracy: #b9a4ff;
+  --pv-graph-density-low: #3c5a96;
+  --pv-graph-density-mid: #46c9b3;
+  --pv-graph-density-high: #e8d26c;
+
+  /* Layout: the clean choices, spelled out */
+  --pv-page-pad: 24px;
+  --pv-page-max: 2200px;
+  --pv-rail-w: 64px;
+  --pv-drawer-w: 264px;
+  --pv-layout-list: right;
+  --pv-layout-tabs: top;
+  --pv-layout-play: bottom;
+  --pv-layout-density: comfortable;
+  --pv-layout-chrome: none;
+  --pv-layout-drawer: left;
+  --pv-layout-rows: list;
+  --pv-layout-profile: top;
+  --pv-layout-cards: rich;
+  --pv-layout-buttons: plate;
+  --pv-layout-focus: ring;
+  --pv-layout-icons: none;
+  --pv-layout-visualize: icon;
+  --pv-layout-groups: inset;
+  --pv-layout-controls: pill;
+  --pv-layout-hero: open;
+  --pv-layout-settings: side;
+  --pv-layout-settings-rows: inline;
+  --pv-layout-pause: panel;
+}
+
+@media (max-width: 1280px) {
+  :root { --pv-page-pad: 16px; --pv-art-w: 56px; --pv-art-pad: 68px; --pv-set-row: 64px; --pv-fs-hero: 44px; }
+}
+
+/* ---- services/website/src/lib/ui/base.css ---- */
+/* The site's design system, 1/3: the font, the reset, the typography and the page width. `src/app.css` imports the sheets of `src/lib/ui/` in order (tokens first: `lib/theme/cabinet-tokens.css`). */
+
+/* No inline style attribute anywhere: the CSP has no 'unsafe-inline'. */
+.app { display: contents; }
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: dark; background: var(--pv-bg); }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--pv-bg);
+  color: var(--pv-text);
+  font: 400 15px/1.6 var(--pv-font-body);
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--pv-accent); text-underline-offset: 3px; }
+a:hover { color: #fff; }
+:focus-visible { outline: 2px solid var(--pv-accent-2); outline-offset: 2px; }
+h1, h2, h3, h4 { font-weight: 400; line-height: 1.2; letter-spacing: 0; margin: 0 0 .6em; }
+h1 { font-size: var(--pv-fs-3xl); color: var(--pv-text); }
+h2 { font-size: var(--pv-fs-2xl); margin-top: 2em; }
+h3 { font-size: 18px; margin-top: 1.6em; color: var(--pv-text-2); }
+p { margin: 0 0 1em; }
+ul, ol { padding-left: 1.3em; }
+li { margin: .25em 0; }
+code, pre, kbd { font-family: var(--pv-font-mono); font-size: .92em; }
+code { background: var(--pv-plate-raised); padding: .1em .35em; }
+pre { background: var(--pv-plate-raised); border: 1px solid var(--pv-line); padding: 12px 14px; overflow-x: auto; clip-path: var(--pv-clip-md); }
+pre code { background: none; padding: 0; }
+hr { border: 0; border-top: 1px solid var(--pv-line); margin: 2em 0; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--pv-line); vertical-align: top; }
+th { color: var(--pv-text-2); font-weight: 400; letter-spacing: var(--pv-label-ls); text-transform: var(--pv-label-case); font-size: var(--pv-fs-meta); }
+blockquote { margin: 1em 0; padding: .2em 1em; border-left: 3px solid var(--pv-accent); color: var(--pv-text-2); }
+
+.skip { position: absolute; left: -999px; top: 8px; background: var(--pv-accent); color: var(--pv-ink); padding: 8px 12px; z-index: 10; }
+.skip:focus { left: 8px; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+.wrap.wide, .wrap.chrome { max-width: 1520px; }
+
+/* ---- services/website/src/lib/ui/shell.css ---- */
+/* The site's design system, 2/3: the header, its navigation and the footer, the same on every page. `src/app.css` imports the sheets of `src/lib/ui/` in order (tokens first: `lib/theme/cabinet-tokens.css`). */
+
+/* The header and the footer: one width on every page (the list's), so the brand and the menu never move between pages. */
+
+header.site { border-bottom: 1px solid var(--pv-line); background: var(--pv-plate); position: sticky; top: 0; z-index: 5; backdrop-filter: blur(6px); }
+header.site .bar { display: flex; align-items: center; gap: 6px 20px; padding-top: 8px; padding-bottom: 8px; }
+.brand { font-size: 22px; letter-spacing: var(--pv-display-ls); text-transform: uppercase; color: var(--pv-text); text-decoration: none; padding: 4px 0; }
+.brand b { color: var(--pv-accent); font-weight: 400; }
+nav.main { display: flex; gap: 2px 4px; flex: 1; min-width: 0; }
+nav.main a, nav.lang a, .account {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; min-height: 40px; color: var(--pv-text-2); text-decoration: none;
+  letter-spacing: var(--pv-label-ls); text-transform: none; font-size: var(--pv-fs-meta); white-space: nowrap;
+}
+nav.main a:hover, nav.lang a:hover, .account:hover { color: var(--pv-text); background: var(--pv-plate-hover); }
+nav.main a[aria-current="page"] { color: var(--pv-ink); background: var(--pv-accent); }
+.tools { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.account { color: var(--pv-text); box-shadow: inset 0 0 0 1px var(--pv-line); }
+.account svg { flex: none; }
+
+/* Site navigation: one row from 760 px (brand, links, Télécharger, language, account). Below, a Menu button opens a full-width panel. */
+.site-nav { display: flex; flex: 1; min-width: 0; }
+.site-nav ul { display: flex; align-items: center; gap: 2px; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.site-nav li { margin: 0; }
+.site-nav a { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 12px; color: var(--pv-text-2); text-decoration: none; letter-spacing: var(--pv-label-ls); font-size: var(--pv-fs-meta); white-space: nowrap; box-shadow: inset 0 -2px 0 transparent; }
+.site-nav a:hover { color: var(--pv-text); background: var(--pv-plate-hover); }
+.site-nav a[aria-current="page"] { color: var(--pv-text); box-shadow: inset 0 -2px 0 var(--pv-accent); }
+.nav-download { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 12px; margin-left: 4px; background: var(--pv-accent); color: var(--pv-ink); clip-path: var(--pv-clip-md); box-shadow: none; font-size: var(--pv-fs-meta); letter-spacing: var(--pv-label-ls); text-decoration: none; white-space: nowrap; }
+.nav-download:hover, .nav-download[aria-current="page"] { background: #ffd966; color: var(--pv-ink); }
+/* In the mobile panel the generic .site-nav a rule would paint this chip's label light: keep it ink. */
+.site-nav a.nav-download, .site-nav a.nav-download:hover { color: var(--pv-ink); }
+/* Developer docs: a quiet mono label at the far right of the header; the full word lives in the mobile panel. */
+.dev-label { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 8px; color: var(--pv-text-2); font-family: var(--pv-font-mono); font-size: var(--pv-fs-meta); text-decoration: none; box-shadow: inset 0 -2px 0 transparent; }
+.dev-label:hover { color: var(--pv-text); background: var(--pv-plate-hover); }
+.dev-label[aria-current="page"] { color: var(--pv-text); box-shadow: inset 0 -2px 0 var(--pv-accent); }
+@media (min-width: 760px) { .site-nav .menu-only { display: none; } }
+@media (max-width: 759px) { .dev-label, .dev-sep, .dl-desktop { display: none; } }
+.dev-sep { display: inline-block; width: 1px; height: 16px; background: var(--pv-line); }
+
+.menu-toggle { display: none; appearance: none; align-items: center; gap: 8px; min-height: 40px; padding: 8px 12px; background: var(--pv-plate-raised); color: var(--pv-text); border: 0; box-shadow: inset 0 0 0 1px var(--pv-line); font: inherit; font-size: var(--pv-fs-meta); letter-spacing: var(--pv-label-ls); cursor: pointer; }
+.menu-toggle:hover { background: var(--pv-plate-hover); color: #fff; }
+.menu-toggle[aria-expanded="true"] { background: var(--pv-accent); color: var(--pv-ink); box-shadow: none; }
+.menu-icon { width: 16px; height: 12px; background: linear-gradient(currentColor 0 2px, transparent 2px 5px, currentColor 5px 7px, transparent 7px 10px, currentColor 10px 12px); }
+
+/* 760 to 1099 px: the links, language and account share one row, so the padding shrinks, the brand gets smaller and the account shows its icon only. */
+@media (min-width: 760px) and (max-width: 1099px) {
+  header.site .brand { font-size: 18px; }
+  .site-nav a { padding: 8px 6px; }
+  .account { padding: 8px 10px; }
+  .account-label { display: none; }
+  .dev-label { padding: 8px 6px; }
+}
+@media (max-width: 759px) {
+  .menu-toggle { display: inline-flex; order: 3; }
+  .site-nav { display: none; }
+  .site-nav.open { display: block; position: absolute; top: 100%; left: 0; right: 0; max-height: calc(100vh - 56px); overflow-y: auto; background: var(--pv-ink); border-bottom: 1px solid var(--pv-line); box-shadow: 0 16px 30px rgb(0 0 0 / .45); }
+  .site-nav.open ul { flex-direction: column; align-items: stretch; gap: 4px; max-width: 1040px; margin: 0 auto; padding: 12px 20px 16px; }
+  .site-nav.open a { min-height: 44px; padding: 10px 12px; }
+  .site-nav.open .nav-download { margin: 6px 0 0; justify-content: center; }
+}
+@media (max-width: 560px) {
+  header.site .brand { font-size: 18px; }
+}
+
+@media (max-width: 860px) {
+  header.site .bar { flex-wrap: wrap; }
+  /* Brand and tools on the first row, the menu on its own row(s). */
+  .tools { order: 2; }
+  nav.main { order: 3; flex-basis: 100%; flex-wrap: wrap; }
+  nav.main a { padding: 8px 9px; }
+}
+@media (max-width: 560px) {
+  /* Icon only on phones: the link keeps its aria-label. */
+  .account-label { display: none; }
+  .account { padding: 8px 12px; }
+}
+
+main { padding: 36px 0 64px; }
+footer.site { border-top: 1px solid var(--pv-line); padding: 24px 0 40px; color: var(--pv-text-3); font-size: 13px; }
+footer.site p { margin: 0 0 .4em; }
+
+/* ---- services/website/src/lib/ui/primitives.css ---- */
+/* The site's design system, 3/3: the shared pieces (lead, buttons, plates, badges, notices, fields, pager). `src/app.css` imports the sheets of `src/lib/ui/` in order (tokens first: `lib/theme/cabinet-tokens.css`). */
+
+.lead { font-size: 18px; color: var(--pv-text-2); max-width: 62ch; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0 8px; }
+
+.btn {
+  display: inline-block; padding: 10px 20px; background: var(--pv-accent); color: var(--pv-ink); text-decoration: none;
+  letter-spacing: var(--pv-label-ls); text-transform: none; font: inherit; cursor: pointer; border: 0;
+  clip-path: var(--pv-clip-md);
+}
+.btn:hover { background: #ffd966; color: var(--pv-ink); }
+.btn.ghost { background: var(--pv-plate-raised); color: var(--pv-text); box-shadow: inset 0 0 0 1px var(--pv-line); }
+.btn.ghost:hover { background: var(--pv-plate-hover); color: #fff; }
+.btn.small { padding: 4px 12px; font-size: var(--pv-fs-meta); }
+
+.plate { background: var(--pv-plate-raised); border: 1px solid var(--pv-line); padding: var(--pv-inset-lg); clip-path: var(--pv-clip-lg); }
+.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); padding: 0; list-style: none; }
+.grid .plate h3 { margin-top: 0; color: var(--pv-text); }
+.grid .plate p { margin: 0; color: var(--pv-text-2); }
+
+.meta { color: var(--pv-text-3); font-size: var(--pv-fs-meta); }
+.badge { display: inline-block; padding: 1px 8px; background: var(--pv-track); color: var(--pv-text-2); font-size: var(--pv-fs-meta); letter-spacing: var(--pv-label-ls); text-transform: var(--pv-label-case); margin: 0 4px 4px 0; }
+.badge.stable { background: color-mix(in srgb, var(--pv-ok) 25%, transparent); color: var(--pv-ok); }
+.badge.pbe { background: color-mix(in srgb, var(--pv-accent-2) 25%, transparent); color: var(--pv-accent-2); }
+.hash { font-family: var(--pv-font-mono); font-size: 12px; word-break: break-all; color: var(--pv-text-2); }
+
+.todo {
+  margin: 16px 0; padding: 12px 16px; color: var(--pv-text); border: 1px dashed var(--pv-warn);
+  background: repeating-linear-gradient(135deg, rgb(255 179 71 / .1) 0 12px, transparent 12px 24px);
+}
+.todo strong { color: var(--pv-warn); letter-spacing: var(--pv-label-ls); display: block; font-weight: 400; margin-bottom: 4px; }
+.soon { color: var(--pv-text-3); font-style: italic; margin: 8px 0 16px; }
+.shots { list-style: none; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.shots li { margin: 0; }
+.shots img { width: 100%; height: auto; display: block; border: 1px solid var(--pv-line); }
+
+.notice { padding: 10px 14px; border: 1px solid var(--pv-line); background: var(--pv-plate); margin: 14px 0; }
+.error { border-color: var(--pv-danger); }
+.table-wrap { overflow-x: auto; }
+
+.notes { max-width: 78ch; }
+.notes h1, .notes h2, .notes h3, .notes h4 { font-size: 16px; margin: 1em 0 .4em; text-transform: none; letter-spacing: 0; color: var(--pv-text); }
+details > summary { cursor: pointer; color: var(--pv-accent); }
+
+form.filters { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: end; margin: 18px 0; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label { color: var(--pv-text-2); font-size: var(--pv-fs-meta); letter-spacing: var(--pv-label-ls); text-transform: var(--pv-label-case); }
+input, select, textarea {
+  font: inherit; color: var(--pv-text); background: var(--pv-plate); border: 1px solid var(--pv-line); padding: 6px 10px;
+  min-height: var(--pv-h-md); border-radius: var(--pv-radius-input);
+}
+input[type="search"] { min-width: 240px; }
+.pager { display: flex; gap: 12px; align-items: center; margin-top: 16px; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.pack-name { color: var(--pv-text); }
+
+@media (max-width: 640px) {
+  main { padding-top: 24px; }
+  .lead { font-size: 16px; }
+}
+
+section > article.plate { margin-bottom: 14px; }
+
+button:disabled { opacity: .45; cursor: not-allowed; }
+
+
+/* A release label is free-form text chosen by the author: show it exactly as written. */
+.release-label { text-transform: none; letter-spacing: 0; }
+
+/* ---- services/browse-ui/src/browse.css ---- */
+/* The Browse interface's global rules (the filters sidebar, the result cards, the tips and pickers), shared by every app that mounts it: `services/browse-ui`.
+   The components' own rules are scoped in their .svelte files. Each app `@import`s this file at the top of its `app.css`; the colours are the `--pv-*` theme tokens. */
+
+/* The MinaCalc skillset colours: the colour of the pattern each one measures, the same as the game's analysis strip (`src/lib/patterns.ts`,
+   the game's `LABEL_COLOURS`, also the editor's pattern colours): jackspeed is jacks, technical is tech; stamina is no pattern, so a light
+   grey. Every use reads these: chart chips, the filter pills, the skillset dots and bars, the set page's pattern chips. */
+:root {
+  --pat-stream: #4d8dff;
+  --pat-jumpstream: #ff9f40;
+  --pat-handstream: #ffd84d;
+  --pat-stamina: #e6e6e6;
+  --pat-jackspeed: #ff5c5c;
+  --pat-chordjack: #ff7ac8;
+  --pat-technical: #2ec4b6;
+}
+
+/* ---- Browse ---- */
+[hidden] { display: none !important; }
+.chips { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; }
+.icon-btn { appearance: none; display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; background: var(--pv-plate); border: 1px solid var(--pv-line); color: var(--pv-text); cursor: pointer; }
+.icon-btn:hover { border-color: var(--pv-accent); color: #fff; }
+.icon-btn[aria-checked="true"] { color: var(--pv-accent); border-color: color-mix(in srgb, var(--pv-accent) 60%, transparent); }
+.info-btn { appearance: none; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; background: none; border: 0; color: var(--pv-text-2); cursor: pointer; }
+.info-btn:hover { color: var(--pv-accent-2); }
+/* Two-thumb range: two sliders on one track, only the thumbs take the pointer. */
+.range-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.range-inputs { display: flex; align-items: center; gap: 6px; }
+.range-inputs input { width: 5.4em; min-height: 32px; padding: 3px 6px; }
+.range-slider { position: relative; width: 160px; height: 24px; }
+.range-track { position: absolute; left: 0; right: 0; top: 10px; height: 4px; background: var(--pv-track); }
+.range-track::after { content: ""; position: absolute; top: 0; bottom: 0; left: var(--lo); right: calc(100% - var(--hi)); background: var(--pv-accent); }
+.range-slider input[type="range"] { position: absolute; inset: 0; width: 100%; margin: 0; background: none; pointer-events: none; appearance: none; min-height: 0; padding: 0; border: 0; }
+.range-slider input[type="range"]::-webkit-slider-thumb { pointer-events: auto; appearance: none; width: 16px; height: 16px; background: var(--pv-accent); border: 2px solid var(--pv-bg); border-radius: 50%; cursor: grab; }
+.range-slider input[type="range"]::-moz-range-thumb { pointer-events: auto; width: 12px; height: 12px; background: var(--pv-accent); border: 2px solid var(--pv-bg); border-radius: 50%; cursor: grab; }
+.range-slider input[type="range"]:focus-visible { outline: none; }
+.range-slider input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--pv-accent-2); outline-offset: 2px; }
+.range-slider input[type="range"]:focus-visible::-moz-range-thumb { outline: 2px solid var(--pv-accent-2); outline-offset: 2px; }
+/* Tooltips: on hover and on focus, hoverable, Escape hides them. */
+.tip { position: relative; display: inline-flex; }
+.tip-bubble { position: absolute; z-index: 30; width: max-content; max-width: min(320px, 80vw); padding: 8px 10px; background: #0b0d10; border: 1px solid var(--pv-accent-2); color: var(--pv-text); font-size: 13px; line-height: 1.4; letter-spacing: 0; text-transform: none; font-weight: 400; text-align: left; display: none; }
+.tip[data-align="center"] .tip-bubble { left: 50%; transform: translateX(-50%); }
+.tip[data-align="start"] .tip-bubble { left: 0; }
+.tip[data-align="end"] .tip-bubble { right: 0; }
+.tip[data-side="bottom"] .tip-bubble { top: calc(100% + 6px); }
+.tip[data-side="top"] .tip-bubble { bottom: calc(100% + 6px); }
+.tip:hover:not(.dismissed) .tip-bubble, .tip:focus-within:not(.dismissed) .tip-bubble { display: block; }
+.tip:hover:not(.dismissed)::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 8px; }
+/* A floating bubble lives in the top layer (`popover`): placed by `Tip.svelte` from the trigger's box, shown only while open. */
+.tip[data-float] .tip-bubble { position: fixed; inset: auto; margin: 0; transform: none; overflow: visible; }
+.tip[data-float] .tip-bubble:not(:popover-open) { display: none; }
+.tip[data-float] .tip-bubble:popover-open { display: block; }
+/* A chip's pattern sits above the card's stretched link, so pointing at it opens its bubble. */
+.diff-chip .tip { position: relative; z-index: 2; }
+@media (max-width: 520px) { .tip[data-align="center"] .tip-bubble { left: auto; right: 0; transform: none; } }
+
+.results-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 18px; margin: 4px 2px 6px; }
+.results-bar p { margin: 0; }
+.title-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; }
+.results-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
+.field.inline { flex-direction: row; align-items: center; gap: 8px; }
+.field.inline { min-width: 0; max-width: 100%; }
+.field.inline .dropdown { min-width: 0; max-width: 100%; }
+.chips-show { display: flex; flex-flow: row wrap; align-items: center; gap: 6px 16px; }
+.chips-show-label { color: var(--pv-text-2); }
+.results-tools { max-width: 100%; }

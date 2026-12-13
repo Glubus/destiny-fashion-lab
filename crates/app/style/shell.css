@@ -1,0 +1,168 @@
+/* The shell: what every page shares. Written on the Slate tokens (`--pv-*`) and GlubusUI's components. */
+
+:root {
+  /* The navigation bar's height (its row and its hairline): the editor fills what is under it. */
+  --nav-h: 57px;
+  /* Names the editor's and pose's sheets still read; they map onto Slate. */
+  --bg: var(--pv-bg);
+  --panel: var(--pv-plate);
+  --line: var(--pv-line);
+  --text: var(--pv-text);
+  --muted: var(--pv-text-2);
+  --accent: var(--pv-accent);
+  --exotic: var(--pv-gold);
+  --error: var(--pv-danger);
+}
+
+/* ---- the route area ---- */
+/* The footer sits at the foot of the window on a short page. */
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+.route {
+  flex: 1 0 auto;
+  padding: 0;
+}
+
+/* The editor (`.fit`) fills the window under the bar and never scrolls the page: no footer under it. */
+.route:has(> .fit) ~ footer.site {
+  display: none;
+}
+
+/* ---- the navigation bar ---- */
+header.site {
+  z-index: 30;
+}
+
+header.site .brand {
+  margin-right: 20px;
+  white-space: nowrap;
+}
+
+header.site .tools {
+  gap: 10px;
+}
+
+header.site .gu-pill {
+  padding: 8px 16px;
+  white-space: nowrap;
+}
+
+/* ---- the account menu ---- */
+.menu-title {
+  margin: 0 0 10px;
+  color: var(--pv-text-2);
+  font: 600 13px/1.2 var(--pv-font-ui);
+}
+
+.menu-characters {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu-characters li {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.menu-hint {
+  margin: 0;
+  color: var(--pv-text-3);
+  font-size: 14px;
+}
+
+/* ---- the import's outcome ---- */
+.toast {
+  position: fixed;
+  z-index: 50;
+  left: 50%;
+  bottom: 20px;
+  display: grid;
+  gap: 4px;
+  max-width: min(420px, calc(100vw - 24px));
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--pv-border-strong);
+  border-radius: 10px;
+  background: var(--pv-plate-raised);
+  box-shadow: var(--pv-shadow-3);
+  font-size: 14px;
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+
+.toast p {
+  margin: 0;
+}
+
+.toast .toast-note {
+  color: var(--pv-text-3);
+  font-size: 13px;
+}
+
+.toast ul {
+  margin: 0;
+  padding-left: 1.1em;
+  color: var(--pv-text-2);
+  font-size: 13px;
+}
+
+.toast.error {
+  border-color: var(--pv-danger);
+  color: var(--pv-danger);
+}
+
+/* ---- form controls the editor's sheets build on ---- */
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  background: rgb(255 255 255 / .06);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 0.4rem 0.7rem;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--pv-border-strong);
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+input {
+  width: 100%;
+  background: var(--pv-bg);
+  border: 1px solid var(--pv-line);
+  border-radius: 6px;
+  padding: 0.45rem 0.6rem;
+}
+
+input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--pv-text-2);
+  font-size: 0.9rem;
+}
+
+.error {
+  color: var(--pv-danger);
+}

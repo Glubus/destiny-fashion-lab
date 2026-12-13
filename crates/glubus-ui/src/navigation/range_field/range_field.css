@@ -1,0 +1,32 @@
+/* RangeField and TextField */
+.gu-range-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gu-range-field span {
+  color: var(--pv-text-3);
+}
+
+.gu-range-field input, .gu-text-field {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--pv-line);
+  border-radius: 10px;
+  background: rgb(255 255 255 / .03);
+  color: var(--pv-text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.gu-range-field input::placeholder, .gu-text-field::placeholder {
+  color: var(--pv-text-3);
+}
+
+.gu-range-field input:focus, .gu-text-field:focus {
+  border-color: var(--pv-accent);
+  outline: none;
+}

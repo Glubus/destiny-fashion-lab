@@ -1,0 +1,8 @@
+/* PageFoot */
+.page-foot {
+  display: flex;
+  justify-content: center;
+  color: var(--pv-text-3);
+  font-size: 13px;
+  text-align: center;
+}

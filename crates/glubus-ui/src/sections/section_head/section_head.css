@@ -1,0 +1,38 @@
+/* SectionHead: a section's title and the link to all of it. */
+.gu-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.gu-section-head h2 {
+  font: 600 clamp(20px, 2.2vw, 26px) / 1.15 var(--pv-font-display);
+  letter-spacing: var(--pv-title-ls);
+}
+
+.gu-section-head a {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--pv-accent);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.gu-section-head a svg {
+  transition: transform .2s;
+}
+
+.gu-section-head a:hover svg {
+  transform: translateX(3px);
+}
+
+.gu-section-head a:focus-visible {
+  outline: 2px solid var(--pv-accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}

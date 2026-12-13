@@ -1,0 +1,75 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/server",
+    "crates/server/migration",
+    "crates/tgx",
+    "crates/viewer",
+    "crates/app",
+    "crates/frontend",
+    "crates/glubus-ui",
+]
+
+[workspace.package]
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+[workspace.dependencies]
+loco-rs = { version = "1.4", default-features = false }
+leptos = "0.8"
+leptos_meta = "0.8"
+leptos_router = "0.8"
+leptos_axum = "0.8"
+
+# Dependencies build without debug info; our crates keep it.
+[profile.dev.package."*"]
+debug = false
+
+# The wasm bundle: small over fast to build.
+[profile.wasm-release]
+inherits = "release"
+codegen-units = 1
+lto = true
+opt-level = "z"
+
+# Hot loops run at full speed, the rest of the bundle stays small. Measured
+# in V8 on 7 armor pieces: texture decoding 98 → 50 ms, geometry 7.1 → 2.5 ms.
+[profile.wasm-release.package.tgx]
+opt-level = 3
+[profile.wasm-release.package.image]
+opt-level = 3
+[profile.wasm-release.package.png]
+opt-level = 3
+[profile.wasm-release.package.fdeflate]
+opt-level = 3
+[profile.wasm-release.package.zune-jpeg]
+opt-level = 3
+[profile.wasm-release.package.zune-core]
+opt-level = 3
+[profile.wasm-release.package.crc32fast]
+opt-level = 3
+[profile.wasm-release.package.simd-adler32]
+opt-level = 3
+[profile.wasm-release.package.image-webp]
+opt-level = 3
+
+# cargo-leptos: `cargo leptos build` from the root builds the server and the
+# wasm bundle; `cargo loco start` in crates/server then serves both. Release
+# builds add `--precompress`: the server sends the `.br` / `.gz` bundle.
+[[workspace.metadata.leptos]]
+name = "destiny-fashion-lab"
+bin-package = "server"
+bin-target = "server-cli"
+bin-exe-name = "server-cli"
+lib-package = "frontend"
+lib-profile-release = "wasm-release"
+site-root = "target/site"
+site-pkg-dir = "pkg"
+browserquery = "defaults"
+bin-default-features = false
+lib-default-features = false
+# cargo-leptos adds `--cfg erase_components` to dev builds; the server that
+# `cargo loco start` rebuilds does not get it, and the two then render
+# different hydration markers. Same flags on both sides.
+disable-erase-components = true

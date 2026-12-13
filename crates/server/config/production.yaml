@@ -1,0 +1,128 @@
+# Loco configuration file documentation
+#
+# This is the production environment. It differs from development in one
+# deliberate way: anything that is a secret or an address takes no default.
+# `get_env(name="X")` with no `default` fails at startup if `X` is unset, which
+# is what you want — a production app that silently falls back to a development
+# secret or a localhost database is worse than one that refuses to boot.
+#
+# The variables this file requires:
+#   DATABASE_URL, JWT_SECRET, HOST, and the MAILER_* / REDIS_URL set below,
+#   depending on which features you generated.
+
+# Application logging configuration
+logger:
+  # Enable or disable logging.
+  enable: true
+  # Enable pretty backtrace (sets RUST_BACKTRACE=1). Off in production: it
+  # costs performance and puts source paths into your logs.
+  pretty_backtrace: false
+  # Log level, options: trace, debug, info, warn or error.
+  level: <%= get_env(name="LOG_LEVEL", default="info") %>
+  # Define the logging format. options: compact, pretty or json
+  # `json` is the machine-readable one, for a log aggregator.
+  format: json
+  # By default the logger has filtering only logs that came from your code or logs that came from `loco` framework. to see all third party libraries
+  # Uncomment the line below to override to see all third party libraries you can enable this config and override the logger filters.
+  # override_filter: trace
+
+# Web server configuration
+server:
+  # Port on which the server will listen. the server binding is 0.0.0.0:{PORT}
+  port: <%= get_env(name="PORT", default="5150") %>
+  # Binding for the server (which interface to bind to).
+  # `0.0.0.0`, not `localhost`: inside a container or a VM, a server bound to
+  # loopback is unreachable from outside it.
+  binding: <%= get_env(name="BINDING", default="0.0.0.0") %>
+  # The UI hostname or IP address that mailers will point to.
+  # Required: links in outgoing mail have to name the real host.
+  host: <%= get_env(name="HOST") %>
+  # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
+  middlewares:
+    # Loco's request logger writes the full URL, query string included
+    # (the OAuth `code` and `state`). `app.rs` logs method, path, status
+    # and latency instead.
+    logger:
+      enable: false
+
+# Worker Configuration
+workers:
+  # specifies the worker mode. Options:
+  #   - BackgroundQueue - Workers operate asynchronously in the background, processing queued.
+  #   - ForegroundBlocking - Workers operate in the foreground and block until tasks are completed.
+  #   - BackgroundAsync - Workers operate asynchronously in the background, processing tasks with async capabilities.
+  mode: BackgroundAsync
+
+  
+
+# Database Configuration
+database:
+  # Database connection URI. Required — there is no safe default for a
+  # production database.
+  uri: <%= get_env(name="DATABASE_URL") %>
+  # When enabled, the sql query will be logged.
+  enable_logging: <%= get_env(name="DB_LOGGING", default="false") %>
+  # Set the timeout duration when acquiring a connection.
+  connect_timeout: <%= get_env(name="DB_CONNECT_TIMEOUT", default="500") %>
+  # Set the idle duration before closing a connection.
+  idle_timeout: <%= get_env(name="DB_IDLE_TIMEOUT", default="500") %>
+  # Minimum number of connections for a pool.
+  min_connections: <%= get_env(name="DB_MIN_CONNECTIONS", default="1") %>
+  # Maximum number of connections for a pool. Serving real traffic on the
+  # development default of 1 serializes every request behind one connection.
+  max_connections: <%= get_env(name="DB_MAX_CONNECTIONS", default="10") %>
+  # Run migration up when application loaded.
+  # Convenient for single-instance deploys. Turn it off if you run more than
+  # one instance or migrate as a separate release step, so instances do not
+  # race to migrate the same database.
+  auto_migrate: <%= get_env(name="DB_AUTO_MIGRATE", default="true") %>
+  # Truncate database when application loaded. This is a dangerous operation, make sure that you using this flag only on dev environments or test mode
+  dangerously_truncate: false
+  # Recreating schema when application loaded.  This is a dangerous operation, make sure that you using this flag only on dev environments or test mode
+  dangerously_recreate: false
+
+# Application settings (crate::settings::Settings)
+settings:
+  # Encrypts the Bungie tokens of the sessions at rest: 32 random bytes,
+  # base64 (`openssl rand -base64 32`). Required, no default: the server
+  # does not start without a valid key. Changing it ends every session.
+  token_key: "<%= get_env(name="TOKEN_KEY") %>"
+  bungie_base_url: <%= get_env(name="BUNGIE_BASE_URL", default="https://www.bungie.net") %>
+  # Bungie.net OAuth application (https://www.bungie.net/en/Application). Sign-in is off while one is empty.
+  bungie:
+    api_key: "<%= get_env(name="BUNGIE_API_KEY", default="") %>"
+    client_id: "<%= get_env(name="BUNGIE_CLIENT_ID", default="") %>"
+    client_secret: "<%= get_env(name="BUNGIE_CLIENT_SECRET", default="") %>"
+  # Cookies are marked Secure: on where the site is served over HTTPS.
+  secure_cookies: true
+  # Outfits are saved signed in only. Creations per account: `burst` at once,
+  # then one every `replenish_seconds`; at most `max_per_account` stored.
+  outfit_rate:
+    replenish_seconds: 30
+    burst: 5
+    max_per_account: 200
+  # Networks Caddy reaches the app from (a YAML list, e.g.
+  # `["172.18.0.2/32"]`): only their `X-Forwarded-For` is believed. Empty:
+  # every client is its connection's peer, which behind Caddy is one shared
+  # client.
+  trusted_proxies: <%= get_env(name="TRUSTED_PROXIES", default="[]") %>
+  # Folder holding the `pkg/` of `cargo leptos build --release --precompress`
+  # (without `--precompress`, the wasm is sent uncompressed).
+  site:
+    root: <%= get_env(name="SITE_ROOT", default="site") %>
+    public_url: <%= get_env(name="PUBLIC_URL", default="http://localhost:5150") %>
+  # Copies of the Bungie CDN files the viewer downloads.
+  cdn_cache:
+    dir: <%= get_env(name="CDN_CACHE_DIR", default="storage/cdn") %>
+    # Disk budget of the cached CDN files (`common/` and `webp-v2/`; the
+    # outfit previews are not counted). The disk is shared with other sites.
+    max_total_bytes: <%= get_env(name="CDN_CACHE_MAX_BYTES", default="17179869184") %>
+
+# Recurring jobs (`cargo loco scheduler`). Times are UTC; Bungie ships new
+# manifests at the 17:00 UTC reset.
+scheduler:
+  output: stdout
+  jobs:
+    import_manifest:
+      run: "import_manifest"
+      schedule: "0 30 17 * * *"

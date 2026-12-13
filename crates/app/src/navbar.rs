@@ -1,0 +1,71 @@
+//! The navigation bar of every page: the brand, the pages, and the account.
+
+use glubus_ui::{NavItem, SiteHeader};
+use leptos::prelude::*;
+use leptos_router::hooks::use_location;
+
+use crate::{
+    SITE_NAME,
+    account::{AccountTools, Me, Session},
+};
+
+/// The link a path belongs to: a shared outfit opens in the editor.
+fn section(path: &str) -> String {
+    if path.starts_with("/o/") {
+        "/editor"
+    } else {
+        path
+    }
+    .to_owned()
+}
+
+#[component]
+pub fn NavBar() -> impl IntoView {
+    let Session(me) = expect_context();
+    let location = use_location();
+    let current = Signal::derive(move || section(&location.pathname.get()));
+    // `/api` is the server's Scalar page, outside the router. The loadouts
+    // and the saved outfits are the signed-in user's own.
+    let links = move || {
+        let signed_in = matches!(
+            me.get(),
+            Some(Me {
+                signed_in: true,
+                ..
+            })
+        );
+        [
+            ("/editor", "Editor", false, true),
+            ("/gallery", "Gallery", false, true),
+            ("/loadouts", "Loadouts", false, signed_in),
+            ("/saved", "Saved", false, signed_in),
+            ("/api", "API", true, true),
+        ]
+        .into_iter()
+        .filter(|(.., shown)| *shown)
+        .map(|(path, label, external, _)| NavItem {
+            path: path.to_owned(),
+            href: path.to_owned(),
+            label: label.to_owned(),
+            external,
+        })
+        .collect::<Vec<_>>()
+    };
+    // Rebuilt when the session is known, which adds or drops the link.
+    view! {
+        {move || {
+            view! { <SiteHeader links=links() brand=SITE_NAME current tools=|| view! { <AccountTools/> }/> }
+        }}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::section;
+
+    #[test]
+    fn a_shared_outfit_is_the_editor() {
+        assert_eq!(section("/o/AbCd1234"), "/editor");
+        assert_eq!(section("/gallery"), "/gallery");
+    }
+}
