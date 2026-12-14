@@ -711,9 +711,10 @@ impl Runner<'_> {
                 _ => format!("Bungie refused: {message}"),
             },
             bungie::Error::Status { status, .. } => format!("Bungie refused (HTTP {status})"),
-            bungie::Error::Unreachable(_) | bungie::Error::Malformed(_) => {
-                "Bungie did not answer, try again".to_owned()
-            }
+            bungie::Error::Unreachable(_)
+            | bungie::Error::BadUrl { .. }
+            | bungie::Error::Decode(_)
+            | bungie::Error::Malformed(_) => "Bungie did not answer, try again".to_owned(),
         };
         Outcome::Skipped(why)
     }

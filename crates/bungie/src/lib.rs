@@ -24,14 +24,17 @@ static HTTP: LazyLock<reqwest::Client> = LazyLock::new(|| {
 });
 
 /// Why a call to Bungie failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// No answer: network failure or timeout.
-    Unreachable(reqwest::Error),
+    #[error("Bungie is unreachable")]
+    Unreachable(#[source] reqwest::Error),
     /// An HTTP error status. A 4xx from the token endpoint means Bungie
     /// refuses the code or refresh token.
+    #[error("Bungie answered {status}: {body}")]
     Status { status: u16, body: String },
     /// An answer whose envelope reports an error.
+    #[error("Bungie error {code} {status}: {message}")]
     Api {
         code: i32,
         status: String,
@@ -40,7 +43,18 @@ pub enum Error {
         /// not say.
         throttle_seconds: u32,
     },
-    /// An answer of another shape than documented.
+    /// `base_url` does not make a URL.
+    #[error("`{url}` is not a URL")]
+    BadUrl {
+        url: String,
+        #[source]
+        source: url::ParseError,
+    },
+    /// An answer that is not the JSON documented.
+    #[error("unexpected answer from Bungie")]
+    Decode(#[source] serde_json::Error),
+    /// An answer of the documented JSON with a part missing.
+    #[error("unexpected answer from Bungie: {0}")]
     Malformed(String),
 }
 
@@ -96,24 +110,6 @@ impl Error {
         }
     }
 }
-
-impl std::fmt::Display for Error {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Unreachable(err) => write!(f, "Bungie is unreachable: {err}"),
-            Self::Status { status, body } => write!(f, "Bungie answered {status}: {body}"),
-            Self::Api {
-                code,
-                status,
-                message,
-                ..
-            } => write!(f, "Bungie error {code} {status}: {message}"),
-            Self::Malformed(what) => write!(f, "unexpected answer from Bungie: {what}"),
-        }
-    }
-}
-
-impl std::error::Error for Error {}
 
 /// What the token endpoint hands out.
 #[derive(Clone, Deserialize)]
@@ -773,7 +769,7 @@ impl Client {
             ],
         )
         .map(String::from)
-        .map_err(|err| Error::Malformed(format!("{base}: {err}")))
+        .map_err(|source| Error::BadUrl { url: base, source })
     }
 
     /// Trades the code Bungie sent to the callback for tokens.
@@ -1033,10 +1029,8 @@ async fn read<T: DeserializeOwned>(response: reqwest::Response) -> Result<T, Err
             body: body.chars().take(300).collect(),
         });
     }
-    response
-        .json()
-        .await
-        .map_err(|err| Error::Malformed(err.to_string()))
+    let body = response.bytes().await.map_err(Error::Unreachable)?;
+    serde_json::from_slice(&body).map_err(Error::Decode)
 }
 
 #[cfg(test)]
@@ -1113,5 +1107,35 @@ mod tests {
         assert!(shown.contains("the-client-id"));
         assert!(!shown.contains("the-api-key"));
         assert!(!shown.contains("the-client-secret"));
+    }
+
+    #[test]
+    fn a_base_url_that_is_no_url_keeps_its_parse_error() {
+        use std::error::Error as _;
+
+        let client = Client {
+            base_url: "not a url".to_owned(),
+            api_key: String::new(),
+            client_id: "id".to_owned(),
+            client_secret: String::new(),
+        };
+        let err = client.authorize_url("state").expect_err("not a URL");
+        assert!(matches!(&err, Error::BadUrl { url, .. } if url == "not a url/en/OAuth/Authorize"));
+        assert_eq!(
+            err.to_string(),
+            "`not a url/en/OAuth/Authorize` is not a URL"
+        );
+        assert!(err.source().is_some());
+    }
+
+    #[test]
+    fn an_undecodable_answer_keeps_the_json_error_as_its_source() {
+        use std::error::Error as _;
+
+        let cause = serde_json::from_str::<Tokens>("{").expect_err("not JSON");
+        let err = Error::Decode(cause);
+        assert_eq!(err.to_string(), "unexpected answer from Bungie");
+        assert!(err.source().is_some());
+        assert!(!err.is_rejection());
     }
 }
