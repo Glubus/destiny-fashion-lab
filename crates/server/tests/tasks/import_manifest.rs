@@ -6,8 +6,11 @@ use std::{
 };
 
 use axum::{Router, body::Bytes, routing::get};
-use catalog::manifest_imports::ModelExt as _;
-use catalog::{items, manifest_definitions, manifest_imports};
+use catalog::manifest::imports::ModelExt as _;
+use catalog::{
+    items,
+    manifest::{definitions, imports},
+};
 use loco_rs::{boot::run_task, task, testing::prelude::*};
 use sea_orm::{ConnectionTrait, Database, DbBackend, EntityTrait, PaginatorTrait, Statement};
 use serde_json::{Value, json};
@@ -263,7 +266,7 @@ async fn imports_the_catalog_once_per_version() {
     assert_eq!(catalog[3].class, None);
     assert_eq!(catalog[3].dye_slots, json!({ "12": 0 }));
 
-    let record = manifest_imports::Model::latest(&ctx.db)
+    let record = imports::Model::latest(&ctx.db)
         .await
         .expect("latest")
         .expect("an import");
@@ -271,7 +274,7 @@ async fn imports_the_catalog_once_per_version() {
     assert_eq!((record.armor, record.ornaments, record.shaders), (2, 1, 1));
 
     // The loadout names and the bucket of the weapon.
-    let mut definitions: Vec<(String, i64, String)> = manifest_definitions::Entity::find()
+    let mut definitions: Vec<(String, i64, String)> = definitions::Entity::find()
         .all(&ctx.db)
         .await
         .expect("definitions")
@@ -289,21 +292,18 @@ async fn imports_the_catalog_once_per_version() {
 
     // Same version: nothing to do.
     import().await.expect("second import");
-    let imports = manifest_imports::Entity::find()
-        .count(&ctx.db)
-        .await
-        .expect("count");
+    let imports = imports::Entity::find().count(&ctx.db).await.expect("count");
     assert_eq!(imports, 1);
 
     // Same version but the definitions are missing (a catalog imported
     // before they existed): imported again.
-    manifest_definitions::Entity::delete_many()
+    definitions::Entity::delete_many()
         .exec(&ctx.db)
         .await
         .expect("no definitions");
     import().await.expect("import for the definitions");
     assert_eq!(
-        manifest_definitions::Entity::find()
+        definitions::Entity::find()
             .count(&ctx.db)
             .await
             .expect("count"),
@@ -323,9 +323,6 @@ async fn imports_the_catalog_once_per_version() {
         items::Entity::find().count(&ctx.db).await.expect("count"),
         5
     );
-    let imports = manifest_imports::Entity::find()
-        .count(&ctx.db)
-        .await
-        .expect("count");
+    let imports = imports::Entity::find().count(&ctx.db).await.expect("count");
     assert_eq!(imports, 1);
 }

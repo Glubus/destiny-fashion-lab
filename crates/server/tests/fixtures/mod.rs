@@ -1,8 +1,9 @@
 //! A small catalog for request tests.
 
 use catalog::{
-    items::{Entry, Kind, Placement, Slot},
-    manifest_imports::{self, ModelExt as _},
+    items::{Entry, Kind, Slot},
+    manifest::imports::{self, ModelExt as _},
+    manifest::placement::Placement,
 };
 use dfl_types::{guardian::Class, outfit};
 use sea_orm::DatabaseConnection;
@@ -103,7 +104,7 @@ pub async fn seed_catalog(db: &DatabaseConnection) {
         entry(SHADER, "Iron Battalion", Shader, None, None, false),
         entry(WEAPON, "Choir of One", Weapon, None, None, true),
     ];
-    manifest_imports::Model::import(db, "fixture", entries)
+    imports::Model::import(db, "fixture", entries)
         .await
         .expect("fixture catalog imports");
 }
@@ -147,7 +148,7 @@ pub async fn seed_default_outfit(db: &DatabaseConnection) {
             ));
         }
     }
-    manifest_imports::Model::import(db, "fixture-default-outfit", entries)
+    imports::Model::import(db, "fixture-default-outfit", entries)
         .await
         .expect("default outfit imports");
 }

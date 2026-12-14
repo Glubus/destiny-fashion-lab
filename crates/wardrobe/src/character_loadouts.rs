@@ -21,8 +21,8 @@ use super::character_outfit::{Assembly, CharacterOutfit, KINETIC_BUCKET, known_p
 use crate::Error;
 use catalog::items::ModelExt as _;
 use catalog::items::{self, Kind, Slot};
-use catalog::manifest_definitions::ModelExt as _;
-use catalog::manifest_definitions::{self, Kind as Definition};
+use catalog::manifest::definitions::ModelExt as _;
+use catalog::manifest::definitions::{self, Kind as Definition};
 
 /// What a character's in-game loadouts are, or why they cannot be read.
 #[derive(Debug, Clone, PartialEq)]
@@ -116,18 +116,16 @@ impl Definitions {
             .filter(|(_, item)| item.kind == Kind::Weapon.as_str())
             .map(|(hash, _)| *hash)
             .collect();
-        let weapon_buckets =
-            manifest_definitions::Model::values(db, Definition::WeaponBucket, &weapons)
-                .await?
-                .into_iter()
-                .filter_map(|(hash, bucket)| Some((hash, bucket.parse().ok()?)))
-                .collect();
+        let weapon_buckets = definitions::Model::values(db, Definition::WeaponBucket, &weapons)
+            .await?
+            .into_iter()
+            .filter_map(|(hash, bucket)| Some((hash, bucket.parse().ok()?)))
+            .collect();
         let name_hashes: Vec<u32> = saved.iter().map(|(_, loadout)| loadout.name_hash).collect();
         Ok(Self {
             catalog,
             weapon_buckets,
-            names: manifest_definitions::Model::values(db, Definition::LoadoutName, &name_hashes)
-                .await?,
+            names: definitions::Model::values(db, Definition::LoadoutName, &name_hashes).await?,
         })
     }
 }

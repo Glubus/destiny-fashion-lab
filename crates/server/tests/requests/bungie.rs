@@ -36,7 +36,7 @@ use crate::fixtures::{
     seed_reissue_and_collectibles,
 };
 use accounts::sessions::{self, ModelExt as _};
-use catalog::manifest_definitions::{self, Kind, ModelExt as _};
+use catalog::manifest::definitions::{self, Kind, ModelExt as _};
 
 /// `base64("client-1:secret-1")`.
 const BASIC: &str = "Basic Y2xpZW50LTE6c2VjcmV0LTE=";
@@ -754,12 +754,12 @@ async fn signed_out_visitors_see_the_sign_in_offer() {
 /// Names of the loadouts and the weapon's bucket, as `import_manifest`
 /// stores them.
 async fn seed_loadout_definitions(site: &Site) {
-    let row = |kind, hash, value: &str| manifest_definitions::Row {
+    let row = |kind, hash, value: &str| definitions::Row {
         kind,
         hash,
         value: value.to_owned(),
     };
-    manifest_definitions::Model::replace_all(
+    definitions::Model::replace_all(
         &site.ctx.db,
         vec![
             row(Kind::LoadoutName, 10, "PvE"),

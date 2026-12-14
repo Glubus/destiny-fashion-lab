@@ -7,4 +7,3 @@ pub mod items;
 pub mod manifest;
 
 pub use error::Error;
-pub use manifest::{definitions as manifest_definitions, import, imports as manifest_imports};

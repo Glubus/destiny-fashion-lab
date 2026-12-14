@@ -12,6 +12,4 @@ pub use look::look_key;
 pub use query::{Filter, ModelExt, Summary};
 pub use store::Entry;
 
-pub use crate::manifest::placement::Placement;
-
 pub type Items = Entity;

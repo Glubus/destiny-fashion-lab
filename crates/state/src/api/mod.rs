@@ -17,10 +17,7 @@ pub use self::{
     url::{encode_component, icon_url},
 };
 // Until the server imports them from `dfl_types::gallery` itself.
-pub use dfl_types::{
-    gallery::{GalleryEntry, GalleryPage, Piece, Swatch},
-    query::gallery::{GalleryQuery, GallerySort},
-};
+pub use dfl_types::gallery::{GalleryEntry, GalleryPage, Piece, Swatch};
 
 use crate::{
     outfit::{Label, Payload, SharedOutfit},

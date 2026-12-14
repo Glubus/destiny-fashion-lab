@@ -12,9 +12,12 @@ use serde::Deserialize;
 use crate::{
     Error,
     items::{Entry, Kind},
-    manifest::{definition::Definition, placement::Placement},
-    manifest_definitions::{self, Kind as Extra, ModelExt as _},
-    manifest_imports::{self, ModelExt as _},
+    manifest::{
+        definition::Definition,
+        definitions::{self, Kind as Extra, ModelExt as _},
+        imports::{self, ModelExt as _},
+        placement::Placement,
+    },
 };
 
 /// Covers the ~200 MB definitions download on a slow link.
@@ -46,10 +49,10 @@ pub async fn import(db: &DatabaseConnection, base_url: &str, force: bool) -> Res
     let bungie = Bungie::new(base_url)?;
 
     let manifest = bungie.manifest().await?;
-    let latest = manifest_imports::Model::latest(db).await?;
+    let latest = imports::Model::latest(db).await?;
     if !force
         && latest.is_some_and(|l| l.version == manifest.version)
-        && !manifest_definitions::Model::is_empty(db).await?
+        && !definitions::Model::is_empty(db).await?
     {
         tracing::info!(version = manifest.version, "manifest already imported");
         return Ok(());
@@ -82,9 +85,9 @@ pub async fn import(db: &DatabaseConnection, base_url: &str, force: bool) -> Res
         .iter()
         .filter(|e| e.placement.kind == Kind::Weapon)
         .count();
-    let import = manifest_imports::Model::import(db, &manifest.version, entries).await?;
+    let import = imports::Model::import(db, &manifest.version, entries).await?;
     let extras_count = extras.len();
-    manifest_definitions::Model::replace_all(db, extras).await?;
+    definitions::Model::replace_all(db, extras).await?;
     tracing::info!(
         version = import.version,
         armor = import.armor,
@@ -265,7 +268,7 @@ impl Bungie {
     async fn loadout_definitions(
         &self,
         paths: &HashMap<String, String>,
-    ) -> Result<Vec<manifest_definitions::Row>, Error> {
+    ) -> Result<Vec<definitions::Row>, Error> {
         let mut rows = Vec::new();
         for (table, field, kind) in LOADOUT_DEFINITIONS {
             let Some(path) = paths.get(table) else {
@@ -277,7 +280,7 @@ impl Bungie {
             rows.extend(definitions.into_values().filter_map(|definition| {
                 let hash = u32::try_from(definition.get("hash")?.as_u64()?).ok()?;
                 let value = definition.get(field)?.as_str()?.to_owned();
-                (!value.is_empty()).then_some(manifest_definitions::Row { kind, hash, value })
+                (!value.is_empty()).then_some(definitions::Row { kind, hash, value })
             }));
         }
         Ok(rows)
@@ -292,7 +295,7 @@ impl Bungie {
         mut candidates: HashMap<u32, (Definition, Placement)>,
         sources: &HashMap<u32, String>,
         bundles: &Bundles,
-    ) -> Result<(Vec<Entry>, Vec<manifest_definitions::Row>), Error> {
+    ) -> Result<(Vec<Entry>, Vec<definitions::Row>), Error> {
         let zipped = self.get(path).await?;
         let dir = tempfile::tempdir()?;
         let db_path = dir.path().join("gear.sqlite");
@@ -331,7 +334,7 @@ impl Bungie {
                     .and_then(|collectible| sources.get(&collectible).cloned())
                     .map(|source| bundles.detail(hash, source));
                 if placement.kind == Kind::Weapon {
-                    buckets.push(manifest_definitions::Row {
+                    buckets.push(definitions::Row {
                         kind: Extra::WeaponBucket,
                         hash,
                         value: bucket.to_string(),
