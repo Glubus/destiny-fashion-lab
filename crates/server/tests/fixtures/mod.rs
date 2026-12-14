@@ -3,6 +3,7 @@
 use dfl_types::guardian::Class;
 use sea_orm::DatabaseConnection;
 use serde_json::json;
+use server::models::manifest_imports::ModelExt as _;
 use server::models::{
     items::{Entry, Kind, Placement, Slot},
     manifest_imports,

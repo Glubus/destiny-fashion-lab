@@ -12,6 +12,9 @@ use futures_util::future::try_join;
 use loco_rs::{controller::ErrorDetail, prelude::*};
 
 use super::auth::{SESSION_COOKIE, bungie_client, cookie_value, expired_session_cookie};
+use crate::models::accounts::ModelExt as _;
+use crate::models::outfit_wear_counts::ModelExt as _;
+use crate::models::sessions::ModelExt as _;
 use crate::{
     bungie::{
         self,

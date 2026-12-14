@@ -18,6 +18,8 @@ use server::{
 };
 
 use crate::fixtures::webp;
+use server::models::accounts::ModelExt as _;
+use server::models::sessions::ModelExt as _;
 
 fn outfit(name: &str, listed: bool) -> Value {
     json!({

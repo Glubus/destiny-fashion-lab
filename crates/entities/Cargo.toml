@@ -1,0 +1,13 @@
+[package]
+name = "entities"
+version = "0.1.0"
+description = "The sea-orm entities of the database: one module per table."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sea-orm.workspace = true
+serde = { version = "1", features = ["derive"] }
+chrono = "0.4"
+async-trait = "0.1"

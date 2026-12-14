@@ -17,6 +17,8 @@ use axum::{
 use loco_rs::{controller::ErrorDetail, prelude::*};
 use serde::Deserialize;
 
+use crate::models::accounts::ModelExt as _;
+use crate::models::sessions::ModelExt as _;
 use crate::{
     bungie,
     models::{accounts, sessions},

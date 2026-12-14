@@ -1,34 +1,21 @@
 use loco_rs::prelude::*;
 use sea_orm::QueryOrder;
 
-pub use super::_entities::manifest_imports::{ActiveModel, Column, Entity, Model};
 use super::items::{self, Entry, Kind};
+use crate::models::items::ModelExt as _;
+pub use entities::manifest_imports::{ActiveModel, Column, Entity, Model};
 pub type ManifestImports = Entity;
 
-#[async_trait::async_trait]
-impl ActiveModelBehavior for ActiveModel {
-    async fn before_save<C>(self, _db: &C, insert: bool) -> std::result::Result<Self, DbErr>
-    where
-        C: ConnectionTrait,
-    {
-        if !insert && self.updated_at.is_unchanged() {
-            let mut this = self;
-            this.updated_at = sea_orm::ActiveValue::Set(chrono::Utc::now().into());
-            Ok(this)
-        } else {
-            Ok(self)
-        }
-    }
-}
-
-impl Model {
+/// What the manifest imports table can do beyond what sea-orm gives [`Model`]. A trait,
+/// because the entity lives in the `entities` crate and an inherent `impl` of
+/// it cannot.
+#[allow(async_fn_in_trait)]
+pub trait ModelExt: Sized {
     /// The most recent import, if any.
     ///
     /// # Errors
     /// Database errors.
-    pub async fn latest(db: &DatabaseConnection) -> ModelResult<Option<Self>> {
-        Ok(Entity::find().order_by_desc(Column::Id).one(db).await?)
-    }
+    async fn latest(db: &DatabaseConnection) -> ModelResult<Option<Self>>;
 
     /// Replaces the catalog with `entries` and records the import of
     /// `version`, in one transaction. Importing a version again replaces its
@@ -36,7 +23,19 @@ impl Model {
     ///
     /// # Errors
     /// Database errors; nothing is changed then.
-    pub async fn import(
+    async fn import(
+        db: &DatabaseConnection,
+        version: &str,
+        entries: Vec<Entry>,
+    ) -> ModelResult<Self>;
+}
+
+impl ModelExt for Model {
+    async fn latest(db: &DatabaseConnection) -> ModelResult<Option<Self>> {
+        Ok(Entity::find().order_by_desc(Column::Id).one(db).await?)
+    }
+
+    async fn import(
         db: &DatabaseConnection,
         version: &str,
         entries: Vec<Entry>,

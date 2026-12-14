@@ -3,34 +3,38 @@
 use loco_rs::prelude::*;
 use sea_orm::sea_query::OnConflict;
 
-pub use super::_entities::accounts::{ActiveModel, Column, Entity, Model};
 use crate::bungie::{DestinyMembership, Memberships};
+pub use entities::accounts::{ActiveModel, Column, Entity, Model};
 pub type Accounts = Entity;
 
-#[async_trait::async_trait]
-impl ActiveModelBehavior for ActiveModel {
-    async fn before_save<C>(self, _db: &C, insert: bool) -> std::result::Result<Self, DbErr>
-    where
-        C: ConnectionTrait,
-    {
-        if !insert && self.updated_at.is_unchanged() {
-            let mut this = self;
-            this.updated_at = sea_orm::ActiveValue::Set(chrono::Utc::now().into());
-            Ok(this)
-        } else {
-            Ok(self)
-        }
-    }
-}
-
-impl Model {
+/// What the accounts table can do beyond what sea-orm gives [`Model`]. A trait,
+/// because the entity lives in the `entities` crate and an inherent `impl` of
+/// it cannot.
+#[allow(async_fn_in_trait)]
+pub trait ModelExt: Sized {
     /// The account of Bungie.net user `bungie_id`, created at the first
     /// sign-in. The name and the Destiny membership are refreshed at every
     /// one: they change on the Bungie side.
     ///
     /// # Errors
     /// Database errors.
-    pub async fn sign_in(
+    async fn sign_in(
+        db: &DatabaseConnection,
+        bungie_id: &str,
+        memberships: &Memberships,
+    ) -> ModelResult<Self>;
+
+    /// # Errors
+    /// `ModelError::EntityNotFound` when there is no such account.
+    async fn find_by_id(db: &DatabaseConnection, id: i64) -> ModelResult<Self>;
+
+    /// The Destiny 2 membership to read the profile of: platform type and id.
+    #[must_use]
+    fn destiny_membership(&self) -> Option<(i32, &str)>;
+}
+
+impl ModelExt for Model {
+    async fn sign_in(
         db: &DatabaseConnection,
         bungie_id: &str,
         memberships: &Memberships,
@@ -60,18 +64,14 @@ impl Model {
             .await?)
     }
 
-    /// # Errors
-    /// `ModelError::EntityNotFound` when there is no such account.
-    pub async fn find_by_id(db: &DatabaseConnection, id: i64) -> ModelResult<Self> {
+    async fn find_by_id(db: &DatabaseConnection, id: i64) -> ModelResult<Self> {
         Entity::find_by_id(id)
             .one(db)
             .await?
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// The Destiny 2 membership to read the profile of: platform type and id.
-    #[must_use]
-    pub fn destiny_membership(&self) -> Option<(i32, &str)> {
+    fn destiny_membership(&self) -> Option<(i32, &str)> {
         let kind = i32::try_from(self.destiny_membership_type?).ok()?;
         Some((kind, self.destiny_membership_id.as_deref()?))
     }

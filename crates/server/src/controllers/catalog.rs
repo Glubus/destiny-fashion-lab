@@ -1,6 +1,8 @@
 use axum::http::{HeaderMap, StatusCode};
 use loco_rs::{controller::ErrorDetail, prelude::*};
 
+use crate::models::accounts::ModelExt as _;
+use crate::models::items::ModelExt as _;
 use crate::{
     bungie::limiter::Limiter,
     controllers::{

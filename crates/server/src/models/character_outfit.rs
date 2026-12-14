@@ -14,6 +14,7 @@ use super::{
     outfits::{Payload, Piece, V1, WeaponPiece},
 };
 use crate::bungie::{Character, Item, Profile, Socket};
+use crate::models::items::ModelExt as _;
 
 /// Bucket of the kinetic weapon, the one the guardian holds in the viewer.
 pub const KINETIC_BUCKET: u32 = 1_498_876_634;

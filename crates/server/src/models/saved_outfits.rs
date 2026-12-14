@@ -3,34 +3,52 @@
 use loco_rs::prelude::*;
 use sea_orm::{JoinType, QuerySelect, RelationTrait, SqlErr};
 
-pub use super::_entities::saved_outfits::{ActiveModel, Column, Entity, Model, Relation};
 use super::outfits;
+use crate::models::outfits::ModelExt as _;
+pub use entities::saved_outfits::{ActiveModel, Column, Entity, Model, Relation};
 pub type SavedOutfits = Entity;
 
-#[async_trait::async_trait]
-impl ActiveModelBehavior for ActiveModel {
-    async fn before_save<C>(self, _db: &C, insert: bool) -> std::result::Result<Self, DbErr>
-    where
-        C: ConnectionTrait,
-    {
-        if !insert && self.updated_at.is_unchanged() {
-            let mut this = self;
-            this.updated_at = sea_orm::ActiveValue::Set(chrono::Utc::now().into());
-            Ok(this)
-        } else {
-            Ok(self)
-        }
-    }
-}
-
-impl Model {
+/// What the saved outfits table can do beyond what sea-orm gives [`Model`]. A trait,
+/// because the entity lives in the `entities` crate and an inherent `impl` of
+/// it cannot.
+#[allow(async_fn_in_trait)]
+pub trait ModelExt: Sized {
     /// Saves the outfit with share code `code` for `account_id`, listed or
     /// not: whoever has the code may. Saving it again changes nothing.
     ///
     /// # Errors
     /// `ModelError::EntityNotFound` when no outfit has this code, or database
     /// errors.
-    pub async fn add(db: &DatabaseConnection, account_id: i64, code: &str) -> ModelResult<()> {
+    async fn add(db: &DatabaseConnection, account_id: i64, code: &str) -> ModelResult<()>;
+
+    /// Takes the outfit with share code `code` off `account_id`'s saved
+    /// ones. Not saved is fine.
+    ///
+    /// # Errors
+    /// `ModelError::EntityNotFound` when no outfit has this code, or database
+    /// errors.
+    async fn remove(db: &DatabaseConnection, account_id: i64, code: &str) -> ModelResult<()>;
+
+    /// One page of the outfits `account_id` saved, the last saved first.
+    ///
+    /// # Errors
+    /// Database errors.
+    async fn list(
+        db: &DatabaseConnection,
+        account_id: i64,
+        pagination: &query::PaginationQuery,
+    ) -> Result<query::PageResponse<outfits::Model>>;
+
+    /// The share codes of everything `account_id` saved, for a page to know
+    /// which of its outfits are.
+    ///
+    /// # Errors
+    /// Database errors.
+    async fn codes(db: &DatabaseConnection, account_id: i64) -> ModelResult<Vec<String>>;
+}
+
+impl ModelExt for Model {
+    async fn add(db: &DatabaseConnection, account_id: i64, code: &str) -> ModelResult<()> {
         let outfit = outfits::Model::find_by_code(db, code).await?;
         let already = Entity::find()
             .filter(Column::AccountId.eq(account_id))
@@ -54,13 +72,7 @@ impl Model {
         }
     }
 
-    /// Takes the outfit with share code `code` off `account_id`'s saved
-    /// ones. Not saved is fine.
-    ///
-    /// # Errors
-    /// `ModelError::EntityNotFound` when no outfit has this code, or database
-    /// errors.
-    pub async fn remove(db: &DatabaseConnection, account_id: i64, code: &str) -> ModelResult<()> {
+    async fn remove(db: &DatabaseConnection, account_id: i64, code: &str) -> ModelResult<()> {
         let outfit = outfits::Model::find_by_code(db, code).await?;
         Entity::delete_many()
             .filter(Column::AccountId.eq(account_id))
@@ -70,11 +82,7 @@ impl Model {
         Ok(())
     }
 
-    /// One page of the outfits `account_id` saved, the last saved first.
-    ///
-    /// # Errors
-    /// Database errors.
-    pub async fn list(
+    async fn list(
         db: &DatabaseConnection,
         account_id: i64,
         pagination: &query::PaginationQuery,
@@ -87,12 +95,7 @@ impl Model {
         query::fetch_page(db, select, pagination).await
     }
 
-    /// The share codes of everything `account_id` saved, for a page to know
-    /// which of its outfits are.
-    ///
-    /// # Errors
-    /// Database errors.
-    pub async fn codes(db: &DatabaseConnection, account_id: i64) -> ModelResult<Vec<String>> {
+    async fn codes(db: &DatabaseConnection, account_id: i64) -> ModelResult<Vec<String>> {
         Ok(outfits::Entity::find()
             .select_only()
             .column(outfits::Column::Code)

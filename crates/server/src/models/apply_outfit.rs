@@ -24,6 +24,7 @@ use super::{
     items::{self, Kind, Slot},
     outfits::Payload,
 };
+use crate::models::items::ModelExt as _;
 use crate::{
     bungie::{self, Character, Item, ItemDefinition, Profile, Socket, SocketEntry},
     settings::WearPacing,

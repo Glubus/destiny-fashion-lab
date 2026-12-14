@@ -4,6 +4,7 @@ use dfl_types::cdn::CdnPath;
 use futures_util::{StreamExt, stream};
 use loco_rs::prelude::*;
 
+use crate::models::items::ModelExt as _;
 use crate::{
     models::{
         cdn_files::{self, Upstream},

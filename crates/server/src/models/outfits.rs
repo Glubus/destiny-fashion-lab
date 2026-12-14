@@ -17,13 +17,14 @@ use sea_orm::{
 };
 use serde::{Deserialize, Serialize};
 
-pub use super::_entities::outfits::{ActiveModel, Column, Entity, Model};
 use super::{
     accounts,
     items::{self, Kind, Slot},
     loadouts_overview::{LookPiece, Weapon, hashes_of, look},
     saved_outfits,
 };
+use crate::models::items::ModelExt as _;
+pub use entities::outfits::{ActiveModel, Column, Entity, Model};
 pub type Outfits = Entity;
 
 /// What a list of outfits shows besides their rows, by outfit id (authors
@@ -508,32 +509,14 @@ fn new_code() -> String {
         .collect()
 }
 
-#[async_trait::async_trait]
-impl ActiveModelBehavior for ActiveModel {
-    async fn before_save<C>(self, _db: &C, insert: bool) -> std::result::Result<Self, DbErr>
-    where
-        C: ConnectionTrait,
-    {
-        if !insert && self.updated_at.is_unchanged() {
-            let mut this = self;
-            this.updated_at = sea_orm::ActiveValue::Set(chrono::Utc::now().into());
-            Ok(this)
-        } else {
-            Ok(self)
-        }
-    }
-}
-
-impl Model {
+/// What the outfits table can do beyond what sea-orm gives [`Model`]. A trait,
+/// because the entity lives in the `entities` crate and an inherent `impl` of
+/// it cannot.
+#[allow(async_fn_in_trait)]
+pub trait ModelExt: Sized {
     /// # Errors
     /// `ModelError::EntityNotFound` when no outfit has this code.
-    pub async fn find_by_code(db: &DatabaseConnection, code: &str) -> ModelResult<Self> {
-        Entity::find()
-            .filter(Column::Code.eq(code))
-            .one(db)
-            .await?
-            .ok_or(ModelError::EntityNotFound)
-    }
+    async fn find_by_code(db: &DatabaseConnection, code: &str) -> ModelResult<Self>;
 
     /// Like [`Self::find_by_code`], for a page view by `visitor` (see
     /// [`ViewLedger::admit`]): counts it unless the visitor already added a
@@ -542,7 +525,151 @@ impl Model {
     ///
     /// # Errors
     /// `ModelError::EntityNotFound` when no outfit has this code.
-    pub async fn find_and_count_view(
+    async fn find_and_count_view(
+        db: &DatabaseConnection,
+        code: &str,
+        ledger: &ViewLedger,
+        visitor: &str,
+    ) -> ModelResult<Self>;
+
+    /// How many outfits `owner` keeps, listed or not.
+    ///
+    /// # Errors
+    /// Database errors.
+    async fn count_owned(db: &DatabaseConnection, owner: i64) -> ModelResult<u64>;
+
+    /// Counts a run of "Wear in game" of the outfit with this `code`; an
+    /// unknown code counts nothing.
+    ///
+    /// # Errors
+    /// Database errors.
+    async fn count_wear(db: &DatabaseConnection, code: &str) -> ModelResult<()>;
+
+    /// How many accounts saved each of `outfits`, by outfit id; an outfit
+    /// nobody saved is absent.
+    ///
+    /// # Errors
+    /// Database errors.
+    async fn save_counts(
+        db: &DatabaseConnection,
+        outfits: &[Self],
+    ) -> ModelResult<HashMap<i64, i64>>;
+
+    /// How many accounts saved it.
+    ///
+    /// # Errors
+    /// Database errors.
+    async fn save_count(&self, db: &DatabaseConnection) -> ModelResult<i64>;
+
+    /// One page of the outfits listed in the gallery.
+    ///
+    /// # Errors
+    /// Database errors.
+    async fn list(
+        db: &DatabaseConnection,
+        filter: &Filter,
+        pagination: &query::PaginationQuery,
+    ) -> Result<query::PageResponse<Self>>;
+
+    /// One page of every outfit `owner` saved while signed in, listed or
+    /// not, the newest first.
+    ///
+    /// # Errors
+    /// Database errors.
+    async fn list_owned(
+        db: &DatabaseConnection,
+        owner: i64,
+        pagination: &query::PaginationQuery,
+    ) -> Result<query::PageResponse<Self>>;
+
+    /// The share codes of everything `owner` saved while signed in, the
+    /// newest first, for a page to know which outfits are theirs.
+    ///
+    /// # Errors
+    /// Database errors.
+    async fn codes_owned(db: &DatabaseConnection, owner: i64) -> ModelResult<Vec<String>>;
+
+    /// Deletes the outfit, the favorites that point at it and its preview
+    /// image. The image goes last and best effort: one that is already gone
+    /// is fine, and one that cannot be removed leaves a file nothing refers
+    /// to, which is not worth failing a deletion that happened.
+    ///
+    /// # Errors
+    /// Database errors.
+    async fn remove(self, db: &DatabaseConnection, storage: &Storage) -> ModelResult<()>;
+
+    /// Bungie names of the accounts that saved `outfits`, by account id.
+    ///
+    /// # Errors
+    /// Database errors.
+    async fn authors(
+        db: &DatabaseConnection,
+        outfits: &[Self],
+    ) -> ModelResult<HashMap<i64, String>>;
+
+    /// What each of `outfits` visibly wears, armor only (a card is about the
+    /// fashion, not the gun), by outfit id, computed from the payloads. A
+    /// payload the server cannot read has an empty look.
+    ///
+    /// # Errors
+    /// Database errors.
+    async fn looks(
+        db: &DatabaseConnection,
+        outfits: &[Self],
+    ) -> ModelResult<HashMap<i64, Vec<LookPiece>>>;
+
+    /// What a list of `outfits` shows besides their rows.
+    ///
+    /// # Errors
+    /// Database errors.
+    async fn details(db: &DatabaseConnection, outfits: &[Self]) -> ModelResult<Details>;
+
+    /// Bungie name of the account that saved it, if one did.
+    ///
+    /// # Errors
+    /// Database errors.
+    async fn author(&self, db: &DatabaseConnection) -> ModelResult<Option<String>>;
+
+    /// Where the preview image is stored, when there is one.
+    #[must_use]
+    fn image_path(&self) -> Option<&Path>;
+
+    /// The preview image's WebP bytes.
+    ///
+    /// # Errors
+    /// `ModelError::EntityNotFound` when the outfit has no image, or the
+    /// storage error.
+    async fn image(&self, storage: &Storage) -> ModelResult<Vec<u8>>;
+
+    /// Saves an outfit already checked by [`NewOutfit::problems`] (and its
+    /// `image` by [`NewOutfit::preview`]) under a fresh random code, as
+    /// account `owner`'s: every stored outfit has an owner. The name is
+    /// stored cleaned, see [`clean_name`]. The
+    /// unique index on `code` settles collisions: a taken code is redrawn.
+    /// If the image cannot be stored the outfit is not kept.
+    ///
+    /// # Errors
+    /// Database or storage errors, or `ModelError::EntityAlreadyExists` if
+    /// every drawn code was taken.
+    async fn create(
+        db: &DatabaseConnection,
+        storage: &Storage,
+        outfit: &NewOutfit,
+        image: Option<&PreviewImage>,
+        owner: i64,
+    ) -> ModelResult<Self>;
+}
+
+impl ModelExt for Model {
+    async fn find_by_code(db: &DatabaseConnection, code: &str) -> ModelResult<Self> {
+        Entity::find()
+            .filter(Column::Code.eq(code))
+            .one(db)
+            .await?
+            .ok_or(ModelError::EntityNotFound)
+    }
+
+    async fn find_and_count_view(
         db: &DatabaseConnection,
         code: &str,
         ledger: &ViewLedger,
@@ -559,23 +686,14 @@ impl Model {
         Ok(outfit)
     }
 
-    /// How many outfits `owner` keeps, listed or not.
-    ///
-    /// # Errors
-    /// Database errors.
-    pub async fn count_owned(db: &DatabaseConnection, owner: i64) -> ModelResult<u64> {
+    async fn count_owned(db: &DatabaseConnection, owner: i64) -> ModelResult<u64> {
         Ok(Entity::find()
             .filter(Column::OwnerId.eq(owner))
             .count(db)
             .await?)
     }
 
-    /// Counts a run of "Wear in game" of the outfit with this `code`; an
-    /// unknown code counts nothing.
-    ///
-    /// # Errors
-    /// Database errors.
-    pub async fn count_wear(db: &DatabaseConnection, code: &str) -> ModelResult<()> {
+    async fn count_wear(db: &DatabaseConnection, code: &str) -> ModelResult<()> {
         Entity::update_many()
             .col_expr(Column::Wears, Expr::col(Column::Wears).add(1))
             .filter(Column::Code.eq(code))
@@ -584,12 +702,7 @@ impl Model {
         Ok(())
     }
 
-    /// How many accounts saved each of `outfits`, by outfit id; an outfit
-    /// nobody saved is absent.
-    ///
-    /// # Errors
-    /// Database errors.
-    pub async fn save_counts(
+    async fn save_counts(
         db: &DatabaseConnection,
         outfits: &[Self],
     ) -> ModelResult<HashMap<i64, i64>> {
@@ -609,11 +722,7 @@ impl Model {
             .collect())
     }
 
-    /// How many accounts saved it.
-    ///
-    /// # Errors
-    /// Database errors.
-    pub async fn save_count(&self, db: &DatabaseConnection) -> ModelResult<i64> {
+    async fn save_count(&self, db: &DatabaseConnection) -> ModelResult<i64> {
         Ok(Self::save_counts(db, std::slice::from_ref(self))
             .await?
             .get(&self.id)
@@ -621,11 +730,7 @@ impl Model {
             .unwrap_or(0))
     }
 
-    /// One page of the outfits listed in the gallery.
-    ///
-    /// # Errors
-    /// Database errors.
-    pub async fn list(
+    async fn list(
         db: &DatabaseConnection,
         filter: &Filter,
         pagination: &query::PaginationQuery,
@@ -647,12 +752,7 @@ impl Model {
         query::fetch_page(db, select, &bounded(pagination)).await
     }
 
-    /// One page of every outfit `owner` saved while signed in, listed or
-    /// not, the newest first.
-    ///
-    /// # Errors
-    /// Database errors.
-    pub async fn list_owned(
+    async fn list_owned(
         db: &DatabaseConnection,
         owner: i64,
         pagination: &query::PaginationQuery,
@@ -664,12 +764,7 @@ impl Model {
         query::fetch_page(db, select, &bounded(pagination)).await
     }
 
-    /// The share codes of everything `owner` saved while signed in, the
-    /// newest first, for a page to know which outfits are theirs.
-    ///
-    /// # Errors
-    /// Database errors.
-    pub async fn codes_owned(db: &DatabaseConnection, owner: i64) -> ModelResult<Vec<String>> {
+    async fn codes_owned(db: &DatabaseConnection, owner: i64) -> ModelResult<Vec<String>> {
         Ok(Entity::find()
             .select_only()
             .column(Column::Code)
@@ -681,14 +776,7 @@ impl Model {
             .await?)
     }
 
-    /// Deletes the outfit, the favorites that point at it and its preview
-    /// image. The image goes last and best effort: one that is already gone
-    /// is fine, and one that cannot be removed leaves a file nothing refers
-    /// to, which is not worth failing a deletion that happened.
-    ///
-    /// # Errors
-    /// Database errors.
-    pub async fn remove(self, db: &DatabaseConnection, storage: &Storage) -> ModelResult<()> {
+    async fn remove(self, db: &DatabaseConnection, storage: &Storage) -> ModelResult<()> {
         let transaction = db.begin().await?;
         saved_outfits::Entity::delete_many()
             .filter(saved_outfits::Column::OutfitId.eq(self.id))
@@ -712,11 +800,7 @@ impl Model {
         Ok(())
     }
 
-    /// Bungie names of the accounts that saved `outfits`, by account id.
-    ///
-    /// # Errors
-    /// Database errors.
-    pub async fn authors(
+    async fn authors(
         db: &DatabaseConnection,
         outfits: &[Self],
     ) -> ModelResult<HashMap<i64, String>> {
@@ -733,13 +817,7 @@ impl Model {
             .collect())
     }
 
-    /// What each of `outfits` visibly wears, armor only (a card is about the
-    /// fashion, not the gun), by outfit id, computed from the payloads. A
-    /// payload the server cannot read has an empty look.
-    ///
-    /// # Errors
-    /// Database errors.
-    pub async fn looks(
+    async fn looks(
         db: &DatabaseConnection,
         outfits: &[Self],
     ) -> ModelResult<HashMap<i64, Vec<LookPiece>>> {
@@ -758,11 +836,7 @@ impl Model {
             .collect())
     }
 
-    /// What a list of `outfits` shows besides their rows.
-    ///
-    /// # Errors
-    /// Database errors.
-    pub async fn details(db: &DatabaseConnection, outfits: &[Self]) -> ModelResult<Details> {
+    async fn details(db: &DatabaseConnection, outfits: &[Self]) -> ModelResult<Details> {
         Ok(Details {
             authors: Self::authors(db, outfits).await?,
             looks: Self::looks(db, outfits).await?,
@@ -770,29 +844,18 @@ impl Model {
         })
     }
 
-    /// Bungie name of the account that saved it, if one did.
-    ///
-    /// # Errors
-    /// Database errors.
-    pub async fn author(&self, db: &DatabaseConnection) -> ModelResult<Option<String>> {
+    async fn author(&self, db: &DatabaseConnection) -> ModelResult<Option<String>> {
         Ok(Self::authors(db, std::slice::from_ref(self))
             .await?
             .into_values()
             .next())
     }
 
-    /// Where the preview image is stored, when there is one.
-    #[must_use]
-    pub fn image_path(&self) -> Option<&Path> {
+    fn image_path(&self) -> Option<&Path> {
         self.image_key.as_deref().map(Path::new)
     }
 
-    /// The preview image's WebP bytes.
-    ///
-    /// # Errors
-    /// `ModelError::EntityNotFound` when the outfit has no image, or the
-    /// storage error.
-    pub async fn image(&self, storage: &Storage) -> ModelResult<Vec<u8>> {
+    async fn image(&self, storage: &Storage) -> ModelResult<Vec<u8>> {
         let path = self.image_path().ok_or(ModelError::EntityNotFound)?;
         storage
             .download(path)
@@ -800,17 +863,7 @@ impl Model {
             .map_err(|e| ModelError::Any(e.into()))
     }
 
-    /// Saves an outfit already checked by [`NewOutfit::problems`] (and its
-    /// `image` by [`NewOutfit::preview`]) under a fresh random code, as
-    /// account `owner`'s: every stored outfit has an owner. The name is
-    /// stored cleaned, see [`clean_name`]. The
-    /// unique index on `code` settles collisions: a taken code is redrawn.
-    /// If the image cannot be stored the outfit is not kept.
-    ///
-    /// # Errors
-    /// Database or storage errors, or `ModelError::EntityAlreadyExists` if
-    /// every drawn code was taken.
-    pub async fn create(
+    async fn create(
         db: &DatabaseConnection,
         storage: &Storage,
         outfit: &NewOutfit,

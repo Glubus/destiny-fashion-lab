@@ -22,6 +22,8 @@ use super::{
     manifest_definitions::{self, Kind as Definition},
 };
 use crate::bungie::{self, Character, NO_PLUG, Profile, Withheld};
+use crate::models::items::ModelExt as _;
+use crate::models::manifest_definitions::ModelExt as _;
 
 /// What a character's in-game loadouts are, or why they cannot be read.
 #[derive(Debug, Clone, PartialEq)]

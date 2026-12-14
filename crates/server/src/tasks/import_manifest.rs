@@ -10,6 +10,8 @@ use loco_rs::prelude::*;
 use sea_orm::{Database, DbBackend, Statement};
 use serde::Deserialize;
 
+use crate::models::manifest_definitions::ModelExt as _;
+use crate::models::manifest_imports::ModelExt as _;
 use crate::{
     models::{
         items::{Definition, Entry, Kind, Placement, clean_source},

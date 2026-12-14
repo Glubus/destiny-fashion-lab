@@ -18,6 +18,7 @@ use axum::{
     routing::get,
 };
 use axum_test::{TestServer, TestServerConfig, Transport};
+use dfl_types::cdn::CdnPath;
 use image::ImageEncoder;
 use loco_rs::{
     app::{AppContext, Hooks},
@@ -26,7 +27,6 @@ use loco_rs::{
     storage::Storage,
     testing::prelude::*,
 };
-use dfl_types::cdn::CdnPath;
 use serde_json::{Value, json};
 use serial_test::serial;
 use server::{

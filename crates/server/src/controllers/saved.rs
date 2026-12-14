@@ -11,6 +11,9 @@ use super::{
     auth::{SESSION_COOKIE, cookie_value},
     outfits::MAX_PAGE_SIZE,
 };
+use crate::models::outfits::ModelExt as _;
+use crate::models::saved_outfits::ModelExt as _;
+use crate::models::sessions::ModelExt as _;
 use crate::{
     dtos::{
         common::Page,

@@ -16,6 +16,8 @@ use loco_rs::{
 use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
 use serde_json::json;
 use serial_test::serial;
+use server::models::accounts::ModelExt as _;
+use server::models::sessions::ModelExt as _;
 use server::{
     app::App,
     bungie::{Client, Memberships, Tokens},

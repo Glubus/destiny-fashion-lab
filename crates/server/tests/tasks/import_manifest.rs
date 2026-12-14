@@ -10,6 +10,7 @@ use loco_rs::{boot::run_task, task, testing::prelude::*};
 use sea_orm::{ConnectionTrait, Database, DbBackend, EntityTrait, PaginatorTrait, Statement};
 use serde_json::{Value, json};
 use serial_test::serial;
+use server::models::manifest_imports::ModelExt as _;
 use server::{
     app::App,
     models::{items, manifest_definitions, manifest_imports},

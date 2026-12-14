@@ -11,6 +11,7 @@ use crate::fixtures::{
     TITAN_ARMS_ORNAMENT, TITAN_EXOTIC_HELMET, TITAN_EXOTIC_HELMET_ORNAMENT, TITAN_HELMET, WEAPON,
     seed_catalog,
 };
+use server::models::outfits::ModelExt as _;
 
 /// Signs `request` in as an account: everything it sends from now on
 /// carries the session, as a browser's cookie does.

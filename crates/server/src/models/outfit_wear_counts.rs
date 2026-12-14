@@ -8,13 +8,14 @@ use sea_orm::{
     sea_query::{Expr, ExprTrait, OnConflict},
 };
 
-pub use super::_entities::outfit_wear_counts::{ActiveModel, Column, Entity, Model, Relation};
 use super::outfits;
+pub use entities::outfit_wear_counts::{ActiveModel, Column, Entity, Model, Relation};
 
-#[async_trait::async_trait]
-impl ActiveModelBehavior for ActiveModel {}
-
-impl Model {
+/// What the outfit wear counts table can do beyond what sea-orm gives [`Model`]. A trait,
+/// because the entity lives in the `entities` crate and an inherent `impl` of
+/// it cannot.
+#[allow(async_fn_in_trait)]
+pub trait ModelExt: Sized {
     /// Records that `account_id` wore the outfit with share code `code`,
     /// and counts it in the outfit's `wears` when the account never wore it
     /// before. `true` when it counted; `false` for a repeat and for an
@@ -22,7 +23,11 @@ impl Model {
     ///
     /// # Errors
     /// Database errors.
-    pub async fn record(db: &DatabaseConnection, account_id: i64, code: &str) -> ModelResult<bool> {
+    async fn record(db: &DatabaseConnection, account_id: i64, code: &str) -> ModelResult<bool>;
+}
+
+impl ModelExt for Model {
+    async fn record(db: &DatabaseConnection, account_id: i64, code: &str) -> ModelResult<bool> {
         let Some(outfit) = outfits::Entity::find()
             .filter(outfits::Column::Code.eq(code))
             .one(db)

@@ -17,6 +17,7 @@ use axum::{
 use loco_rs::{controller::ErrorDetail, prelude::*};
 use serde::Deserialize;
 
+use crate::models::outfits::ModelExt as _;
 use crate::{
     controllers::{public, saved},
     dtos::{

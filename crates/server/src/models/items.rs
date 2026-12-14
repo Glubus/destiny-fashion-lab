@@ -1,14 +1,14 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+use dfl_types::guardian::Class;
 use loco_rs::{model::query::PaginationQuery, prelude::*};
 use sea_orm::{
     DerivePartialModel, QueryOrder, QuerySelect,
     sea_query::{Expr, LikeExpr},
 };
-use dfl_types::guardian::Class;
 use serde::{Deserialize, Serialize};
 
-pub use super::_entities::items::{ActiveModel, Column, Entity, Model};
+pub use entities::items::{ActiveModel, Column, Entity, Model};
 pub type Items = Entity;
 
 /// What a catalog entry is.
@@ -560,26 +560,73 @@ const NEWEST_OF_ITS_LOOK: &str = "(items.look_key = '' OR NOT EXISTS (\
 /// `SQLite`'s 32 766 variables.
 const INSERT_BATCH: usize = 1000;
 
-#[async_trait::async_trait]
-impl ActiveModelBehavior for ActiveModel {
-    async fn before_save<C>(self, _db: &C, insert: bool) -> std::result::Result<Self, DbErr>
-    where
-        C: ConnectionTrait,
-    {
-        if !insert && self.updated_at.is_unchanged() {
-            let mut this = self;
-            this.updated_at = sea_orm::ActiveValue::Set(chrono::Utc::now().into());
-            Ok(this)
-        } else {
-            Ok(self)
-        }
-    }
-}
-
-impl Model {
+/// What the items table can do beyond what sea-orm gives [`Model`]. A trait,
+/// because the entity lives in the `entities` crate and an inherent `impl` of
+/// it cannot.
+#[allow(async_fn_in_trait)]
+pub trait ModelExt: Sized {
     /// # Errors
     /// `ModelError::EntityNotFound` when no item has this hash.
-    pub async fn find_by_hash(db: &DatabaseConnection, hash: u32) -> ModelResult<Self> {
+    async fn find_by_hash(db: &DatabaseConnection, hash: u32) -> ModelResult<Self>;
+
+    /// Paths on Bungie's CDN of every file the catalog's items use (gear
+    /// files, meshes, texture containers, icons), each once, sorted.
+    ///
+    /// # Errors
+    /// Database errors.
+    async fn cdn_files(db: &DatabaseConnection) -> ModelResult<Vec<String>>;
+
+    /// The same as [`Self::find_by_hashes`] without the assets, for what
+    /// only names and shows an item.
+    ///
+    /// # Errors
+    /// Database errors.
+    async fn find_summaries(
+        db: &DatabaseConnection,
+        hashes: &[u32],
+    ) -> ModelResult<HashMap<u32, Summary>>;
+
+    /// Why this entry cannot be the ornament of `piece` (an armor piece),
+    /// `None` when it can. An ornament fits its slot and class (or is
+    /// shared), and an exotic ornament needs an exotic piece. A legendary
+    /// armor piece of the same class and slot fits a legendary piece too:
+    /// the game's transmog, where the armor itself is the ornament plug.
+    #[must_use]
+    fn ornament_misfit(&self, piece: &Self) -> Option<String>;
+
+    /// Items with these hashes, keyed by hash; unknown hashes are absent.
+    ///
+    /// # Errors
+    /// Database errors.
+    async fn find_by_hashes(
+        db: &DatabaseConnection,
+        hashes: &[u32],
+    ) -> ModelResult<HashMap<u32, Self>>;
+
+    /// One page of the catalog, sorted by name; `only` restricts it to
+    /// these hashes.
+    ///
+    /// # Errors
+    /// Database errors.
+    async fn search(
+        db: &DatabaseConnection,
+        filter: &Filter,
+        pagination: &PaginationQuery,
+        only: Option<&[u32]>,
+    ) -> Result<query::PageResponse<Summary>>;
+
+    /// Replaces the whole catalog with `entries`. Runs on the caller's
+    /// transaction so the swap is atomic with the import record.
+    ///
+    /// # Errors
+    /// Database errors.
+    async fn replace_all<C>(db: &C, entries: Vec<Entry>) -> ModelResult<()>
+    where
+        C: ConnectionTrait;
+}
+
+impl ModelExt for Model {
+    async fn find_by_hash(db: &DatabaseConnection, hash: u32) -> ModelResult<Self> {
         Entity::find()
             .filter(Column::Hash.eq(i64::from(hash)))
             .one(db)
@@ -587,12 +634,7 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Paths on Bungie's CDN of every file the catalog's items use (gear
-    /// files, meshes, texture containers, icons), each once, sorted.
-    ///
-    /// # Errors
-    /// Database errors.
-    pub async fn cdn_files(db: &DatabaseConnection) -> ModelResult<Vec<String>> {
+    async fn cdn_files(db: &DatabaseConnection) -> ModelResult<Vec<String>> {
         let rows: Vec<(serde_json::Value, Option<String>)> = Entity::find()
             .select_only()
             .column(Column::Asset)
@@ -610,12 +652,7 @@ impl Model {
         Ok(files.into_iter().collect())
     }
 
-    /// The same as [`Self::find_by_hashes`] without the assets, for what
-    /// only names and shows an item.
-    ///
-    /// # Errors
-    /// Database errors.
-    pub async fn find_summaries(
+    async fn find_summaries(
         db: &DatabaseConnection,
         hashes: &[u32],
     ) -> ModelResult<HashMap<u32, Summary>> {
@@ -630,13 +667,7 @@ impl Model {
             .collect())
     }
 
-    /// Why this entry cannot be the ornament of `piece` (an armor piece),
-    /// `None` when it can. An ornament fits its slot and class (or is
-    /// shared), and an exotic ornament needs an exotic piece. A legendary
-    /// armor piece of the same class and slot fits a legendary piece too:
-    /// the game's transmog, where the armor itself is the ornament plug.
-    #[must_use]
-    pub fn ornament_misfit(&self, piece: &Self) -> Option<String> {
+    fn ornament_misfit(&self, piece: &Self) -> Option<String> {
         let (class, slot) = (piece.class.as_deref(), piece.slot.as_deref());
         if self.kind == Kind::Ornament.as_str() {
             if self.slot.as_deref() != slot {
@@ -668,11 +699,7 @@ impl Model {
         Some("is not an ornament".to_owned())
     }
 
-    /// Items with these hashes, keyed by hash; unknown hashes are absent.
-    ///
-    /// # Errors
-    /// Database errors.
-    pub async fn find_by_hashes(
+    async fn find_by_hashes(
         db: &DatabaseConnection,
         hashes: &[u32],
     ) -> ModelResult<HashMap<u32, Self>> {
@@ -686,12 +713,7 @@ impl Model {
             .collect())
     }
 
-    /// One page of the catalog, sorted by name; `only` restricts it to
-    /// these hashes.
-    ///
-    /// # Errors
-    /// Database errors.
-    pub async fn search(
+    async fn search(
         db: &DatabaseConnection,
         filter: &Filter,
         pagination: &PaginationQuery,
@@ -725,12 +747,7 @@ impl Model {
         query::fetch_page(db, select, pagination).await
     }
 
-    /// Replaces the whole catalog with `entries`. Runs on the caller's
-    /// transaction so the swap is atomic with the import record.
-    ///
-    /// # Errors
-    /// Database errors.
-    pub async fn replace_all<C>(db: &C, entries: Vec<Entry>) -> ModelResult<()>
+    async fn replace_all<C>(db: &C, entries: Vec<Entry>) -> ModelResult<()>
     where
         C: ConnectionTrait,
     {

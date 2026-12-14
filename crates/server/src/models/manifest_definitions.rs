@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use loco_rs::prelude::*;
 
-pub use super::_entities::manifest_definitions::{ActiveModel, Column, Entity, Model};
+pub use entities::manifest_definitions::{ActiveModel, Column, Entity, Model};
 pub type ManifestDefinitions = Entity;
 
 /// Rows per insert statement: 5 bound columns each stays far below
@@ -40,36 +40,41 @@ pub struct Row {
     pub value: String,
 }
 
-#[async_trait::async_trait]
-impl ActiveModelBehavior for ActiveModel {
-    async fn before_save<C>(self, _db: &C, insert: bool) -> std::result::Result<Self, DbErr>
-    where
-        C: ConnectionTrait,
-    {
-        if !insert && self.updated_at.is_unchanged() {
-            let mut this = self;
-            this.updated_at = sea_orm::ActiveValue::Set(chrono::Utc::now().into());
-            Ok(this)
-        } else {
-            Ok(self)
-        }
-    }
-}
-
-impl Model {
+/// What the manifest definitions table can do beyond what sea-orm gives [`Model`]. A trait,
+/// because the entity lives in the `entities` crate and an inherent `impl` of
+/// it cannot.
+#[allow(async_fn_in_trait)]
+pub trait ModelExt: Sized {
     /// Whether nothing was imported yet.
     ///
     /// # Errors
     /// Database errors.
-    pub async fn is_empty(db: &DatabaseConnection) -> ModelResult<bool> {
-        Ok(Entity::find().one(db).await?.is_none())
-    }
+    async fn is_empty(db: &DatabaseConnection) -> ModelResult<bool>;
 
     /// Replaces every definition with `rows`, in one transaction.
     ///
     /// # Errors
     /// Database errors; nothing is changed then.
-    pub async fn replace_all(db: &DatabaseConnection, rows: Vec<Row>) -> ModelResult<()> {
+    async fn replace_all(db: &DatabaseConnection, rows: Vec<Row>) -> ModelResult<()>;
+
+    /// The values of the definitions of `kind` with these hashes, keyed by
+    /// hash; unknown hashes are absent.
+    ///
+    /// # Errors
+    /// Database errors.
+    async fn values(
+        db: &DatabaseConnection,
+        kind: Kind,
+        hashes: &[u32],
+    ) -> ModelResult<HashMap<u32, String>>;
+}
+
+impl ModelExt for Model {
+    async fn is_empty(db: &DatabaseConnection) -> ModelResult<bool> {
+        Ok(Entity::find().one(db).await?.is_none())
+    }
+
+    async fn replace_all(db: &DatabaseConnection, rows: Vec<Row>) -> ModelResult<()> {
         let txn = db.begin().await?;
         Entity::delete_many().exec(&txn).await?;
         let mut rows = rows
@@ -91,12 +96,7 @@ impl Model {
         Ok(())
     }
 
-    /// The values of the definitions of `kind` with these hashes, keyed by
-    /// hash; unknown hashes are absent.
-    ///
-    /// # Errors
-    /// Database errors.
-    pub async fn values(
+    async fn values(
         db: &DatabaseConnection,
         kind: Kind,
         hashes: &[u32],

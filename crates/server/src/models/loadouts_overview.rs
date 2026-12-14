@@ -15,6 +15,7 @@ use super::{
     outfits::Payload,
 };
 use crate::bungie::{Character, Profile, Withheld};
+use crate::models::items::ModelExt as _;
 
 /// The place of a visible piece: an armor slot, or the weapon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]

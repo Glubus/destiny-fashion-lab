@@ -15,12 +15,13 @@ use sha2::{Digest, Sha256};
 use tokio::sync::Mutex;
 
 use self::seal::Sealer;
-pub use super::_entities::sessions::{ActiveModel, Column, Entity, Model};
 use super::accounts;
+use crate::models::accounts::ModelExt as _;
 use crate::{
     bungie::{self, Tokens},
     settings::TokenKey,
 };
+pub use entities::sessions::{ActiveModel, Column, Entity, Model};
 pub type Sessions = Entity;
 
 /// Entropy of the session cookie, in bytes.
@@ -63,22 +64,6 @@ fn seal(column: &str, token_hash: &str, token: &str) -> ModelResult<String> {
         .map_err(|_| ModelError::Message("sealing a session token failed".to_owned()))
 }
 
-#[async_trait::async_trait]
-impl ActiveModelBehavior for ActiveModel {
-    async fn before_save<C>(self, _db: &C, insert: bool) -> std::result::Result<Self, DbErr>
-    where
-        C: ConnectionTrait,
-    {
-        if !insert && self.updated_at.is_unchanged() {
-            let mut this = self;
-            this.updated_at = sea_orm::ActiveValue::Set(chrono::Utc::now().into());
-            Ok(this)
-        } else {
-            Ok(self)
-        }
-    }
-}
-
 /// `bytes` random bytes as lowercase hex.
 #[must_use]
 pub fn random_token(bytes: usize) -> String {
@@ -108,14 +93,62 @@ impl std::fmt::Debug for SignedIn {
     }
 }
 
-impl Model {
+/// What the sessions table can do beyond what sea-orm gives [`Model`]. A trait,
+/// because the entity lives in the `entities` crate and an inherent `impl` of
+/// it cannot.
+#[allow(async_fn_in_trait)]
+pub trait ModelExt: Sized {
     /// Starts a session for `account_id` holding `tokens`; returns it with
     /// the token for the cookie. Sessions past their refresh expiry are
     /// dropped on the way.
     ///
     /// # Errors
     /// Database errors.
-    pub async fn open(
+    async fn open(
+        db: &DatabaseConnection,
+        account_id: i64,
+        tokens: &Tokens,
+    ) -> ModelResult<(Self, String)>;
+
+    /// Ends the session of cookie `token`, if there is one.
+    ///
+    /// # Errors
+    /// Database errors.
+    async fn close(db: &DatabaseConnection, token: &str) -> ModelResult<()>;
+
+    /// The account of cookie `token`, with an access token good for at
+    /// least a few seconds: an expired one is renewed first. `None` for an
+    /// unknown or expired session; a refresh Bungie refuses ends it.
+    ///
+    /// # Errors
+    /// Database errors, or a 502 when Bungie cannot be reached to renew the
+    /// token (the session stays).
+    async fn authenticate(
+        db: &DatabaseConnection,
+        client: &bungie::Client,
+        token: &str,
+    ) -> Result<Option<SignedIn>>;
+
+    /// The Bungie access token of the session. `None` when the stored value
+    /// does not decrypt (another key, or modified).
+    #[must_use]
+    fn access_token(&self) -> Option<String>;
+
+    /// The Bungie refresh token of the session. `None` when the stored
+    /// value does not decrypt (another key, or modified).
+    #[must_use]
+    fn refresh_token(&self) -> Option<String>;
+
+    /// The account of cookie `token`, without talking to Bungie: enough to
+    /// know who saves an outfit. `None` for an unknown or expired session.
+    ///
+    /// # Errors
+    /// Database errors.
+    async fn account_id(db: &DatabaseConnection, token: &str) -> ModelResult<Option<i64>>;
+}
+
+impl ModelExt for Model {
+    async fn open(
         db: &DatabaseConnection,
         account_id: i64,
         tokens: &Tokens,
@@ -149,11 +182,7 @@ impl Model {
         Ok((session, token))
     }
 
-    /// Ends the session of cookie `token`, if there is one.
-    ///
-    /// # Errors
-    /// Database errors.
-    pub async fn close(db: &DatabaseConnection, token: &str) -> ModelResult<()> {
+    async fn close(db: &DatabaseConnection, token: &str) -> ModelResult<()> {
         Entity::delete_many()
             .filter(Column::TokenHash.eq(hash(token)))
             .exec(db)
@@ -161,14 +190,7 @@ impl Model {
         Ok(())
     }
 
-    /// The account of cookie `token`, with an access token good for at
-    /// least a few seconds: an expired one is renewed first. `None` for an
-    /// unknown or expired session; a refresh Bungie refuses ends it.
-    ///
-    /// # Errors
-    /// Database errors, or a 502 when Bungie cannot be reached to renew the
-    /// token (the session stays).
-    pub async fn authenticate(
+    async fn authenticate(
         db: &DatabaseConnection,
         client: &bungie::Client,
         token: &str,
@@ -181,18 +203,18 @@ impl Model {
             return Ok(None);
         };
         if session.refresh_expires_at.to_utc() <= Utc::now() {
-            session.end(db).await?;
+            end(&session, db).await?;
             return Ok(None);
         }
         if session.access_expires_at.to_utc() - ACCESS_MARGIN <= Utc::now() {
-            match session.renewed(db, client).await? {
+            match renewed(&session, db, client).await? {
                 Some(renewed) => session = renewed,
                 None => return Ok(None),
             }
         }
         let Some(access_token) = session.access_token() else {
             tracing::warn!("a session token does not decrypt, ending the session");
-            session.end(db).await?;
+            end(&session, db).await?;
             return Ok(None);
         };
         let account = accounts::Model::find_by_id(db, session.account_id).await?;
@@ -202,32 +224,21 @@ impl Model {
         }))
     }
 
-    /// The Bungie access token of the session. `None` when the stored value
-    /// does not decrypt (another key, or modified).
-    #[must_use]
-    pub fn access_token(&self) -> Option<String> {
+    fn access_token(&self) -> Option<String> {
         sealer().ok()?.open(
             &context(ACCESS_COLUMN, &self.token_hash),
             &self.access_token,
         )
     }
 
-    /// The Bungie refresh token of the session. `None` when the stored
-    /// value does not decrypt (another key, or modified).
-    #[must_use]
-    pub fn refresh_token(&self) -> Option<String> {
+    fn refresh_token(&self) -> Option<String> {
         sealer().ok()?.open(
             &context(REFRESH_COLUMN, &self.token_hash),
             &self.refresh_token,
         )
     }
 
-    /// The account of cookie `token`, without talking to Bungie: enough to
-    /// know who saves an outfit. `None` for an unknown or expired session.
-    ///
-    /// # Errors
-    /// Database errors.
-    pub async fn account_id(db: &DatabaseConnection, token: &str) -> ModelResult<Option<i64>> {
+    async fn account_id(db: &DatabaseConnection, token: &str) -> ModelResult<Option<i64>> {
         let found = Entity::find()
             .filter(Column::TokenHash.eq(hash(token)))
             .one(db)
@@ -236,51 +247,51 @@ impl Model {
             .filter(|session| session.refresh_expires_at.to_utc() > Utc::now())
             .map(|session| session.account_id))
     }
+}
 
-    async fn end(&self, db: &DatabaseConnection) -> ModelResult<()> {
-        Entity::delete_by_id(self.id).exec(db).await?;
-        Ok(())
+async fn end(session: &Model, db: &DatabaseConnection) -> ModelResult<()> {
+    Entity::delete_by_id(session.id).exec(db).await?;
+    Ok(())
+}
+
+/// Trades the refresh token for new tokens, unless a concurrent request
+/// just did. `None` when Bungie refuses: the session is over.
+async fn renewed(
+    session: &Model,
+    db: &DatabaseConnection,
+    client: &bungie::Client,
+) -> Result<Option<Model>> {
+    let _turn = REFRESH.lock().await;
+    let Some(current) = Entity::find_by_id(session.id).one(db).await? else {
+        return Ok(None);
+    };
+    if current.access_expires_at.to_utc() - ACCESS_MARGIN > Utc::now() {
+        return Ok(Some(current));
     }
-
-    /// Trades the refresh token for new tokens, unless a concurrent request
-    /// just did. `None` when Bungie refuses: the session is over.
-    async fn renewed(
-        &self,
-        db: &DatabaseConnection,
-        client: &bungie::Client,
-    ) -> Result<Option<Self>> {
-        let _turn = REFRESH.lock().await;
-        let Some(current) = Entity::find_by_id(self.id).one(db).await? else {
-            return Ok(None);
-        };
-        if current.access_expires_at.to_utc() - ACCESS_MARGIN > Utc::now() {
-            return Ok(Some(current));
+    let Some(refresh_token) = current.refresh_token() else {
+        tracing::warn!("a session token does not decrypt, ending the session");
+        end(&current, db).await?;
+        return Ok(None);
+    };
+    match client.refresh(&refresh_token).await {
+        Ok(tokens) => {
+            let now = Utc::now();
+            let access = seal(ACCESS_COLUMN, &current.token_hash, &tokens.access_token)?;
+            let refresh = seal(REFRESH_COLUMN, &current.token_hash, &tokens.refresh_token)?;
+            let mut renewed: ActiveModel = current.into();
+            renewed.access_token = ActiveValue::Set(access);
+            renewed.access_expires_at =
+                ActiveValue::Set((now + Duration::seconds(tokens.expires_in)).into());
+            renewed.refresh_token = ActiveValue::Set(refresh);
+            renewed.refresh_expires_at =
+                ActiveValue::Set((now + Duration::seconds(tokens.refresh_expires_in)).into());
+            Ok(Some(renewed.update(db).await?))
         }
-        let Some(refresh_token) = current.refresh_token() else {
-            tracing::warn!("a session token does not decrypt, ending the session");
-            current.end(db).await?;
-            return Ok(None);
-        };
-        match client.refresh(&refresh_token).await {
-            Ok(tokens) => {
-                let now = Utc::now();
-                let access = seal(ACCESS_COLUMN, &current.token_hash, &tokens.access_token)?;
-                let refresh = seal(REFRESH_COLUMN, &current.token_hash, &tokens.refresh_token)?;
-                let mut renewed: ActiveModel = current.into();
-                renewed.access_token = ActiveValue::Set(access);
-                renewed.access_expires_at =
-                    ActiveValue::Set((now + Duration::seconds(tokens.expires_in)).into());
-                renewed.refresh_token = ActiveValue::Set(refresh);
-                renewed.refresh_expires_at =
-                    ActiveValue::Set((now + Duration::seconds(tokens.refresh_expires_in)).into());
-                Ok(Some(renewed.update(db).await?))
-            }
-            Err(err) if err.is_rejection() => {
-                tracing::info!(%err, "Bungie refused a refresh token, ending the session");
-                current.end(db).await?;
-                Ok(None)
-            }
-            Err(err) => Err(err.into()),
+        Err(err) if err.is_rejection() => {
+            tracing::info!(%err, "Bungie refused a refresh token, ending the session");
+            end(&current, db).await?;
+            Ok(None)
         }
+        Err(err) => Err(err.into()),
     }
 }

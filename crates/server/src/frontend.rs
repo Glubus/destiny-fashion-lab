@@ -21,6 +21,8 @@ use state::api::{
 };
 use tower_http::{services::ServeDir, set_header::SetResponseHeader};
 
+use crate::models::outfits::ModelExt as _;
+use crate::models::sessions::ModelExt as _;
 use crate::{
     client_ip::ClientIp,
     controllers::auth::{SESSION_COOKIE, cookie_value},
