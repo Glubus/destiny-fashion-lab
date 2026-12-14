@@ -1,0 +1,74 @@
+/* The stage: the canvas, its status line and the joint handles. The page around it is GlubusUI's `EditorLayout`. */
+.viewport {
+  position: absolute;
+  inset: 0;
+}
+
+.stage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.stage:active {
+  cursor: grabbing;
+}
+
+.stage-status {
+  position: absolute;
+  left: 16px;
+  bottom: 14px;
+  color: var(--pv-text-2);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.joints {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* The button is the hit area, the dot inside it is what shows. */
+.joint {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 0;
+  background: none;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+
+.joint::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid var(--pv-text);
+  background: rgb(20 23 28 / .55);
+}
+
+.joint:hover:not(:disabled)::after,
+.joint.selected::after {
+  border-color: var(--pv-accent);
+  background: var(--pv-accent);
+}
+
+/* A finger needs a target of 44px. */
+@media (pointer: coarse) {
+  .joint {
+    width: 44px;
+    height: 44px;
+  }
+}

@@ -9,7 +9,7 @@ use std::sync::LazyLock;
 const OWN: [&str; 3] = [
     include_str!("../style/shell.css"),
     include_str!("../style/pages.css"),
-    include_str!("../style/editor.css"),
+    include_str!("../style/stage.css"),
 ];
 
 pub struct Bundle {

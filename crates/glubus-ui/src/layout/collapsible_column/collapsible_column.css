@@ -5,6 +5,11 @@
   gap: 10px;
   min-height: 0;
   min-width: 0;
+  width: var(--gu-col-w, auto);
+}
+
+.gu-col.collapsed {
+  width: var(--gu-col-slim, var(--gu-col-w, auto));
 }
 
 .gu-col-h {
@@ -47,4 +52,14 @@
 
 .gu-col.collapsed .gu-col-h {
   justify-content: center;
+}
+
+@media (max-width: 760px) {
+  .gu-col.flat {
+    width: auto;
+  }
+
+  .gu-col.flat .gu-col-h {
+    display: none;
+  }
 }

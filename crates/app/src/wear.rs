@@ -379,6 +379,7 @@ pub fn WearInGame(editor: Editor, saved: Option<String>, open: RwSignal<bool>) -
         <Show when=move || !characters.get().is_empty()>
             <Dropdown
                 open
+                entry=true
                 trigger=move || {
                     view! {
                         <ActionButton

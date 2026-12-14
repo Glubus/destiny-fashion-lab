@@ -11,9 +11,9 @@ pub fn SearchBox(
     #[prop(into)] value: String,
     #[prop(optional)] hidden: Vec<(String, String)>,
     #[prop(optional_no_strip)] clear_href: Option<String>,
-    /// As wide as its place, not the filter bar's short field.
+    /// In a column: as wide as its place, not the filter bar's short field, and it keeps its own height whatever the room.
     #[prop(optional)]
-    wide: bool,
+    stacked: bool,
     /// Searches as the text changes, in place: Enter reloads nothing and the callback gets the text.
     #[prop(optional)]
     on_input: Option<Callback<String>>,
@@ -21,7 +21,7 @@ pub fn SearchBox(
     view! {
         <form
             class="board-search"
-            class:gu-search-wide=wide
+            class:gu-search-stacked=stacked
             method="get"
             action=action
             role="search"

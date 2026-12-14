@@ -10,7 +10,7 @@ pub fn ItemResults(#[prop(into)] count: String, page: u32, pages: u32, on_page: 
         <div class="gu-item-results">{children()}</div>
         <div class="gu-item-results-foot">
             <span class="gu-item-results-count">{count}</span>
-            <Pager page pages href=Callback::new(|_| "#".to_owned()) on_page/>
+            <Pager page pages compact=true href=Callback::new(|_| "#".to_owned()) on_page/>
         </div>
     }
 }

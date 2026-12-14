@@ -63,14 +63,4 @@ impl PanelTab {
             Self::Outfit | Self::Pose => self,
         }
     }
-
-    /// The name the phone layout's styles pick the panel by.
-    #[must_use]
-    pub fn key(self) -> &'static str {
-        match self {
-            Self::Armor => "armor",
-            Self::Outfit => "look",
-            Self::Pose => "pose",
-        }
-    }
 }

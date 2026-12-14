@@ -1,0 +1,41 @@
+/* FloatingBar, BarActions */
+.gu-floatbar {
+  position: absolute;
+  z-index: 20;
+  left: 14px;
+  right: 14px;
+  top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.gu-floatbar > *,
+.gu-floatbar-actions > * {
+  pointer-events: auto;
+}
+
+.gu-floatbar-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+  pointer-events: none;
+}
+
+.gu-floatbar-phone {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .gu-floatbar {
+    left: 8px;
+    right: 8px;
+    top: 8px;
+  }
+
+  .gu-floatbar-phone {
+    display: block;
+  }
+}

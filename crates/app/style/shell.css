@@ -17,8 +17,8 @@ body {
   padding: 0;
 }
 
-/* The editor (`.fit`) fills the window under the bar and never scrolls the page: no footer under it. */
-.route:has(> .fit) ~ footer.site {
+/* The editor (`.gu-editor`) fills the window under the bar and never scrolls the page: no footer under it. */
+.route:has(> .gu-editor) ~ footer.site {
   display: none;
 }
 

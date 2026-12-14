@@ -27,3 +27,24 @@
 .gu-drop-panel[hidden] {
   display: none;
 }
+
+/* The trigger's box vanishes: the button is the dropdown's own child. */
+.gu-drop-trigger {
+  display: contents;
+}
+
+@media (max-width: 760px) {
+  .gu-drop.entry {
+    display: contents;
+  }
+
+  .gu-drop.entry > .gu-drop-trigger {
+    display: none;
+  }
+
+  .gu-drop.entry .gu-drop-panel {
+    left: auto;
+    right: 0;
+    max-width: calc(100vw - 16px);
+  }
+}

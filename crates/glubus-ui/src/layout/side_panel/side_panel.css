@@ -1,0 +1,55 @@
+/* SidePanel, TabPane */
+.gu-side-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 14px;
+  overflow-y: auto;
+  border: 1px solid var(--pv-line);
+  border-radius: 12px;
+  background: var(--pv-plate);
+}
+
+.gu-tab-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.gu-tab-pane[hidden] {
+  display: none;
+}
+
+/* Collapsed, the column keeps the kept pane's tiles and nothing else. */
+.gu-col.collapsed .gu-side-panel {
+  flex: none;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
+}
+
+.gu-col.collapsed .gu-side-tabs,
+.gu-col.collapsed .gu-tab-pane {
+  display: none;
+}
+
+.gu-col.collapsed .gu-tab-pane.kept {
+  display: flex;
+}
+
+/* The phone: a short pane hugs its content, a tall one scrolls; the cards are the plates. */
+@media (max-width: 760px) {
+  .gu-side-panel {
+    flex: 0 1 auto;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .gu-side-tabs {
+    display: none;
+  }
+}

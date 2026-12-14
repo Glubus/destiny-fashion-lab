@@ -68,7 +68,7 @@
   }
 }
 
-.board-search.gu-search-wide {
-  flex: 1 1 100%;
+.board-search.gu-search-stacked {
+  flex: none;
   max-width: none;
 }

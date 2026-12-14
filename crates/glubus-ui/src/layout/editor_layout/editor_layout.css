@@ -1,0 +1,84 @@
+/* EditorLayout */
+.gu-editor {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 16px;
+  height: calc(100dvh - var(--nav-h, 57px));
+  padding: 14px 20px 18px;
+}
+
+/* The wrappers vanish: the columns are the grid's cells. */
+.gu-editor-left,
+.gu-editor-right {
+  display: contents;
+}
+
+.gu-editor-stage {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--pv-line);
+  border-radius: 16px;
+  background: #2a2d38;
+}
+
+.gu-editor-tabs {
+  display: none;
+}
+
+/* The phone: the stage on top, the tabs, then the one column the tab picks. The width is `PHONE_QUERY`. */
+@media (max-width: 760px) {
+  .gu-editor {
+    /* The stage keeps this height on every tab. It takes 55% of the screen, or on a tall one all that the panel does not need to show three armor cards (3 x 96px, two gaps) under the tabs. */
+    --stage-h: max(55dvh, 100dvh - var(--nav-h, 57px) - 76px - 3 * 96px - 16px);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--stage-h) auto minmax(0, 1fr);
+    grid-template-areas: "stage" "tabs" "panel";
+    gap: 8px;
+    padding: 8px 8px max(8px, env(safe-area-inset-bottom));
+  }
+
+  .gu-editor-stage {
+    grid-area: stage;
+  }
+
+  .gu-editor-tabs {
+    display: block;
+    grid-area: tabs;
+  }
+
+  .gu-editor .gu-editor-left,
+  .gu-editor .gu-editor-right {
+    display: flex;
+    flex-direction: column;
+    grid-area: panel;
+    min-height: 0;
+  }
+
+  .gu-editor .gu-editor-left > *,
+  .gu-editor .gu-editor-right > * {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .gu-editor[data-side="left"] .gu-editor-right,
+  .gu-editor[data-side="right"] .gu-editor-left {
+    display: none;
+  }
+
+  /* The slots: a list that fills the panel and scrolls inside it. */
+  .gu-editor .gu-editor-left > * {
+    gap: 8px;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+}
+
+/* A wider phone, or one on its side, gives the slots two columns. */
+@media (min-width: 560px) and (max-width: 760px) {
+  .gu-editor .gu-editor-left > * {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+  }
+}

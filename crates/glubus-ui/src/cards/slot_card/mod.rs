@@ -8,12 +8,15 @@ pub fn SlotCard(
     #[prop(into)] label: String,
     #[prop(into)] name: Signal<String>,
     #[prop(optional, into)] active: Signal<bool>,
+    /// In a column, the card takes its share of the height, at most 150 px (on a phone it keeps its own).
+    #[prop(optional)]
+    fill: bool,
     #[prop(into)] main: ViewFn,
     #[prop(into)] minis: ViewFn,
     #[prop(into)] lines: ViewFn,
 ) -> impl IntoView {
     view! {
-        <div class="gu-slot" class:active=move || active.get()>
+        <div class="gu-slot" class:active=move || active.get() class:fill=fill>
             <div class="gu-slot-main">{main.run()}</div>
             <div class="gu-slot-meta">
                 <span class="gu-slot-k">{label}</span>

@@ -79,6 +79,12 @@ pub fn Segmented(
     #[prop(into)] selected: Signal<usize>,
     on_select: Callback<usize>,
     #[prop(optional)] underline: bool,
+    /// The tabs share the width, each at least 44 px high: the page's own tab bar on a phone.
+    #[prop(optional)]
+    bar: bool,
+    /// Translucent, for over the stage.
+    #[prop(optional)]
+    glass: bool,
     #[prop(optional)] disabled: Option<Callback<usize, bool>>,
     #[prop(optional)] role: SegmentedRole,
 ) -> impl IntoView {
@@ -86,7 +92,7 @@ pub fn Segmented(
     let count = options.len();
     let list_role = if ids.is_some() { "tablist" } else { "group" };
     view! {
-        <div class="gu-choice" class:underline=underline role=list_role aria-label=label>
+        <div class="gu-choice" class:underline=underline class:tabbar=bar class:glass=glass role=list_role aria-label=label>
             {options
                 .into_iter()
                 .enumerate()

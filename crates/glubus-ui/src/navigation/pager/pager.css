@@ -32,3 +32,7 @@
 .board-pages .page-gap {
   color: var(--pv-text-3);
 }
+
+.board-pages.compact .page-gap {
+  font-size: 12.5px;
+}

@@ -3,7 +3,7 @@
   position: absolute;
   z-index: 10;
   left: 12px;
-  top: 12px;
+  top: var(--gu-fly-top, 12px);
   bottom: 12px;
   width: min(500px, calc(100% - 24px));
   display: flex;
@@ -63,4 +63,20 @@
 .gu-fly-close:hover {
   background: rgb(255 255 255 / .08);
   color: #fff;
+}
+
+/* The phone's sheet: the top of the stage stays in view to show what is picked. */
+@media (max-width: 760px) {
+  .gu-flyout.sheet,
+  .gu-flyout.sheet.right {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: calc(var(--nav-h, 57px) + 32dvh);
+    bottom: 0;
+    width: auto;
+    padding: 12px 12px max(12px, env(safe-area-inset-bottom));
+    border-radius: 14px 14px 0 0;
+    backdrop-filter: blur(14px);
+  }
 }

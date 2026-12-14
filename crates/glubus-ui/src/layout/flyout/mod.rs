@@ -12,6 +12,12 @@ pub fn Flyout(
     #[prop(optional, into)] subtitle: MaybeProp<String>,
     #[prop(optional, into)] lead: ViewFn,
     #[prop(optional)] right: bool,
+    /// Its distance from the top of the parent in pixels, 12 without it.
+    #[prop(optional)]
+    inset_top: Option<u16>,
+    /// On a phone (`(max-width: 760px)`) it is a sheet over the bottom of the screen, under the top of the page.
+    #[prop(optional)]
+    sheet: bool,
     on_close: Callback<()>,
     children: Children,
 ) -> impl IntoView {
@@ -21,7 +27,13 @@ pub fn Flyout(
         }
     }));
     view! {
-        <section class="gu-flyout" class:right=right aria-label=move || title.get()>
+        <section
+            class="gu-flyout"
+            class:right=right
+            class:sheet=sheet
+            style=inset_top.map(|px| format!("--gu-fly-top:{px}px"))
+            aria-label=move || title.get()
+        >
             <div class="gu-fly-h">
                 {lead.run()}
                 <div class="gu-fly-title">

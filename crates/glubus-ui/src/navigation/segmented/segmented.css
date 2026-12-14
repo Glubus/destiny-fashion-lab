@@ -78,3 +78,27 @@
   border-radius: 2px;
   background: var(--pv-accent);
 }
+
+.gu-choice.tabbar {
+  gap: 0;
+}
+
+.gu-choice.tabbar button {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 14px;
+}
+
+.gu-choice.tabbar button[aria-selected="true"]::after {
+  left: 25%;
+  right: 25%;
+}
+
+.gu-choice.glass {
+  background: rgb(8 9 12 / .55);
+  backdrop-filter: blur(8px);
+}
+
+.gu-choice.glass button {
+  padding: 0 12px;
+}

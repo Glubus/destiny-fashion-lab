@@ -13,7 +13,7 @@ use viewer::{Cdn, Clip, LoadedItem, Pose, Quality, Rig, SLOTS, Scene, Skeleton};
 use web_sys::HtmlCanvasElement;
 
 /// Phones: a touch screen in a window as narrow as the phone layout
-/// (the breakpoint of `editor.css`).
+/// (the width of `glubus_ui::PHONE_QUERY`).
 const PHONE_QUERY: &str = "(pointer: coarse) and (max-width: 760px)";
 
 pub(super) struct State {

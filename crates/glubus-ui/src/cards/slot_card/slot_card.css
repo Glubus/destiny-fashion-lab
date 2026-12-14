@@ -90,3 +90,15 @@
   grid-template-columns: 76px;
   justify-content: center;
 }
+
+.gu-slot.fill {
+  flex: 1;
+  max-height: 150px;
+}
+
+@media (max-width: 760px) {
+  .gu-slot.fill {
+    flex: none;
+    max-height: none;
+  }
+}

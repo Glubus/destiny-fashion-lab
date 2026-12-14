@@ -5,10 +5,10 @@
 use std::cell::Cell;
 
 use glubus_ui::{
-    ActionButton, ActionKind, ActionMenu, ButtonKind, Chip, ChipRow, CollapsibleColumn, Dropdown,
-    Flyout, ItemResults, ItemTile, LinkButton, MenuAction, NoteKind, PageNote, Placeholder,
-    SaveForm, SearchBox, Segmented, SegmentedRole, SlotCard, SlotLine, SlotNote, TabIds, TileSize,
-    Toggle,
+    ActionButton, ActionKind, ActionMenu, BarActions, ButtonKind, Chip, ChipRow, CollapsibleColumn,
+    Dropdown, EditorLayout, FloatingBar, Flyout, ItemResults, ItemTile, LinkButton, MenuAction,
+    NoteKind, PageNote, PhoneSide, Placeholder, SaveForm, SearchBox, Segmented, SegmentedRole,
+    SidePanel, SlotCard, SlotLine, SlotNote, TabIds, TabPane, TileSize, Toggle,
 };
 use leptos::prelude::*;
 
@@ -61,86 +61,113 @@ pub fn EditorView(
         .map(|choice| choice.phone_label().to_owned())
         .to_vec();
     let phone_index = Signal::derive(move || index_of(&PanelTab::PHONE, tab.get()));
+    let phone_side = Signal::derive(move || match tab.get() {
+        PanelTab::Armor => PhoneSide::Left,
+        PanelTab::Outfit | PanelTab::Pose => PhoneSide::Right,
+    });
     view! {
-        <div class="fit" data-tab=move || tab.get().key()>
-            <CollapsibleColumn
-                label="Armor"
-                collapsed=left
-                attr:role="tabpanel"
-                attr:id=phone_panel(PanelTab::Armor)
-                attr:aria-labelledby=phone_tab(PanelTab::Armor)
-            >
-                {Slot::ALL
-                    .into_iter()
-                    .map(|slot| view! { <ArmorCard editor place=slot/> })
-                    .collect_view()}
-            </CollapsibleColumn>
-            <main class="fit-stage">
-                <Stage editor/>
-                <StageBar editor saved title/>
-                {move || open_slot.get().map(|slot| view! { <Picker editor place=slot/> })}
-            </main>
+        <EditorLayout
+            phone_side
+            left=move || {
+                view! {
+                    <CollapsibleColumn
+                        label="Armor"
+                        collapsed=left
+                        width=300
+                        slim=98
+                        flat_on_phone=true
+                        attr:role="tabpanel"
+                        attr:id=phone_panel(PanelTab::Armor)
+                        attr:aria-labelledby=phone_tab(PanelTab::Armor)
+                    >
+                        {Slot::ALL
+                            .into_iter()
+                            .map(|slot| view! { <ArmorCard editor place=slot/> })
+                            .collect_view()}
+                    </CollapsibleColumn>
+                }
+            }
+            stage=move || {
+                view! {
+                    <Stage editor/>
+                    <StageBar editor saved=saved.clone() title=title.clone()/>
+                    {move || open_slot.get().map(|slot| view! { <Picker editor place=slot/> })}
+                }
+            }
             // The phone layout's tabs: the wide one has the armor column and
             // the panel's own tabs instead.
-            <div class="fit-tabs">
-                <Segmented
-                    label="Editor"
-                    underline=true
-                    role=SegmentedRole::Tabs(PHONE_TABS)
-                    options=phone_names
-                    selected=phone_index
-                    on_select=Callback::new(move |index: usize| {
-                        if let Some(choice) = PanelTab::PHONE.get(index) {
-                            tab.set(*choice);
-                        }
-                    })
-                />
-            </div>
-            <CollapsibleColumn label="Outfit" collapsed=right right=true>
-                <section class="fit-panel">
+            phone_tabs=move || {
+                view! {
                     <Segmented
-                        label="Panel"
-                        options=side_names
-                        selected=side_index
+                        label="Editor"
+                        underline=true
+                        bar=true
+                        role=SegmentedRole::Tabs(PHONE_TABS)
+                        options=phone_names.clone()
+                        selected=phone_index
                         on_select=Callback::new(move |index: usize| {
-                            if let Some(choice) = PanelTab::SIDE.get(index) {
+                            if let Some(choice) = PanelTab::PHONE.get(index) {
                                 tab.set(*choice);
                             }
                         })
                     />
-                    // Both tabs stay mounted so switching keeps their state.
-                    // Folded, the column shows the weapon's tiles whatever the
-                    // tab (`[hidden]` wins over any rule, hence here).
-                    <div
-                        class="fit-tab outfit"
-                        role="tabpanel"
-                        id=phone_panel(PanelTab::Outfit)
-                        aria-labelledby=phone_tab(PanelTab::Outfit)
-                        hidden=move || { tab.get().side() != PanelTab::Outfit && !right.get() }
+                }
+            }
+            right=move || {
+                let side_names = side_names.clone();
+                view! {
+                    <CollapsibleColumn
+                        label="Outfit"
+                        collapsed=right
+                        right=true
+                        width=300
+                        slim=98
+                        flat_on_phone=true
                     >
-                        <WeaponCard editor/>
-                    </div>
-                    <div
-                        class="fit-tab pose"
-                        role="tabpanel"
-                        id=phone_panel(PanelTab::Pose)
-                        aria-labelledby=phone_tab(PanelTab::Pose)
-                        hidden=move || tab.get() != PanelTab::Pose
-                    >
-                        <PosePanel editor/>
-                    </div>
-                </section>
-            </CollapsibleColumn>
-        </div>
+                        <SidePanel tabs=move || {
+                            view! {
+                                <Segmented
+                                    label="Panel"
+                                    options=side_names.clone()
+                                    selected=side_index
+                                    on_select=Callback::new(move |index: usize| {
+                                        if let Some(choice) = PanelTab::SIDE.get(index) {
+                                            tab.set(*choice);
+                                        }
+                                    })
+                                />
+                            }
+                        }>
+                            // Both tabs stay mounted so switching keeps their state.
+                            // Folded, the column shows the weapon's tiles whatever the
+                            // tab (`[hidden]` wins over any rule, hence here).
+                            <TabPane
+                                id=phone_panel(PanelTab::Outfit)
+                                labelled_by=phone_tab(PanelTab::Outfit)
+                                hidden=Signal::derive(move || {
+                                    tab.get().side() != PanelTab::Outfit && !right.get()
+                                })
+                                kept=true
+                            >
+                                <WeaponCard editor/>
+                            </TabPane>
+                            <TabPane
+                                id=phone_panel(PanelTab::Pose)
+                                labelled_by=phone_tab(PanelTab::Pose)
+                                hidden=Signal::derive(move || tab.get() != PanelTab::Pose)
+                            >
+                                <PosePanel editor/>
+                            </TabPane>
+                        </SidePanel>
+                    </CollapsibleColumn>
+                }
+            }
+        />
     }
 }
 
 /// The phone layout's tab list and the panels it controls.
 const PHONE_TABS: TabIds = TabIds::new("fit");
-
-/// The width at which the phone layout starts (`editor.css`).
-#[cfg(feature = "hydrate")]
-const PHONE_WIDTH: &str = "(max-width: 760px)";
 
 /// The id of the phone layout's panel for `tab`.
 fn phone_panel(tab: PanelTab) -> String {
@@ -157,7 +184,7 @@ fn phone_tab(tab: PanelTab) -> String {
 /// the phone panel's content.
 #[cfg(feature = "hydrate")]
 fn unfold_on_phones(columns: [RwSignal<bool>; 2]) {
-    let Some(phone) = glubus_ui::window().match_media(PHONE_WIDTH).ok().flatten() else {
+    let Some(phone) = glubus_ui::window().match_media(glubus_ui::PHONE_QUERY).ok().flatten() else {
         return;
     };
     let unfold = {
@@ -396,6 +423,7 @@ fn ArmorCard(editor: Editor, place: Slot) -> impl IntoView {
             label=slot.label()
             name
             active
+            fill=true
             main=move || {
                 // The look is what matters: the big tile opens the ornaments.
                 view! { <PickTile editor target=armor dressed_by=ornament opens=ornament size=TileSize::Big/> }
@@ -500,6 +528,7 @@ fn NewOutfit(editor: Editor, open: RwSignal<bool>) -> impl IntoView {
         <Dropdown
             open
             leftward=true
+            entry=true
             trigger=move || {
                 view! {
                     <ActionButton expanded=open on_press=toggle>
@@ -510,6 +539,7 @@ fn NewOutfit(editor: Editor, open: RwSignal<bool>) -> impl IntoView {
         >
             <Segmented
                 label="Class"
+                glass=true
                 options=Class::ALL.map(|class| class.label().to_owned()).to_vec()
                 selected=Signal::derive(move || index_of(&Class::ALL, class.get()))
                 on_select=Callback::new(move |index: usize| {
@@ -520,6 +550,7 @@ fn NewOutfit(editor: Editor, open: RwSignal<bool>) -> impl IntoView {
             />
             <Segmented
                 label="Body"
+                glass=true
                 options=Body::ALL.map(|body| body.label().to_owned()).to_vec()
                 selected=Signal::derive(move || index_of(&Body::ALL, body.get()))
                 on_select=Callback::new(move |index: usize| {
@@ -705,9 +736,9 @@ fn StageBar(editor: Editor, saved: Option<String>, title: Option<String>) -> imp
         }
     });
     view! {
-        <div class="fit-top">
+        <FloatingBar>
             <NewOutfit editor open=new_open/>
-            <div class="fit-actions">
+            <BarActions phone=move || view! { <ActionMenu label="Actions" items=actions.clone()/> }>
                 <WearInGame editor saved=saved.clone() open=wear_open/>
                 {saved
                     .clone()
@@ -717,6 +748,7 @@ fn StageBar(editor: Editor, saved: Option<String>, title: Option<String>) -> imp
                 <Show when=move || share_shown.get()>
                     <Dropdown
                         open=share_open
+                        entry=true
                         trigger=move || {
                             view! {
                                 <ActionButton expanded=share_open on_press=share>
@@ -752,6 +784,7 @@ fn StageBar(editor: Editor, saved: Option<String>, title: Option<String>) -> imp
                 </Show>
                 <Dropdown
                     open=save_open
+                    entry=true
                     trigger=move || {
                         view! {
                             <ActionButton
@@ -795,12 +828,8 @@ fn StageBar(editor: Editor, saved: Option<String>, title: Option<String>) -> imp
                         }
                     }}
                 </Dropdown>
-                // The phone's one button for all of the above.
-                <div class="fit-phone-actions">
-                    <ActionMenu label="Actions" items=actions/>
-                </div>
-            </div>
-        </div>
+            </BarActions>
+        </FloatingBar>
     }
 }
 
@@ -979,6 +1008,8 @@ fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
                 move || view! { <PickTile editor target=target.get() size=TileSize::Small/> }
             }
             right=slot.is_none()
+            inset_top=58
+            sheet=true
             on_close=close
         >
             <Segmented
@@ -998,7 +1029,7 @@ fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
                 action=""
                 placeholder="Search"
                 value=""
-                wide=true
+                stacked=true
                 on_input=Callback::new(move |value: String| {
                     text.set(value);
                     page.set(1);
