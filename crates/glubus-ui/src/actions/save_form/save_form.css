@@ -1,0 +1,43 @@
+/* SaveForm */
+.gu-save-name {
+  width: 100%;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--pv-border-strong);
+  border-radius: 999px;
+  background: var(--pv-bg);
+  color: var(--pv-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  outline: none;
+}
+
+.gu-save-name:focus {
+  border-color: var(--pv-accent);
+}
+
+.gu-save-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--pv-text-2);
+}
+
+.gu-save-check > input {
+  width: auto;
+  margin: 0;
+  accent-color: var(--pv-accent);
+}
+
+.gu-save-problems {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 13px;
+  color: var(--pv-danger);
+}
+
+.gu-save-problems:empty {
+  display: none;
+}

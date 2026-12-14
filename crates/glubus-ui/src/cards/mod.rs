@@ -2,6 +2,7 @@ pub mod badge;
 pub mod card_actions;
 pub mod card_title;
 pub mod catalog_card;
+pub mod item_results;
 pub mod item_tile;
 pub mod key_badges;
 pub mod loadout_card;

@@ -131,24 +131,6 @@
   padding: 0 12px;
 }
 
-.fit-name {
-  width: 100%;
-  height: 36px;
-  padding: 0 14px;
-  border: 1px solid var(--pv-border-strong);
-  border-radius: 999px;
-  background: var(--pv-bg);
-  color: var(--pv-text);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  outline: none;
-}
-
-.fit-name:focus {
-  border-color: var(--pv-accent);
-}
-
 .fit-actions {
   display: flex;
   gap: 8px;
@@ -158,31 +140,6 @@
 
 /* The phone's one button for New, Share, Save and Wear in game. */
 .fit-phone-actions {
-  display: none;
-}
-
-.fit-check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13.5px;
-  color: var(--pv-text-2);
-}
-
-.fit-check input {
-  width: auto;
-  margin: 0;
-  accent-color: var(--pv-accent);
-}
-
-.problems {
-  margin: 0;
-  padding-left: 1.1rem;
-  font-size: 13px;
-  color: var(--pv-danger);
-}
-
-.problems:empty {
   display: none;
 }
 
@@ -196,34 +153,6 @@
 .gu-flyout .board-search {
   flex: none;
   max-width: none;
-}
-
-.fit-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: 20px 12px;
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  align-content: start;
-  padding: 2px 4px 2px 2px;
-}
-
-.fit-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.fit-foot span {
-  font-size: 12.5px;
-  color: var(--pv-text-3);
-  white-space: nowrap;
-}
-
-.error {
-  color: var(--pv-danger);
 }
 
 /* ---- the outfit / pose column ---- */

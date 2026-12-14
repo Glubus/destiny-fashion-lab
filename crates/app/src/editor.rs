@@ -6,8 +6,9 @@ use std::cell::Cell;
 
 use glubus_ui::{
     ActionButton, ActionKind, ActionMenu, ButtonKind, Chip, ChipRow, CollapsibleColumn, Dropdown,
-    Flyout, ItemTile, LinkButton, MenuAction, NoteKind, PageNote, Pager, Placeholder, SearchBox,
-    Segmented, SegmentedRole, SlotCard, SlotLine, SlotNote, TabIds, TileSize, Toggle,
+    Flyout, ItemResults, ItemTile, LinkButton, MenuAction, NoteKind, PageNote, Placeholder,
+    SaveForm, SearchBox, Segmented, SegmentedRole, SlotCard, SlotLine, SlotNote, TabIds, TileSize,
+    Toggle,
 };
 use leptos::prelude::*;
 
@@ -788,52 +789,7 @@ fn StageBar(editor: Editor, saved: Option<String>, title: Option<String>) -> imp
                                 .into_any()
                         } else {
                             view! {
-                                <input
-                                    class="fit-name"
-                                    type="text"
-                                    maxlength="64"
-                                    placeholder="Outfit name"
-                                    aria-label="Outfit name"
-                                    node_ref=name_field
-                                    prop:value=move || name.get()
-                                    on:input=move |e| name.set(event_target_value(&e))
-                                    on:keydown=move |e| {
-                                        if e.key() == "Enter" && !saving.get_untracked()
-                                            && !name.get_untracked().trim().is_empty()
-                                        {
-                                            save.run(());
-                                        }
-                                    }
-                                />
-                                <label class="fit-check">
-                                    <input
-                                        type="checkbox"
-                                        prop:checked=move || listed.get()
-                                        on:change=move |e| listed.set(event_target_checked(&e))
-                                    />
-                                    "List in the gallery"
-                                </label>
-                                <ActionButton
-                                    kind=ActionKind::Primary
-                                    disabled=Signal::derive(move || {
-                                        saving.get() || name.get().trim().is_empty()
-                                    })
-                                    on_press=save
-                                >
-                                    {move || if saving.get() { "Saving…" } else { "Save outfit" }}
-                                </ActionButton>
-                                <Show when=move || name.get().trim().is_empty()>
-                                    <PageNote kind=NoteKind::Small>"Name the outfit first."</PageNote>
-                                </Show>
-                                <ul class="problems">
-                                    {move || {
-                                        problems
-                                            .get()
-                                            .into_iter()
-                                            .map(|p| view! { <li>{p}</li> })
-                                            .collect_view()
-                                    }}
-                                </ul>
+                                <SaveForm name listed problems saving name_field on_save=save/>
                             }
                                 .into_any()
                         }
@@ -992,16 +948,14 @@ fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
                 let pages = u32::try_from(found.total_pages.max(1)).unwrap_or(u32::MAX);
                 let at = u32::try_from(found.page).unwrap_or(1);
                 view! {
-                    <div class="fit-grid">{nothing} {entries}</div>
-                    <div class="fit-foot">
-                        <span>{format!("{} items", found.total_items)}</span>
-                        <Pager
-                            page=at
-                            pages
-                            href=Callback::new(|_| "#".to_owned())
-                            on_page=Callback::new(move |to: u32| page.set(u64::from(to)))
-                        />
-                    </div>
+                    <ItemResults
+                        count=format!("{} items", found.total_items)
+                        page=at
+                        pages
+                        on_page=Callback::new(move |to: u32| page.set(u64::from(to)))
+                    >
+                        {nothing} {entries}
+                    </ItemResults>
                 }
                 .into_any()
             }
