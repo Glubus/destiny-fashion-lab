@@ -30,6 +30,7 @@ bungie.workspace = true
 entities.workspace = true
 base64 = "0.22"
 app = { path = "../app", features = ["ssr"] }
+server-fns = { path = "../server-fns", features = ["ssr"] }
 state = { path = "../state", features = ["ssr"] }
 leptos = { workspace = true, features = ["ssr"] }
 leptos_axum.workspace = true
