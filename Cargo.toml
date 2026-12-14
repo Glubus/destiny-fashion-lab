@@ -10,6 +10,7 @@ members = [
     "crates/accounts",
     "crates/catalog",
     "crates/wardrobe",
+    "crates/wear",
     # app: the Leptos pages and the wasm bundle
     "crates/app",
     "crates/state",
@@ -39,6 +40,7 @@ bungie = { path = "crates/bungie" }
 catalog = { path = "crates/catalog" }
 cdn = { path = "crates/cdn" }
 entities = { path = "crates/entities" }
+wear = { path = "crates/wear" }
 wardrobe = { path = "crates/wardrobe" }
 sea-orm = { version = "2.0", features = ["sqlx-sqlite", "runtime-tokio-rustls", "macros"] }
 

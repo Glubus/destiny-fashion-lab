@@ -20,7 +20,6 @@ use crate::{
         WearRequest,
     },
     limiter,
-    models::apply_outfit::{Outcome, Wear},
     settings::Settings,
 };
 use accounts::ModelExt as _;
@@ -30,6 +29,7 @@ use wardrobe::{
     character_outfit::CharacterOutfit, loadouts_overview::Overview, outfit_wear_counts,
     owned::Owned,
 };
+use wear::{Outcome, Wear};
 
 /// The answer is about one visitor's session: no cache keeps it.
 fn no_store(mut response: Response) -> Response {

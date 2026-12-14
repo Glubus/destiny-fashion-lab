@@ -10,7 +10,7 @@ use wardrobe::{
     owned::{self, Owned},
 };
 
-use crate::models::apply_outfit::{self, Outcome, Part, PartPreview, Target, TargetPreview};
+use wear::{Outcome, Part, PartPreview, Target, TargetPreview};
 
 /// `GET /api/me`: whether sign-in is offered, and who is signed in.
 #[derive(Debug, Serialize, Deserialize)]
@@ -124,12 +124,12 @@ pub enum WearStatus {
     CharacterBusy,
 }
 
-impl From<apply_outfit::Status> for WearStatus {
-    fn from(status: apply_outfit::Status) -> Self {
+impl From<wear::Status> for WearStatus {
+    fn from(status: wear::Status) -> Self {
         match status {
-            apply_outfit::Status::Done => Self::Done,
-            apply_outfit::Status::MissingScope => Self::NeedsMoveEquipScope,
-            apply_outfit::Status::CharacterBusy => Self::CharacterBusy,
+            wear::Status::Done => Self::Done,
+            wear::Status::MissingScope => Self::NeedsMoveEquipScope,
+            wear::Status::CharacterBusy => Self::CharacterBusy,
         }
     }
 }

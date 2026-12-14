@@ -27,31 +27,7 @@ pub struct Settings {
     pub secure_cookies: bool,
     /// How fast outfits are applied to a character in game.
     #[serde(default)]
-    pub wear_pacing: WearPacing,
-}
-
-/// Bungie lets an account change two sockets per second at most and
-/// throttles beyond that: applying an outfit is a series of calls, spaced
-/// and retried on throttling.
-#[derive(Debug, Clone, Copy, Deserialize)]
-#[serde(default)]
-pub struct WearPacing {
-    /// Wait between two socket changes.
-    pub pause_ms: u64,
-    /// Retries of one change that Bungie throttled.
-    pub throttle_retries: u32,
-    /// Longest wait before such a retry, whatever Bungie asks.
-    pub throttle_wait_cap_ms: u64,
-}
-
-impl Default for WearPacing {
-    fn default() -> Self {
-        Self {
-            pause_ms: 600,
-            throttle_retries: 3,
-            throttle_wait_cap_ms: 5_000,
-        }
-    }
+    pub wear_pacing: wear::WearPacing,
 }
 
 /// Output of `cargo leptos build`.

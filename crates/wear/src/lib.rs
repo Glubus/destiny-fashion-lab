@@ -14,13 +14,16 @@
 //! socket, which holds true for every armor piece and weapon that has
 //! those sockets, whatever they hold at the moment.
 
+mod config;
+
+pub use config::WearPacing;
+
 use std::{collections::HashMap, time::Duration};
 
 use bungie::{self, Character, Item, ItemDefinition, Profile, Socket, SocketEntry};
 use dfl_types::guardian::Class;
 use loco_rs::prelude::*;
 
-use crate::settings::WearPacing;
 use catalog::items::ModelExt as _;
 use catalog::items::{self, Kind, Slot};
 use wardrobe::{

@@ -12,6 +12,5 @@ pub mod dtos;
 pub mod frontend;
 pub mod initializers;
 pub mod limiter;
-pub mod models;
 pub mod settings;
 pub mod tasks;

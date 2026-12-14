@@ -5454,6 +5454,7 @@ dependencies = [
  "utoipa",
  "validator",
  "wardrobe",
+ "wear",
  "zip",
 ]
 
@@ -7120,6 +7121,24 @@ dependencies = [
  "lazy_static",
  "log",
  "pkg-config",
+]
+
+[[package]]
+name = "wear"
+version = "0.1.0"
+dependencies = [
+ "bungie",
+ "catalog",
+ "chrono",
+ "dfl-types",
+ "loco-rs",
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "wardrobe",
 ]
 
 [[package]]

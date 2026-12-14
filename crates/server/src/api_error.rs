@@ -11,7 +11,7 @@ use loco_rs::{controller::ErrorDetail, model::ModelError};
 
 use accounts::sessions;
 
-use crate::models::apply_outfit::PlanError;
+use wear::PlanError;
 
 /// A failed request, answered as loco answers its own errors.
 #[derive(Debug)]
