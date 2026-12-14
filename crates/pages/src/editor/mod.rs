@@ -16,12 +16,13 @@ use self::picker::Picker;
 use self::slots::{ArmorCard, WeaponCard};
 use self::stage_bar::StageBar;
 use crate::{editor::pose_panel::PosePanel, stage::Stage};
+use dfl_types::outfit::Slot;
 use glubus_ui::{
     CollapsibleColumn, EditorLayout, PhoneSide, Segmented, SegmentedRole, SidePanel, TabIds,
     TabPane,
 };
 use leptos::prelude::*;
-use state::outfit::{ActiveEditor, Editor, PanelTab, Slot};
+use state::outfit::{ActiveEditor, Editor, PanelTab};
 use std::cell::Cell;
 
 thread_local! {

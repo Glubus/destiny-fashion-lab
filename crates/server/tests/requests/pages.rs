@@ -1,14 +1,12 @@
 use std::collections::BTreeMap;
 
+use dfl_types::outfit::{Body, Class, DEFAULT_WEAPON, Payload, Piece, Slot};
 use loco_rs::testing::prelude::*;
 use sea_orm::{EntityTrait, PaginatorTrait};
 use serde_json::{Value, json};
 use serial_test::serial;
 use server::app::App;
-use state::{
-    link,
-    outfit::{Body, Class, DEFAULT_WEAPON, Payload, Piece, Slot},
-};
+use state::link;
 use wardrobe::{outfits, saved_outfits};
 
 use super::saved::{cookie, create_as, sign_in};

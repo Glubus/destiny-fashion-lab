@@ -42,7 +42,7 @@ pub fn Stage(editor: Editor) -> impl IntoView {
             }
             let body = editor.body.get();
             let class = editor.class.get();
-            for slot in state::outfit::Slot::ALL {
+            for slot in dfl_types::outfit::Slot::ALL {
                 let pick = editor.slot(slot).get();
                 let default = class.default_armor(slot);
                 browser::want(slot.index(), pick, default, body, editor, status);

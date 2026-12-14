@@ -4,16 +4,15 @@ use loco_rs::{
     controller::views::pagination::PagerMeta,
     model::query::{PageResponse, PaginationQuery},
 };
-use sea_orm::{
-    ColumnTrait, Condition, ConnectionTrait, DatabaseConnection, DerivePartialModel, EntityTrait,
-    PaginatorTrait, QueryFilter, QueryOrder, QuerySelect,
-    sea_query::{Expr, LikeExpr},
-};
+use queries::items::Search;
+use sea_orm::{ConnectionTrait, DatabaseConnection};
 use serde::Deserialize;
 
-use super::{ActiveModel, Column, Entity, Kind, Model, Slot, look::asset_files, store::Entry};
+use super::{ActiveModel, Kind, Model, Slot, look::asset_files, store::Entry};
 use crate::Error;
 use dfl_types::guardian::Class;
+
+pub use queries::items::Summary;
 
 /// Catalog list filters. `class` also matches class-agnostic objects
 /// (shaders, shared ornaments), which fit every class.
@@ -33,51 +32,6 @@ pub struct Filter {
     /// the session cookie).
     pub owned: Option<bool>,
 }
-
-/// Longest name search, in characters: item names are shorter.
-const SEARCH_MAX_CHARS: usize = 64;
-
-/// The `LIKE` pattern of a name search: `q` (its first
-/// [`SEARCH_MAX_CHARS`] characters) anywhere in the name, its `%` and `_`
-/// taken literally.
-fn name_pattern(q: &str) -> LikeExpr {
-    let mut pattern = String::from("%");
-    for c in q.chars().take(SEARCH_MAX_CHARS) {
-        if matches!(c, '%' | '_' | '\\') {
-            pattern.push('\\');
-        }
-        pattern.push(c);
-    }
-    pattern.push('%');
-    LikeExpr::new(pattern).escape('\\')
-}
-
-/// A catalog row without its asset, for lists.
-#[derive(Debug, Clone, DerivePartialModel)]
-#[sea_orm(entity = "Entity")]
-pub struct Summary {
-    pub hash: i64,
-    pub name: String,
-    pub icon: Option<String>,
-    pub kind: String,
-    pub class: Option<String>,
-    pub slot: Option<String>,
-    pub exotic: bool,
-    pub source: Option<String>,
-    /// Dye investment hash → armor dye channel.
-    pub dye_slots: serde_json::Value,
-}
-
-/// Keeps one row per look: the newest (highest season, then highest hash).
-/// Rows without a key (a catalog from before the keys) stand alone.
-const NEWEST_OF_ITS_LOOK: &str = "(items.look_key = '' OR NOT EXISTS (\
-    SELECT 1 FROM items newer WHERE newer.look_key = items.look_key AND (\
-        COALESCE(newer.season, 0) > COALESCE(items.season, 0) OR (\
-            COALESCE(newer.season, 0) = COALESCE(items.season, 0) AND newer.hash > items.hash))))";
-
-/// Rows per insert statement: 13 bound columns each stays far below
-/// `SQLite`'s 32 766 variables.
-const INSERT_BATCH: usize = 1000;
 
 /// What the items table can do beyond what sea-orm gives [`Model`]. A trait,
 /// because the entity lives in the `entities` crate and an inherent `impl` of
@@ -146,21 +100,13 @@ pub trait ModelExt: Sized {
 
 impl ModelExt for Model {
     async fn find_by_hash(db: &DatabaseConnection, hash: u32) -> Result<Self, Error> {
-        Entity::find()
-            .filter(Column::Hash.eq(i64::from(hash)))
-            .one(db)
+        queries::items::find(db, hash)
             .await?
             .ok_or(Error::NotFound { hash })
     }
 
     async fn cdn_files(db: &DatabaseConnection) -> Result<Vec<String>, Error> {
-        let rows: Vec<(serde_json::Value, Option<String>)> = Entity::find()
-            .select_only()
-            .column(Column::Asset)
-            .column(Column::Icon)
-            .into_tuple()
-            .all(db)
-            .await?;
+        let rows = queries::items::assets_and_icons(db).await?;
         let mut files = BTreeSet::new();
         for (asset, icon) in &rows {
             files.extend(asset_files(asset));
@@ -175,12 +121,8 @@ impl ModelExt for Model {
         db: &DatabaseConnection,
         hashes: &[u32],
     ) -> Result<HashMap<u32, Summary>, Error> {
-        let items = Entity::find()
-            .filter(Column::Hash.is_in(hashes.iter().copied().map(i64::from)))
-            .into_partial_model::<Summary>()
-            .all(db)
-            .await?;
-        Ok(items
+        Ok(queries::items::summaries(db, hashes)
+            .await?
             .into_iter()
             .filter_map(|item| Some((u32::try_from(item.hash).ok()?, item)))
             .collect())
@@ -222,11 +164,8 @@ impl ModelExt for Model {
         db: &DatabaseConnection,
         hashes: &[u32],
     ) -> Result<HashMap<u32, Self>, Error> {
-        let items = Entity::find()
-            .filter(Column::Hash.is_in(hashes.iter().copied().map(i64::from)))
-            .all(db)
-            .await?;
-        Ok(items
+        Ok(queries::items::find_many(db, hashes)
+            .await?
             .into_iter()
             .filter_map(|item| Some((u32::try_from(item.hash).ok()?, item)))
             .collect())
@@ -238,43 +177,22 @@ impl ModelExt for Model {
         pagination: &PaginationQuery,
         only: Option<&[u32]>,
     ) -> Result<PageResponse<Summary>, Error> {
-        let mut select = Entity::find();
-        if let Some(only) = only {
-            select = select.filter(Column::Hash.is_in(only.iter().copied().map(i64::from)));
-        }
-        if let Some(kind) = filter.kind {
-            select = select.filter(Column::Kind.eq(kind.as_str()));
-        }
-        if let Some(class) = filter.class {
-            select = select.filter(
-                Condition::any()
-                    .add(Column::Class.eq(class.as_str()))
-                    .add(Column::Class.is_null()),
-            );
-        }
-        if let Some(slot) = filter.slot {
-            select = select.filter(Column::Slot.eq(slot.as_str()));
-        }
-        select = select.filter(Expr::cust(NEWEST_OF_ITS_LOOK));
-        if let Some(q) = filter.q.as_deref().map(str::trim).filter(|q| !q.is_empty()) {
-            select = select.filter(Column::Name.like(name_pattern(q)));
-        }
-        let select = select
-            .order_by_asc(Column::Name)
-            .order_by_asc(Column::Hash)
-            .into_partial_model::<Summary>();
-        let page = pagination.page.saturating_sub(1);
-        // At least 1: the paginator divides by the page size.
-        let page_size = pagination.page_size.max(1);
-        let paginator = select.paginate(db, page_size);
-        let totals = paginator.num_items_and_pages().await?;
+        let search = Search {
+            only,
+            kind: filter.kind.map(Kind::as_str),
+            class: filter.class.map(Class::as_str),
+            slot: filter.slot.map(Slot::as_str),
+            name: filter.q.as_deref(),
+        };
+        let page =
+            queries::items::search(db, &search, pagination.page, pagination.page_size).await?;
         Ok(PageResponse {
-            page: paginator.fetch_page(page).await?,
+            page: page.items,
             meta: PagerMeta {
                 page: pagination.page,
-                page_size,
-                total_pages: totals.number_of_pages,
-                total_items: totals.number_of_items,
+                page_size: page.page_size,
+                total_pages: page.total_pages,
+                total_items: page.total_items,
             },
         })
     }
@@ -283,14 +201,7 @@ impl ModelExt for Model {
     where
         C: ConnectionTrait,
     {
-        Entity::delete_many().exec(db).await?;
-        let mut rows = entries.into_iter().map(ActiveModel::from).peekable();
-        while rows.peek().is_some() {
-            let batch: Vec<ActiveModel> = rows.by_ref().take(INSERT_BATCH).collect();
-            Entity::insert_many(batch)
-                .exec_without_returning(db)
-                .await?;
-        }
-        Ok(())
+        let rows = entries.into_iter().map(ActiveModel::from).collect();
+        Ok(queries::items::replace_all(db, rows).await?)
     }
 }

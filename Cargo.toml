@@ -5,6 +5,7 @@ members = [
     "crates/server",
     "crates/server/migration",
     "crates/entities",
+    "crates/queries",
     "crates/bungie",
     "crates/cdn",
     "crates/accounts",
@@ -41,6 +42,7 @@ bungie = { path = "crates/bungie" }
 catalog = { path = "crates/catalog" }
 cdn = { path = "crates/cdn" }
 entities = { path = "crates/entities" }
+queries = { path = "crates/queries" }
 wear = { path = "crates/wear" }
 wardrobe = { path = "crates/wardrobe" }
 sea-orm = { version = "2.0", features = ["sqlx-sqlite", "runtime-tokio-rustls", "macros"] }

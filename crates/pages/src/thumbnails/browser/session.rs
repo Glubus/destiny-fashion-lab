@@ -3,9 +3,9 @@ use super::store;
 use super::worker::work;
 use crate::stage::browser::evict;
 use crate::thumbnails::{cache::cache_key, queue::Queue};
+use dfl_types::outfit::{Body, Payload};
 use glubus_ui::Portrait;
 use leptos::{prelude::*, task::spawn_local};
-use state::outfit::{Body, Payload};
 use std::{
     cell::RefCell,
     collections::{HashMap, HashSet, VecDeque, hash_map::Entry},

@@ -290,7 +290,7 @@ pub(super) fn StageBar(
 
 /// The address of the page that shows `payload` from its link alone, for
 /// sharing an outfit that is not stored.
-fn look_href(payload: &state::outfit::Payload) -> String {
+fn look_href(payload: &dfl_types::outfit::Payload) -> String {
     let path = format!("/look/{}", state::link::encode(payload));
     #[cfg(feature = "hydrate")]
     {

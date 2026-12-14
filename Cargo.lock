@@ -937,6 +937,7 @@ dependencies = [
  "entities",
  "hex",
  "loco-rs",
+ "queries",
  "reqwest",
  "sea-orm",
  "serde",
@@ -4473,6 +4474,17 @@ dependencies = [
  "wasi",
  "web-sys",
  "winapi",
+]
+
+[[package]]
+name = "queries"
+version = "0.1.0"
+dependencies = [
+ "entities",
+ "migration",
+ "sea-orm",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

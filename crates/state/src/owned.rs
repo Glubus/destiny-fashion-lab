@@ -12,11 +12,12 @@ use std::{collections::HashSet, sync::Arc};
 use glubus_ui::LookIcon;
 use leptos::prelude::*;
 
-use crate::{account::Session, api::icon_url, outfit::Label};
+use crate::{account::Session, api::icon_url};
 #[cfg(feature = "hydrate")]
 use dfl_types::account::Me;
 use dfl_types::{
     gallery::Piece,
+    outfit::Label,
     owned::{Inventory, Status},
 };
 

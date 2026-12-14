@@ -1,6 +1,6 @@
 #[cfg(any(feature = "hydrate", test))]
 use super::RENDER_VERSION;
-use state::outfit::Payload;
+use dfl_types::outfit::Payload;
 
 /// What a render of `payload` is kept under: the render version, then a hash
 /// of the outfit (so a loadout whose fashion changed has a new key).

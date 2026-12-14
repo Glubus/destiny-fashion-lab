@@ -16,14 +16,13 @@ pub use self::{
     lines::Lines,
     url::{encode_component, icon_url},
 };
-// Until the server imports them from `dfl_types::gallery` itself.
-pub use dfl_types::gallery::{GalleryEntry, GalleryPage, Piece, Swatch};
 
-use crate::{
+use crate::text::{Action, explain};
+use dfl_types::{
+    account::Imported,
+    loadouts::LoadoutsStatus,
     outfit::{Label, Payload, SharedOutfit},
-    text::{Action, explain},
 };
-use dfl_types::{account::Imported, loadouts::LoadoutsStatus};
 use leptos::prelude::Resource;
 use std::collections::BTreeSet;
 

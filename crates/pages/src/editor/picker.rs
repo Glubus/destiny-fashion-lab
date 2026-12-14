@@ -1,3 +1,4 @@
+use dfl_types::outfit::{DEFAULT_WEAPON, Kind, Slot};
 use dfl_types::query::catalog::CatalogQuery;
 use glubus_ui::{
     Flyout, ItemResults, ItemTile, NoteKind, PageNote, Placeholder, SearchBox, Segmented, SlotNote,
@@ -6,7 +7,7 @@ use glubus_ui::{
 use leptos::prelude::*;
 use state::{
     api::icon_url,
-    outfit::{DEFAULT_WEAPON, Editor, Kind, PickerTarget, Slot},
+    outfit::{Editor, PickerTarget},
     owned::{self, Owned},
 };
 

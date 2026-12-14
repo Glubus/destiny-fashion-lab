@@ -4,9 +4,10 @@ use crate::{
     stage::{Markers, StageStatus},
     touch::Pointers,
 };
+use dfl_types::outfit::{Body, Label};
 use dfl_types::{motion::Animation, pose::JointId};
 use leptos::prelude::*;
-use state::outfit::{Body, Editor, Label};
+use state::outfit::Editor;
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 use viewer::{Cdn, Clip, LoadedItem, Pose, Quality, Rig, SLOTS, Scene, Skeleton};
 use web_sys::HtmlCanvasElement;

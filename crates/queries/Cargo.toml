@@ -1,0 +1,16 @@
+[package]
+name = "queries"
+version = "0.1.0"
+description = "Every database query of the workspace, one module per table."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+entities.workspace = true
+sea-orm.workspace = true
+
+[dev-dependencies]
+migration = { path = "../server/migration" }
+tokio = { version = "1.45", default-features = false, features = ["rt", "macros"] }
+serde_json = "1"

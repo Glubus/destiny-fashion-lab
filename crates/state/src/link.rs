@@ -12,7 +12,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::outfit::{Body, Class, Payload, Piece, Slot, WeaponPiece};
+use dfl_types::outfit::{Body, Class, Payload, Piece, Slot, WeaponPiece};
 use dfl_types::pose::PoseAngles;
 
 /// Longest encoded link the server reads, in characters.

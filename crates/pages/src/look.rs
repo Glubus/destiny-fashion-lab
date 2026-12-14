@@ -2,7 +2,7 @@
 
 use leptos::prelude::*;
 
-use state::outfit::Class;
+use dfl_types::outfit::Class;
 
 /// The class's hue, in degrees, for its banners, badges and chips.
 #[must_use]

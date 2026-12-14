@@ -1,9 +1,9 @@
 use super::pixels::{Frame, describe, encode_blob, pixels, sleep};
 use super::session::{SESSION, revoke};
 use super::store;
+use dfl_types::outfit::Payload;
 use glubus_ui::Portrait;
 use leptos::prelude::*;
-use state::outfit::Payload;
 
 /// Pause after each render, for the page to answer the user.
 const YIELD_MS: i32 = 30;

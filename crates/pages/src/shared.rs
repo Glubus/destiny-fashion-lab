@@ -7,10 +7,7 @@ use leptos::prelude::*;
 use leptos_meta::{Link, Meta, Title};
 use leptos_router::hooks::use_params_map;
 
-use state::{
-    api,
-    outfit::{self, Editor},
-};
+use state::{api, outfit::Editor};
 
 use crate::{SITE_NAME, editor::EditorView};
 
@@ -95,7 +92,7 @@ pub fn Look() -> impl IntoView {
 }
 
 /// "Male Titan · 3 pieces": what an outfit is, in a line.
-fn describe(payload: &outfit::Payload) -> String {
+fn describe(payload: &dfl_types::outfit::Payload) -> String {
     let pieces = payload.slots.len();
     format!(
         "{} {} · {pieces} {}",
@@ -108,7 +105,7 @@ fn describe(payload: &outfit::Payload) -> String {
 /// Starts the requests for the outfit's items with the page, while its
 /// wasm downloads, instead of once it runs.
 #[component]
-fn ItemPreloads(payload: outfit::Payload) -> impl IntoView {
+fn ItemPreloads(payload: dfl_types::outfit::Payload) -> impl IntoView {
     payload
         .shown_items()
         .into_iter()

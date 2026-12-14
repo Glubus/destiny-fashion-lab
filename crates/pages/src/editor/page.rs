@@ -10,11 +10,9 @@ use leptos::prelude::*;
 use leptos_meta::{Meta, Title};
 use leptos_router::hooks::use_query_map;
 
+use dfl_types::outfit::{Body, Class};
 use dfl_types::pose::PoseAngles;
-use state::{
-    account, api,
-    outfit::{Body, Class, Editor},
-};
+use state::{account, api, outfit::Editor};
 
 use crate::{editor::EditorView, thumbnails::Stance};
 

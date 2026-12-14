@@ -9,9 +9,9 @@ pub use self::stance::{Stance, stance_token};
 #[cfg(test)]
 mod fixtures;
 
+use dfl_types::outfit::Payload;
 use glubus_ui::{Portrait, ShareState};
 use leptos::prelude::*;
-use state::outfit::Payload;
 
 /// Bump when what a render looks like changes (camera, pose, size, lights):
 /// the pictures kept by earlier versions are never shown again.

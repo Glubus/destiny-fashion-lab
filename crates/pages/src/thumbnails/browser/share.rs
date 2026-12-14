@@ -1,12 +1,10 @@
 use super::pixels::{Frame, QUALITY, describe, paint, pixels};
 use super::session::{SESSION, release_if_idle};
 use crate::thumbnails::cache::cache_key;
+use dfl_types::outfit::Payload;
 use glubus_ui::ShareState;
 use leptos::{prelude::*, task::spawn_local, wasm_bindgen::JsValue};
-use state::{
-    outfit::Payload,
-    text::{Action, explain, field_errors},
-};
+use state::text::{Action, explain, field_errors};
 use wasm_bindgen_futures::JsFuture;
 
 /// Size of the preview saved with a shared outfit, as the server wants it.

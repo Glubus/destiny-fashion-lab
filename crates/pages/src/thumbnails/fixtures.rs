@@ -1,6 +1,6 @@
 //! Outfits the tests of this module share.
 
-use state::outfit::Payload;
+use dfl_types::outfit::Payload;
 
 /// Parses `json` as an outfit.
 pub(super) fn outfit(json: &str) -> Payload {

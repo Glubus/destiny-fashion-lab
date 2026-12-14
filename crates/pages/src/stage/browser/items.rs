@@ -1,8 +1,9 @@
 use super::render::redraw;
 use super::state::{CACHE, CDN_CLIENT, PENDING, viewer_body, with_state};
 use crate::stage::StageStatus;
+use dfl_types::outfit::{Body, Label, SlotPick, WeaponPick};
 use leptos::{prelude::*, task::spawn_local};
-use state::outfit::{Body, Editor, Label, SlotPick, WeaponPick};
+use state::outfit::Editor;
 use std::rc::Rc;
 use viewer::LoadedItem;
 

@@ -1,0 +1,187 @@
+//! The `items` table: the catalog of gear.
+
+use entities::items::{ActiveModel, Column, Entity, Model};
+use sea_orm::{
+    ColumnTrait, Condition, ConnectionTrait, DbErr, DerivePartialModel, EntityTrait, QueryFilter,
+    QueryOrder, QuerySelect,
+    prelude::Json,
+    sea_query::{Expr, LikeExpr},
+};
+
+use crate::{Page, page::paginate, sql};
+
+/// Rows per insert statement: 13 bound columns each stays far below
+/// `SQLite`'s 32 766 variables.
+const INSERT_BATCH: usize = 1000;
+
+/// Longest name search, in characters: item names are shorter.
+const SEARCH_MAX_CHARS: usize = 64;
+
+/// See `sql/items/newest_of_its_look.sql`.
+const NEWEST_OF_ITS_LOOK: &str = sql::body(include_str!("../sql/items/newest_of_its_look.sql"));
+
+/// A catalog row without its asset, for lists.
+#[derive(Debug, Clone, DerivePartialModel)]
+#[sea_orm(entity = "Entity")]
+pub struct Summary {
+    pub hash: i64,
+    pub name: String,
+    pub icon: Option<String>,
+    pub kind: String,
+    pub class: Option<String>,
+    pub slot: Option<String>,
+    pub exotic: bool,
+    pub source: Option<String>,
+    /// Dye investment hash → armor dye channel.
+    pub dye_slots: Json,
+}
+
+/// What a catalog search asks for; every part that is `Some` narrows it.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct Search<'a> {
+    /// Only items with these hashes.
+    pub only: Option<&'a [u32]>,
+    pub kind: Option<&'a str>,
+    /// This class, and what fits every class (no class).
+    pub class: Option<&'a str>,
+    pub slot: Option<&'a str>,
+    /// Part of the name, case-insensitive; `%`, `_` and `\` mean themselves.
+    /// Only its first 64 characters count, and a blank one asks nothing.
+    pub name: Option<&'a str>,
+}
+
+/// The `LIKE` pattern of a name search: `q` (its first
+/// [`SEARCH_MAX_CHARS`] characters) anywhere in the name, its `%` and `_`
+/// taken literally.
+fn name_pattern(q: &str) -> LikeExpr {
+    let mut pattern = String::from("%");
+    for c in q.chars().take(SEARCH_MAX_CHARS) {
+        if matches!(c, '%' | '_' | '\\') {
+            pattern.push('\\');
+        }
+        pattern.push(c);
+    }
+    pattern.push('%');
+    LikeExpr::new(pattern).escape('\\')
+}
+
+fn hashes(hashes: &[u32]) -> impl Iterator<Item = i64> + '_ {
+    hashes.iter().copied().map(i64::from)
+}
+
+/// The item with this hash, if the catalog has it.
+///
+/// # Errors
+/// Database errors.
+pub async fn find(db: &impl ConnectionTrait, hash: u32) -> Result<Option<Model>, DbErr> {
+    Entity::find()
+        .filter(Column::Hash.eq(i64::from(hash)))
+        .one(db)
+        .await
+}
+
+/// The items with these hashes, in no order; unknown hashes are absent.
+///
+/// # Errors
+/// Database errors.
+pub async fn find_many(db: &impl ConnectionTrait, wanted: &[u32]) -> Result<Vec<Model>, DbErr> {
+    Entity::find()
+        .filter(Column::Hash.is_in(hashes(wanted)))
+        .all(db)
+        .await
+}
+
+/// The same as [`find_many`] without the assets, for what only names and
+/// shows an item.
+///
+/// # Errors
+/// Database errors.
+pub async fn summaries(db: &impl ConnectionTrait, wanted: &[u32]) -> Result<Vec<Summary>, DbErr> {
+    Entity::find()
+        .filter(Column::Hash.is_in(hashes(wanted)))
+        .into_partial_model::<Summary>()
+        .all(db)
+        .await
+}
+
+/// The asset and the icon of every item, for the list of files the catalog
+/// uses.
+///
+/// # Errors
+/// Database errors.
+pub async fn assets_and_icons(
+    db: &impl ConnectionTrait,
+) -> Result<Vec<(Json, Option<String>)>, DbErr> {
+    Entity::find()
+        .select_only()
+        .column(Column::Asset)
+        .column(Column::Icon)
+        .into_tuple()
+        .all(db)
+        .await
+}
+
+/// The hash, collectible hash and look key of every item, for what an
+/// account owns to be matched against them.
+///
+/// # Errors
+/// Database errors.
+pub async fn looks(db: &impl ConnectionTrait) -> Result<Vec<(i64, Option<i64>, String)>, DbErr> {
+    Entity::find()
+        .select_only()
+        .column(Column::Hash)
+        .column(Column::CollectibleHash)
+        .column(Column::LookKey)
+        .into_tuple()
+        .all(db)
+        .await
+}
+
+/// Page `page` (from 1) of what `search` asks for: one item per look (see
+/// `sql/items/newest_of_its_look.sql`), sorted by name, then hash.
+///
+/// # Errors
+/// Database errors.
+pub async fn search(
+    db: &impl ConnectionTrait,
+    search: &Search<'_>,
+    page: u64,
+    page_size: u64,
+) -> Result<Page<Summary>, DbErr> {
+    let mut select = Entity::find();
+    if let Some(only) = search.only {
+        select = select.filter(Column::Hash.is_in(hashes(only)));
+    }
+    if let Some(kind) = search.kind {
+        select = select.filter(Column::Kind.eq(kind));
+    }
+    if let Some(class) = search.class {
+        select = select.filter(
+            Condition::any()
+                .add(Column::Class.eq(class))
+                .add(Column::Class.is_null()),
+        );
+    }
+    if let Some(slot) = search.slot {
+        select = select.filter(Column::Slot.eq(slot));
+    }
+    select = select.filter(Expr::cust(NEWEST_OF_ITS_LOOK));
+    if let Some(name) = search.name.map(str::trim).filter(|name| !name.is_empty()) {
+        select = select.filter(Column::Name.like(name_pattern(name)));
+    }
+    let select = select
+        .order_by_asc(Column::Name)
+        .order_by_asc(Column::Hash)
+        .into_partial_model::<Summary>();
+    paginate(db, select, page, page_size).await
+}
+
+/// Replaces the whole catalog with `rows`. Run it on a transaction to make
+/// the swap atomic with whatever records it.
+///
+/// # Errors
+/// Database errors.
+pub async fn replace_all(db: &impl ConnectionTrait, rows: Vec<ActiveModel>) -> Result<(), DbErr> {
+    Entity::delete_many().exec(db).await?;
+    crate::insert_in_batches(db, rows, INSERT_BATCH).await
+}

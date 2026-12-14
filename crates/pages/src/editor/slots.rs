@@ -1,9 +1,10 @@
 use super::index_of;
 use super::picker::{PickTile, chosen, get_it, get_it_view, piece_counts, shown_name};
+use dfl_types::outfit::{Body, Class, Kind, Slot};
 use glubus_ui::{ActionButton, ActionKind, Dropdown, Segmented, SlotCard, SlotLine, TileSize};
 use leptos::prelude::*;
 use state::{
-    outfit::{Body, Class, Editor, Kind, PickerTarget, Slot},
+    outfit::{Editor, PickerTarget},
     owned::Owned,
 };
 

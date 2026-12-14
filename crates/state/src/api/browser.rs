@@ -2,11 +2,12 @@
 //! render.
 
 use super::Lines;
-use crate::{
-    outfit::{Label, Payload},
-    text::{Action, explain},
+use crate::text::{Action, explain};
+use dfl_types::{
+    error::ErrorCode,
+    outfit::{Label, NewOutfit, Payload},
+    wear::Event,
 };
-use dfl_types::{error::ErrorCode, outfit::NewOutfit, wear::Event};
 use futures_util::{
     FutureExt as _, StreamExt as _,
     future::{LocalBoxFuture, Shared},

@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 dfl-types.workspace = true
 entities.workspace = true
+queries.workspace = true
 loco-rs = { workspace = true, features = ["with-db"] }
 sea-orm.workspace = true
 axum = "0.8"
