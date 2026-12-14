@@ -117,14 +117,14 @@ impl Editor {
         }
     }
 
-    /// Stops the animation on the frame shown, which becomes the pose:
-    /// joints can then be turned from there. No animation: nothing to do.
-    pub fn freeze(&self) {
+    /// Stops the animation on the frame shown, which becomes the pose
+    /// (`frozen_pose` reads it from the stage): joints can then be turned
+    /// from there. No animation: nothing to do.
+    pub fn freeze(&self, frozen_pose: impl FnOnce() -> Option<PoseAngles>) {
         if self.animation.get_untracked().is_none() {
             return;
         }
-        #[cfg(feature = "hydrate")]
-        if let Some(pose) = crate::stage::frozen_pose() {
+        if let Some(pose) = frozen_pose() {
             self.pose.set(pose);
         }
         self.animation.set(None);

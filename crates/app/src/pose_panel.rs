@@ -14,13 +14,22 @@ use crate::{
     pose::{AXES, JointId, PoseAngles, Preset},
 };
 
+/// The pose of the frame on the stage, which only the browser has.
+fn frozen_pose() -> Option<PoseAngles> {
+    #[cfg(feature = "hydrate")]
+    let pose = crate::stage::frozen_pose();
+    #[cfg(not(feature = "hydrate"))]
+    let pose = None;
+    pose
+}
+
 /// Poses and animations to choose from, then the joint adjustments.
 #[component]
 pub fn PosePanel(editor: Editor) -> impl IntoView {
     // Joints are adjusted on the frame on show: an animation stops there.
     Effect::new(move |_| {
         if editor.adjusting.get() && editor.animation.get().is_some() {
-            editor.freeze();
+            editor.freeze(frozen_pose);
         }
     });
     let poses = Preset::ALL
@@ -123,7 +132,7 @@ fn JointControls(editor: Editor) -> impl IntoView {
                 max=180
                 unit="°"
                 on_input=Callback::new(move |degrees: f32| {
-                    editor.freeze();
+                    editor.freeze(frozen_pose);
                     editor
                         .pose
                         .update(|pose| {

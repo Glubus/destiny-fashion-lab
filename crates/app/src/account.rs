@@ -168,7 +168,7 @@ pub fn import(editor: Editor, id: String, loadout: Option<usize>, notice: RwSign
         leptos::task::spawn_local(async move {
             let found = match loadout {
                 None => crate::api::client::character_outfit(&id).await,
-                Some(index) => crate::loadouts::read_loadout(&id, index).await,
+                Some(index) => crate::api::client::read_loadout(&id, index).await,
             };
             match found {
                 Ok(imported) => {

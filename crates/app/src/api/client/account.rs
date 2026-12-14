@@ -28,6 +28,32 @@ pub async fn loadouts_overview() -> Result<crate::loadouts::Overview, String> {
     me_json("/api/me/loadouts").await
 }
 
+/// Loadout number `index` of a character, as an import.
+///
+/// # Errors
+/// A message for the user: signed out, Bungie down, the loadout gone.
+pub async fn read_loadout(id: &str, index: usize) -> Result<crate::account::Imported, String> {
+    let found = loadouts_overview().await?;
+    if found.status != crate::loadouts::LoadoutsStatus::Ready {
+        return Err(found.status.explanation().to_owned());
+    }
+    found
+        .characters
+        .into_iter()
+        .find(|owner| owner.character.id == id)
+        .and_then(|owner| {
+            owner
+                .loadouts
+                .into_iter()
+                .find(|loadout| loadout.index == index)
+        })
+        .map(|loadout| crate::account::Imported {
+            payload: loadout.payload,
+            skipped: loadout.skipped,
+        })
+        .ok_or_else(|| "This loadout is not saved in the game any more.".to_owned())
+}
+
 /// Ends the session.
 ///
 /// # Errors

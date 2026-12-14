@@ -5,7 +5,9 @@ mod catalog;
 mod outfits;
 
 pub use self::{
-    account::{character_outfit, loadouts_overview, me, owned, sign_out, wear_outfit},
+    account::{
+        character_outfit, loadouts_overview, me, owned, read_loadout, sign_out, wear_outfit,
+    },
     catalog::{OWNED_REFUSED, catalog, item},
     outfits::{
         delete_outfit, gallery, my_outfit_codes, my_outfits_page, outfit, save, saved_codes,

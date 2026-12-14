@@ -102,30 +102,6 @@ pub fn editor_address(character: &str, loadout: Option<usize>, stance: Option<&s
     address
 }
 
-/// Loadout number `index` of a character, as an import.
-#[cfg(feature = "hydrate")]
-pub async fn read_loadout(id: &str, index: usize) -> Result<crate::account::Imported, String> {
-    let found = crate::api::client::loadouts_overview().await?;
-    if found.status != LoadoutsStatus::Ready {
-        return Err(found.status.explanation().to_owned());
-    }
-    found
-        .characters
-        .into_iter()
-        .find(|owner| owner.character.id == id)
-        .and_then(|owner| {
-            owner
-                .loadouts
-                .into_iter()
-                .find(|loadout| loadout.index == index)
-        })
-        .map(|loadout| crate::account::Imported {
-            payload: loadout.payload,
-            skipped: loadout.skipped,
-        })
-        .ok_or_else(|| "This loadout is not saved in the game any more.".to_owned())
-}
-
 #[component]
 pub fn LoadoutsPage() -> impl IntoView {
     let Session(me) = expect_context();
