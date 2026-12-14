@@ -38,5 +38,4 @@ pub fn CardSide(children: Children) -> impl IntoView {
     view! { <div class="gu-card-side">{children()}</div> }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "result_card", css: include_str!("result_card.css"), min: include_str!(concat!(env!("OUT_DIR"), "/result_card.min.css")) };
+crate::css::sheet!("result_card");

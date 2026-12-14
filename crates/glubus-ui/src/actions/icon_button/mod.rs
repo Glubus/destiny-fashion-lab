@@ -9,5 +9,4 @@ pub fn IconButton(#[prop(into)] href: String, #[prop(into)] label: String, which
     view! { <a class="gu-icon-button" href=href aria-label=label.clone() title=label aria-pressed=on.then_some("true")>{icon(which, 18)}</a> }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "icon_button", css: include_str!("icon_button.css"), min: include_str!(concat!(env!("OUT_DIR"), "/icon_button.min.css")) };
+crate::css::sheet!("icon_button");

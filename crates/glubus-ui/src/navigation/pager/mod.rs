@@ -35,5 +35,4 @@ pub fn Pager(page: u32, pages: u32, href: Callback<u32, String>, #[prop(optional
     .into_any()
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "pager", css: include_str!("pager.css"), min: include_str!(concat!(env!("OUT_DIR"), "/pager.min.css")) };
+crate::css::sheet!("pager");

@@ -13,5 +13,4 @@ pub fn AccountLink(#[prop(into)] href: String) -> impl IntoView {
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "account_link", css: include_str!("account_link.css"), min: include_str!(concat!(env!("OUT_DIR"), "/account_link.min.css")) };
+crate::css::sheet!("account_link");

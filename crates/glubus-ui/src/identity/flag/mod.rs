@@ -1,4 +1,4 @@
-//! `Flag`. Their rules come from the main site's base sheet.
+//! `Flag`. Its rules are not in this library's sheets.
 
 use leptos::prelude::*;
 

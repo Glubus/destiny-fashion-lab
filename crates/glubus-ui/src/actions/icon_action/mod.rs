@@ -13,5 +13,4 @@ pub fn IconAction(#[prop(into)] label: String, which: Icon, #[prop(optional)] da
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "icon_action", css: include_str!("icon_action.css"), min: include_str!(concat!(env!("OUT_DIR"), "/icon_action.min.css")) };
+crate::css::sheet!("icon_action");

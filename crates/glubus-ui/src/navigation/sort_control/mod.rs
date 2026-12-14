@@ -23,5 +23,4 @@ pub fn SortControl(
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "sort_control", css: include_str!("sort_control.css"), min: include_str!(concat!(env!("OUT_DIR"), "/sort_control.min.css")) };
+crate::css::sheet!("sort_control");

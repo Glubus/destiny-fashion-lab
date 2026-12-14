@@ -31,5 +31,4 @@ pub fn FacetPanel(
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "facet_panel", css: include_str!("facet_panel.css"), min: include_str!(concat!(env!("OUT_DIR"), "/facet_panel.min.css")) };
+crate::css::sheet!("facet_panel");

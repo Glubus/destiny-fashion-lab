@@ -19,5 +19,4 @@ pub fn SortHead(
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "sort_head", css: include_str!("sort_head.css"), min: include_str!(concat!(env!("OUT_DIR"), "/sort_head.min.css")) };
+crate::css::sheet!("sort_head");

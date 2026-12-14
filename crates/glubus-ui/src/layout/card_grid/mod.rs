@@ -8,5 +8,4 @@ pub fn CardGrid(#[prop(optional)] three: bool, children: Children) -> impl IntoV
     view! { <div class="gu-grid" class:three=three>{children()}</div> }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "card_grid", css: include_str!("card_grid.css"), min: include_str!(concat!(env!("OUT_DIR"), "/card_grid.min.css")) };
+crate::css::sheet!("card_grid");

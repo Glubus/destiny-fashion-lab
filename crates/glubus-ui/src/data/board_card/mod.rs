@@ -24,5 +24,4 @@ pub fn BoardCard(
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "board_card", css: include_str!("board_card.css"), min: include_str!(concat!(env!("OUT_DIR"), "/board_card.min.css")) };
+crate::css::sheet!("board_card");

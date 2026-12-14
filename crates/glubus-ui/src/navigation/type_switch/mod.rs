@@ -2,7 +2,7 @@
 
 use leptos::prelude::*;
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct TypeOption {
     pub label: String,
     pub href: String,
@@ -23,5 +23,4 @@ pub fn TypeSwitch(#[prop(into)] label: String, options: Vec<TypeOption>) -> impl
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "type_switch", css: include_str!("type_switch.css"), min: include_str!(concat!(env!("OUT_DIR"), "/type_switch.min.css")) };
+crate::css::sheet!("type_switch");

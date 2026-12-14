@@ -8,5 +8,4 @@ pub fn Page(#[prop(optional, into)] class: String, children: Children) -> impl I
     view! { <div class=format!("page {class}")>{children()}</div> }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "page", css: include_str!("page.css"), min: include_str!(concat!(env!("OUT_DIR"), "/page.min.css")) };
+crate::css::sheet!("page");

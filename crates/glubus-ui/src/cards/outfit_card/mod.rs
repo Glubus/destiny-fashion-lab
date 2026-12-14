@@ -110,5 +110,4 @@ pub fn OutfitCard(
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "outfit_card", css: include_str!("outfit_card.css"), min: include_str!(concat!(env!("OUT_DIR"), "/outfit_card.min.css")) };
+crate::css::sheet!("outfit_card");

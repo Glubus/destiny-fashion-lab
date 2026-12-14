@@ -4,7 +4,7 @@ use crate::DownloadButton;
 use leptos::prelude::*;
 
 /// One link of the main navigation. `path` is what the page's address is compared with to mark the current one, `href` where it goes.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct NavItem {
     pub path: String,
     pub href: String,
@@ -38,5 +38,4 @@ pub fn NavMenu(
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "nav_menu", css: include_str!("nav_menu.css"), min: include_str!(concat!(env!("OUT_DIR"), "/nav_menu.min.css")) };
+crate::css::sheet!("nav_menu");

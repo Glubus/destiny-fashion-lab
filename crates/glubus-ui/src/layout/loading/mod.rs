@@ -1,4 +1,4 @@
-//! `Loading`: "Loading…", while a page waits for what it shows. The rules come from the main site's base sheet.
+//! `Loading`: "Loading…", while a page waits for what it shows. The site styles `.page-status`.
 
 use leptos::prelude::*;
 

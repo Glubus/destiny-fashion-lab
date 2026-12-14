@@ -14,5 +14,4 @@ pub fn FilterRow(children: Children) -> impl IntoView {
     view! { <div class="filter-row">{children()}</div> }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "filter_bar", css: include_str!("filter_bar.css"), min: include_str!(concat!(env!("OUT_DIR"), "/filter_bar.min.css")) };
+crate::css::sheet!("filter_bar");

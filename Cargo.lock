@@ -2128,9 +2128,11 @@ dependencies = [
 name = "glubus-ui"
 version = "0.1.0"
 dependencies = [
+ "hydration_context",
  "js-sys",
  "leptos",
  "lightningcss",
+ "send_wrapper",
  "wasm-bindgen",
  "web-sys",
 ]

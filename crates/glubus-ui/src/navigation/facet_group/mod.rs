@@ -34,5 +34,4 @@ pub fn FacetField(#[prop(into)] label: String, #[prop(optional, into)] hint: Str
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "facet_group", css: include_str!("facet_group.css"), min: include_str!(concat!(env!("OUT_DIR"), "/facet_group.min.css")) };
+crate::css::sheet!("facet_group");

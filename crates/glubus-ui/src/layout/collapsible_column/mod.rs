@@ -30,6 +30,4 @@ pub fn CollapsibleColumn(#[prop(into)] label: String, collapsed: RwSignal<bool>,
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet =
-    crate::css::Sheet { name: "collapsible_column", css: include_str!("collapsible_column.css"), min: include_str!(concat!(env!("OUT_DIR"), "/collapsible_column.min.css")) };
+crate::css::sheet!("collapsible_column");

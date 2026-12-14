@@ -14,5 +14,4 @@ pub fn PageHero(#[prop(into)] title: String, #[prop(optional, into)] kicker: Opt
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "page_hero", css: include_str!("page_hero.css"), min: include_str!(concat!(env!("OUT_DIR"), "/page_hero.min.css")) };
+crate::css::sheet!("page_hero");

@@ -8,6 +8,4 @@ pub fn DownloadButton(#[prop(into)] href: String, #[prop(optional, into)] class:
     view! { <a class=format!("nav-download {class}") href=href>"Download"</a> }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet =
-    crate::css::Sheet { name: "download_button", css: include_str!("download_button.css"), min: include_str!(concat!(env!("OUT_DIR"), "/download_button.min.css")) };
+crate::css::sheet!("download_button");

@@ -16,5 +16,4 @@ pub fn feature(id: &'static str, kicker: &'static str, title: &'static str, flip
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "feature", css: include_str!("feature.css"), min: include_str!(concat!(env!("OUT_DIR"), "/feature.min.css")) };
+crate::css::sheet!("feature");

@@ -15,5 +15,4 @@ pub fn SaveToggle(#[prop(into)] saved: Signal<bool>, on_toggle: Callback<()>, #[
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "save_toggle", css: include_str!("save_toggle.css"), min: include_str!(concat!(env!("OUT_DIR"), "/save_toggle.min.css")) };
+crate::css::sheet!("save_toggle");

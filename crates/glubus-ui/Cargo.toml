@@ -22,3 +22,10 @@ lightningcss = { version = "1.0.0-alpha.72", default-features = false }
 [dev-dependencies]
 lightningcss = { version = "1.0.0-alpha.72", default-features = false, features = ["visitor"] }
 hydration_context = "0.3"
+
+[lints.rust]
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+fn_params_excessive_bools = "warn"
+missing_panics_doc = "warn"

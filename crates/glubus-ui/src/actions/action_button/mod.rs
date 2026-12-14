@@ -2,7 +2,7 @@
 
 use leptos::prelude::*;
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ActionKind {
     /// The accent: the action the page is for.
     Primary,
@@ -35,5 +35,4 @@ pub fn ActionButton(
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "action_button", css: include_str!("action_button.css"), min: include_str!(concat!(env!("OUT_DIR"), "/action_button.min.css")) };
+crate::css::sheet!("action_button");

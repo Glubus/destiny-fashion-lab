@@ -24,5 +24,4 @@ pub fn PlayerCell(
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "player_cell", css: include_str!("player_cell.css"), min: include_str!(concat!(env!("OUT_DIR"), "/player_cell.min.css")) };
+crate::css::sheet!("player_cell");

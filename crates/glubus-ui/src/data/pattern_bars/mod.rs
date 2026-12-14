@@ -2,7 +2,7 @@
 
 use leptos::prelude::*;
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Pattern {
     /// The pattern's colour is the page's `--pat-<id>`.
     pub id: &'static str,
@@ -28,5 +28,4 @@ pub fn PatternBars(patterns: Vec<Pattern>) -> impl IntoView {
     })
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "pattern_bars", css: include_str!("pattern_bars.css"), min: include_str!(concat!(env!("OUT_DIR"), "/pattern_bars.min.css")) };
+crate::css::sheet!("pattern_bars");

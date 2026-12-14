@@ -2,7 +2,7 @@
 
 use leptos::prelude::*;
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ButtonKind {
     /// The accent, big: the main action of a section.
     #[default]
@@ -32,5 +32,4 @@ pub fn LinkButton(
     view! { <a class=class href=href rel=external.then_some("external")>{children()}</a> }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "button", css: include_str!("button.css"), min: include_str!(concat!(env!("OUT_DIR"), "/button.min.css")) };
+crate::css::sheet!("button");

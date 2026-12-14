@@ -45,5 +45,4 @@ pub fn SlotNote(#[prop(into)] text: String, #[prop(into)] title: String) -> impl
     view! { <span class="gu-slot-note" title=title>{text}</span> }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "slot_card", css: include_str!("slot_card.css"), min: include_str!(concat!(env!("OUT_DIR"), "/slot_card.min.css")) };
+crate::css::sheet!("slot_card");

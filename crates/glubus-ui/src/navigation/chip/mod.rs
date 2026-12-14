@@ -24,5 +24,4 @@ pub fn Chip(#[prop(into)] href: String, #[prop(optional)] on: bool, #[prop(optio
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "chip", css: include_str!("chip.css"), min: include_str!(concat!(env!("OUT_DIR"), "/chip.min.css")) };
+crate::css::sheet!("chip");

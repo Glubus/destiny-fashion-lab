@@ -14,5 +14,4 @@ pub fn MenuToggle(open: RwSignal<bool>) -> impl IntoView {
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "menu_toggle", css: include_str!("menu_toggle.css"), min: include_str!(concat!(env!("OUT_DIR"), "/menu_toggle.min.css")) };
+crate::css::sheet!("menu_toggle");

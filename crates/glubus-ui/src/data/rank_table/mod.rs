@@ -15,5 +15,4 @@ pub fn RankTable(
     view! { <div class="rank-table" data-view=view data-sort=sort><table class=class>{children()}</table></div> }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "rank_table", css: include_str!("rank_table.css"), min: include_str!(concat!(env!("OUT_DIR"), "/rank_table.min.css")) };
+crate::css::sheet!("rank_table");

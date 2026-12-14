@@ -1,5 +1,5 @@
 //! `DocsLayout`: a page of the guide. The list of the guide's pages (with a search over their titles and sections) on the left, the text in the middle, the page's own table of
-//! contents on the right. Under 980 px the two lists fold behind their title. Its rules are the site's (`.docs-layout`, `.docs-menu`, `.docs-toc` in the shared sheet).
+//! contents on the right. Under 980 px the two lists fold behind their title. Its rules (`.docs-layout`, `.docs-menu`, `.docs-toc`) are not in this library's sheets.
 
 use leptos::prelude::*;
 
@@ -142,5 +142,51 @@ pub fn DocsLayout(words: DocsWords, pages: Vec<DocsPage>, hits: Vec<DocsHit>, #[
             })}
             <div class="docs-main">{children()}</div>
         </div>
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{DocsHit, found};
+
+    fn hit(title: &str, page: &str, heading: bool) -> DocsHit {
+        DocsHit { title: title.to_owned(), page: page.to_owned(), url: format!("/{title}"), heading }
+    }
+
+    fn titles(hits: &[DocsHit]) -> Vec<&str> {
+        hits.iter().map(|hit| hit.title.as_str()).collect()
+    }
+
+    #[test]
+    fn the_search_ignores_case() {
+        let hits = [hit("Download", "Guide", false)];
+        assert_eq!(titles(&found(&hits, "dOWNLOAD")), ["Download"]);
+    }
+
+    #[test]
+    fn every_word_must_match_the_title_or_the_page() {
+        let hits = [hit("Install", "Linux guide", true), hit("Install", "Windows guide", true), hit("Linux", "Guide", false)];
+        assert_eq!(titles(&found(&hits, "install linux")), ["Install"]);
+        assert_eq!(found(&hits, "install linux")[0].page, "Linux guide");
+        assert!(found(&hits, "install macos").is_empty());
+    }
+
+    #[test]
+    fn a_blank_query_finds_nothing() {
+        let hits = [hit("Install", "Guide", false)];
+        assert!(found(&hits, "").is_empty());
+        assert!(found(&hits, "  \t ").is_empty());
+    }
+
+    #[test]
+    fn pages_come_before_sections_in_their_given_order() {
+        let hits = [hit("Setup A", "Guide", true), hit("Setup B", "Guide", false), hit("Setup C", "Guide", true), hit("Setup D", "Guide", false)];
+        assert_eq!(titles(&found(&hits, "setup")), ["Setup B", "Setup D", "Setup A", "Setup C"]);
+    }
+
+    #[test]
+    fn at_most_eight_hits_are_shown() {
+        let hits: Vec<DocsHit> = (0..12).map(|at| hit(&format!("Setup {at}"), "Guide", false)).collect();
+        assert_eq!(found(&hits, "setup").len(), 8);
     }
 }

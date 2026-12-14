@@ -14,5 +14,4 @@ pub fn Toggle(#[prop(into)] label: String, #[prop(into)] on: Signal<bool>, on_to
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "toggle", css: include_str!("toggle.css"), min: include_str!(concat!(env!("OUT_DIR"), "/toggle.min.css")) };
+crate::css::sheet!("toggle");

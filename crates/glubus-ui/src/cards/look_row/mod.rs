@@ -78,5 +78,4 @@ pub fn LookRow(#[prop(into)] pieces: Signal<Vec<LookIcon>>, #[prop(optional, int
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "look_row", css: include_str!("look_row.css"), min: include_str!(concat!(env!("OUT_DIR"), "/look_row.min.css")) };
+crate::css::sheet!("look_row");

@@ -25,6 +25,4 @@ pub fn ResultsColumn(children: Children) -> impl IntoView {
     view! { <div class="gu-results">{children()}</div> }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet =
-    crate::css::Sheet { name: "sidebar_layout", css: include_str!("sidebar_layout.css"), min: include_str!(concat!(env!("OUT_DIR"), "/sidebar_layout.min.css")) };
+crate::css::sheet!("sidebar_layout");

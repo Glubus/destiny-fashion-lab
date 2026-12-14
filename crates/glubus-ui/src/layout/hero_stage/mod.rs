@@ -54,5 +54,4 @@ pub fn HeroSteps(steps: Vec<(String, String)>) -> impl IntoView {
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "hero_stage", css: include_str!("hero_stage.css"), min: include_str!(concat!(env!("OUT_DIR"), "/hero_stage.min.css")) };
+crate::css::sheet!("hero_stage");

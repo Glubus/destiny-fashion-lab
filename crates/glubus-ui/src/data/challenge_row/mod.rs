@@ -20,5 +20,4 @@ pub fn ChallengeRow(
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "challenge_row", css: include_str!("challenge_row.css"), min: include_str!(concat!(env!("OUT_DIR"), "/challenge_row.min.css")) };
+crate::css::sheet!("challenge_row");

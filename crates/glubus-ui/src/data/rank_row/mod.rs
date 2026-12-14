@@ -27,5 +27,4 @@ pub fn RankRow(
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "rank_row", css: include_str!("rank_row.css"), min: include_str!(concat!(env!("OUT_DIR"), "/rank_row.min.css")) };
+crate::css::sheet!("rank_row");

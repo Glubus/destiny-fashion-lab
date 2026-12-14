@@ -37,5 +37,4 @@ pub fn Flyout(
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "flyout", css: include_str!("flyout.css"), min: include_str!(concat!(env!("OUT_DIR"), "/flyout.min.css")) };
+crate::css::sheet!("flyout");

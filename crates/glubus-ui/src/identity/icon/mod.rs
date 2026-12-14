@@ -3,7 +3,7 @@
 use leptos::prelude::*;
 
 /// The lucide icons the page uses (ISC licence), inline as the site draws them.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub enum Icon {
     ChevronLeft,
     ChevronRight,

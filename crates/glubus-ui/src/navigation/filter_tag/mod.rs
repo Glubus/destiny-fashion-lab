@@ -20,5 +20,4 @@ pub fn FilterTag(#[prop(into)] name: String, #[prop(into)] value: String, #[prop
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "filter_tag", css: include_str!("filter_tag.css"), min: include_str!(concat!(env!("OUT_DIR"), "/filter_tag.min.css")) };
+crate::css::sheet!("filter_tag");

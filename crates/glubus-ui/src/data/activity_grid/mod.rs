@@ -3,7 +3,7 @@
 use leptos::prelude::*;
 
 /// One day: how it reads ("Mar 4") and how many plays it had.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Day {
     pub label: String,
     pub plays: u32,
@@ -36,5 +36,4 @@ pub fn ActivityGrid(weeks: Vec<Vec<Day>>, #[prop(into)] caption: String) -> impl
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "activity_grid", css: include_str!("activity_grid.css"), min: include_str!(concat!(env!("OUT_DIR"), "/activity_grid.min.css")) };
+crate::css::sheet!("activity_grid");

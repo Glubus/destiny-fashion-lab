@@ -4,7 +4,7 @@ use crate::{Badge, BadgeKind, CardAction, CardActions, CardBottom, CardSide, Car
 use leptos::prelude::*;
 
 /// One chart of the set as the card shows it.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct CardChart {
     /// Its rating's colour.
     pub color: String,
@@ -16,7 +16,7 @@ pub struct CardChart {
 }
 
 /// The lowest and the highest rating of the set.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct CardRange {
     pub low: String,
     pub low_color: String,
@@ -25,7 +25,7 @@ pub struct CardRange {
 }
 
 /// A badge at the bottom left: what it says, how it looks, what it means.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct CardBadge {
     pub text: String,
     pub kind: BadgeKind,
@@ -81,5 +81,4 @@ pub fn MapCard(
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "map_card", css: include_str!("map_card.css"), min: include_str!(concat!(env!("OUT_DIR"), "/map_card.min.css")) };
+crate::css::sheet!("map_card");

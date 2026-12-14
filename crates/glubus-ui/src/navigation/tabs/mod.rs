@@ -20,5 +20,4 @@ pub fn Tab(#[prop(into)] href: String, #[prop(optional)] current: bool, #[prop(o
     view! { <a class:away=away href=href aria-current=current.then_some("page")>{children()}</a> }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "tabs", css: include_str!("tabs.css"), min: include_str!(concat!(env!("OUT_DIR"), "/tabs.min.css")) };
+crate::css::sheet!("tabs");

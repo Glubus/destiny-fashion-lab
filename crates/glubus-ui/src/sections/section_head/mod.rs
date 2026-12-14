@@ -13,5 +13,4 @@ pub fn SectionHead(#[prop(into)] title: String, #[prop(into)] href: String, #[pr
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "section_head", css: include_str!("section_head.css"), min: include_str!(concat!(env!("OUT_DIR"), "/section_head.min.css")) };
+crate::css::sheet!("section_head");

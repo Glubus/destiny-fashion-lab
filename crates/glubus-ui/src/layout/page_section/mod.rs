@@ -8,5 +8,4 @@ pub fn PageSection(#[prop(optional)] split: bool, #[prop(optional, into)] labell
     view! { <section class="page-section" class:page-split=split aria-labelledby=labelled_by>{children()}</section> }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "page_section", css: include_str!("page_section.css"), min: include_str!(concat!(env!("OUT_DIR"), "/page_section.min.css")) };
+crate::css::sheet!("page_section");

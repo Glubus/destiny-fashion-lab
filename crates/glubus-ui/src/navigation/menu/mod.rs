@@ -3,7 +3,7 @@
 use leptos::prelude::*;
 
 /// One choice of a menu: a link, with a small picture and a note when it has them.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct MenuItem {
     pub href: String,
     pub label: String,
@@ -36,5 +36,4 @@ pub fn PickMenu(label: String, icon: Option<String>, items: Vec<MenuItem>, #[pro
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "menu", css: include_str!("menu.css"), min: include_str!(concat!(env!("OUT_DIR"), "/menu.min.css")) };
+crate::css::sheet!("menu");

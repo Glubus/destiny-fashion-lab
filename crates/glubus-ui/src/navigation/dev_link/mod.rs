@@ -10,5 +10,4 @@ pub fn DevLink(#[prop(into)] href: String) -> impl IntoView {
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "dev_link", css: include_str!("dev_link.css"), min: include_str!(concat!(env!("OUT_DIR"), "/dev_link.min.css")) };
+crate::css::sheet!("dev_link");

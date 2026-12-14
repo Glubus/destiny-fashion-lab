@@ -3,7 +3,7 @@
 use leptos::prelude::*;
 
 /// One part of a chip. `color` paints it (the pattern's own colour).
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct ChipPart {
     pub text: String,
     pub color: Option<String>,
@@ -25,5 +25,4 @@ pub fn RatingChip(#[prop(into)] color: String, segments: Vec<ChipPart>, #[prop(o
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "rating_chip", css: include_str!("rating_chip.css"), min: include_str!(concat!(env!("OUT_DIR"), "/rating_chip.min.css")) };
+crate::css::sheet!("rating_chip");

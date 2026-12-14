@@ -8,5 +8,4 @@ pub fn PagePill(#[prop(optional)] live: bool, children: Children) -> impl IntoVi
     view! { <p class="page-pill" class:page-pill-live=live>{children()}</p> }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "page_pill", css: include_str!("page_pill.css"), min: include_str!(concat!(env!("OUT_DIR"), "/page_pill.min.css")) };
+crate::css::sheet!("page_pill");

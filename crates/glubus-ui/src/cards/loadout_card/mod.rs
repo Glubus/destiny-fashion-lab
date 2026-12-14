@@ -124,5 +124,4 @@ pub fn LoadoutCard(
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "loadout_card", css: include_str!("loadout_card.css"), min: include_str!(concat!(env!("OUT_DIR"), "/loadout_card.min.css")) };
+crate::css::sheet!("loadout_card");

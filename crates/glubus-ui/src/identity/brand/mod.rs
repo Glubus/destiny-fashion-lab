@@ -9,5 +9,4 @@ pub fn Brand(#[prop(into, default = "Prism".into())] name: String) -> impl IntoV
     view! { <a class="brand" href="/"><PrismMark class="brand-mark"/>{name}</a> }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "brand", css: include_str!("brand.css"), min: include_str!(concat!(env!("OUT_DIR"), "/brand.min.css")) };
+crate::css::sheet!("brand");

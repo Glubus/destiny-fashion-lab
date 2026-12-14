@@ -1,4 +1,4 @@
-//! `ClanTag`. Their rules come from the main site's base sheet.
+//! `ClanTag`. Its rules are not in this library's sheets.
 
 use leptos::prelude::*;
 

@@ -2,7 +2,7 @@
 
 use leptos::prelude::*;
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum BadgeKind {
     /// Dark, quiet.
     #[default]
@@ -26,5 +26,4 @@ pub fn Badge(#[prop(optional)] kind: BadgeKind, #[prop(optional, into)] title: S
     view! { <span class=class title=title>{children()}</span> }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "badge", css: include_str!("badge.css"), min: include_str!(concat!(env!("OUT_DIR"), "/badge.min.css")) };
+crate::css::sheet!("badge");

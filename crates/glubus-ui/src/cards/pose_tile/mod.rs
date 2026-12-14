@@ -36,5 +36,4 @@ pub fn PoseTile(
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "pose_tile", css: include_str!("pose_tile.css"), min: include_str!(concat!(env!("OUT_DIR"), "/pose_tile.min.css")) };
+crate::css::sheet!("pose_tile");

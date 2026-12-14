@@ -27,5 +27,4 @@ pub fn TextField(#[prop(into)] name: String, #[prop(into)] value: String, #[prop
     view! { <input class="gu-text-field" type="text" name=name value=value placeholder=placeholder aria-label=label maxlength="200" autocomplete="off" spellcheck="false"/> }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "range_field", css: include_str!("range_field.css"), min: include_str!(concat!(env!("OUT_DIR"), "/range_field.min.css")) };
+crate::css::sheet!("range_field");

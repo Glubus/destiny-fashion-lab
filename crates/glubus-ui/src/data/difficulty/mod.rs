@@ -28,5 +28,4 @@ pub fn DifficultyMarker(
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "difficulty", css: include_str!("difficulty.css"), min: include_str!(concat!(env!("OUT_DIR"), "/difficulty.min.css")) };
+crate::css::sheet!("difficulty");

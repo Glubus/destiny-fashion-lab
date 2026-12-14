@@ -58,5 +58,4 @@ pub fn UserMenu(
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "user_menu", css: include_str!("user_menu.css"), min: include_str!(concat!(env!("OUT_DIR"), "/user_menu.min.css")) };
+crate::css::sheet!("user_menu");

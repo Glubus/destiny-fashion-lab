@@ -44,5 +44,4 @@ pub fn SiteHeader(
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "header", css: include_str!("header.css"), min: include_str!(concat!(env!("OUT_DIR"), "/header.min.css")) };
+crate::css::sheet!("header");

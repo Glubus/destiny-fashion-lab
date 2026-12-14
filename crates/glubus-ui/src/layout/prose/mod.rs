@@ -8,5 +8,4 @@ pub fn Prose(children: Children) -> impl IntoView {
     view! { <div class="gu-prose">{children()}</div> }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "prose", css: include_str!("prose.css"), min: include_str!(concat!(env!("OUT_DIR"), "/prose.min.css")) };
+crate::css::sheet!("prose");

@@ -35,5 +35,4 @@ pub fn Segmented(
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "segmented", css: include_str!("segmented.css"), min: include_str!(concat!(env!("OUT_DIR"), "/segmented.min.css")) };
+crate::css::sheet!("segmented");

@@ -18,5 +18,4 @@ pub fn CardAction(#[prop(into)] href: String, #[prop(into)] label: String, which
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "card_actions", css: include_str!("card_actions.css"), min: include_str!(concat!(env!("OUT_DIR"), "/card_actions.min.css")) };
+crate::css::sheet!("card_actions");

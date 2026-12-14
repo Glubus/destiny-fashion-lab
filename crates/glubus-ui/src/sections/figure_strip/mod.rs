@@ -12,5 +12,4 @@ pub fn FigureStrip(#[prop(into)] label: String, figures: Vec<(String, String)>) 
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "figure_strip", css: include_str!("figure_strip.css"), min: include_str!(concat!(env!("OUT_DIR"), "/figure_strip.min.css")) };
+crate::css::sheet!("figure_strip");

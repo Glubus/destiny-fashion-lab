@@ -15,5 +15,4 @@ pub fn Dropdown(open: RwSignal<bool>, #[prop(into)] trigger: ViewFn, #[prop(opti
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "dropdown", css: include_str!("dropdown.css"), min: include_str!(concat!(env!("OUT_DIR"), "/dropdown.min.css")) };
+crate::css::sheet!("dropdown");

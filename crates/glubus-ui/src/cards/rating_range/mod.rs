@@ -20,5 +20,4 @@ pub fn RatingRange(
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "rating_range", css: include_str!("rating_range.css"), min: include_str!(concat!(env!("OUT_DIR"), "/rating_range.min.css")) };
+crate::css::sheet!("rating_range");

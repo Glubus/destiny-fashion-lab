@@ -43,5 +43,4 @@ pub fn SearchBox(
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "search_box", css: include_str!("search_box.css"), min: include_str!(concat!(env!("OUT_DIR"), "/search_box.min.css")) };
+crate::css::sheet!("search_box");
