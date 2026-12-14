@@ -27,13 +27,7 @@ use loco_rs::{
 use sea_orm::EntityTrait;
 use serde_json::{Value, json};
 use serial_test::serial;
-use server::{
-    app::App,
-    models::{
-        manifest_definitions::{self, Kind},
-        outfit_wear_counts,
-    },
-};
+use server::{app::App, models::outfit_wear_counts};
 
 use crate::fixtures::{
     HUNTER_HELMET_ORNAMENT, REISSUED_ARMS, SHADER, SHARED_HELMET_ORNAMENT, TITAN_ARMS,
@@ -41,7 +35,7 @@ use crate::fixtures::{
     seed_reissue_and_collectibles,
 };
 use accounts::sessions::{self, ModelExt as _};
-use server::models::manifest_definitions::ModelExt as _;
+use catalog::manifest_definitions::{self, Kind, ModelExt as _};
 
 /// `base64("client-1:secret-1")`.
 const BASIC: &str = "Basic Y2xpZW50LTE6c2VjcmV0LTE=";

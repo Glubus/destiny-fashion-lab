@@ -16,8 +16,8 @@ use std::{
 use loco_rs::prelude::*;
 use sea_orm::QuerySelect;
 
-use super::items::{Column, Entity};
 use bungie::{Client, Holdings, Withheld};
+use catalog::items::{Column, Entity};
 
 /// How long an account's answer is reused.
 pub const CACHE_LIFETIME: Duration = Duration::from_secs(5 * 60);

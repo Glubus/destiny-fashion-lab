@@ -18,11 +18,11 @@ use sea_orm::{
 use serde::{Deserialize, Serialize};
 
 use super::{
-    items::{self, Kind, Slot},
     loadouts_overview::{LookPiece, Weapon, hashes_of, look},
     saved_outfits,
 };
-use crate::models::items::ModelExt as _;
+use catalog::items::ModelExt as _;
+use catalog::items::{self, Kind, Slot};
 pub use entities::outfits::{ActiveModel, Column, Entity, Model};
 pub type Outfits = Entity;
 

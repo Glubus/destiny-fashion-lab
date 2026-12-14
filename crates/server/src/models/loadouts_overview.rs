@@ -12,10 +12,10 @@ use serde::{Deserialize, Serialize};
 use super::{
     character_loadouts::{CharacterLoadouts, Loadout},
     character_outfit::CharacterOutfit,
-    items::{Slot, Summary},
     outfits::Payload,
 };
-use crate::models::items::ModelExt as _;
+use catalog::items::ModelExt as _;
+use catalog::items::{Slot, Summary};
 
 /// The place of a visible piece: an armor slot, or the weapon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
@@ -127,7 +127,7 @@ impl Overview {
             })
             .flat_map(|payload| hashes_of(payload, Weapon::Shown))
             .collect();
-        let catalog = super::items::Model::find_summaries(db, &hashes).await?;
+        let catalog = catalog::items::Model::find_summaries(db, &hashes).await?;
 
         let characters = gathered
             .into_iter()

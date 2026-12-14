@@ -1,8 +1,7 @@
 use loco_rs::prelude::*;
 use sea_orm::QueryOrder;
 
-use super::items::{self, Entry, Kind};
-use crate::models::items::ModelExt as _;
+use crate::items::{self, Entry, Kind, ModelExt as _};
 pub use entities::manifest_imports::{ActiveModel, Column, Entity, Model};
 pub type ManifestImports = Entity;
 

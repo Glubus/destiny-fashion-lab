@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use cdn::AnimatedDyes;
 
-use crate::models::items;
+use catalog::items;
 
 /// A catalog entry in a list, without its asset.
 #[derive(Debug, Serialize, Deserialize, utoipa::ToSchema)]

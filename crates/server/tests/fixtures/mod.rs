@@ -1,13 +1,12 @@
 //! A small catalog for request tests.
 
+use catalog::{
+    items::{Entry, Kind, Placement, Slot},
+    manifest_imports::{self, ModelExt as _},
+};
 use dfl_types::guardian::Class;
 use sea_orm::DatabaseConnection;
 use serde_json::json;
-use server::models::manifest_imports::ModelExt as _;
-use server::models::{
-    items::{Entry, Kind, Placement, Slot},
-    manifest_imports,
-};
 
 pub const TITAN_EXOTIC_HELMET: u32 = 1001;
 pub const TITAN_HELMET: u32 = 1002;
@@ -117,8 +116,8 @@ pub async fn seed_reissue_and_collectibles(
     shared_ornament: u32,
     titan_helmet: u32,
 ) {
+    use catalog::items;
     use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter};
-    use server::models::items;
 
     let mut reissue = entry(
         REISSUED_ARMS,

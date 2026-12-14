@@ -1,10 +1,7 @@
 pub mod apply_outfit;
 pub mod character_loadouts;
 pub mod character_outfit;
-pub mod items;
 pub mod loadouts_overview;
-pub mod manifest_definitions;
-pub mod manifest_imports;
 pub mod outfit_wear_counts;
 pub mod outfits;
 pub mod owned;

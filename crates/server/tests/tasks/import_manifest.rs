@@ -6,15 +6,13 @@ use std::{
 };
 
 use axum::{Router, body::Bytes, routing::get};
+use catalog::manifest_imports::ModelExt as _;
+use catalog::{items, manifest_definitions, manifest_imports};
 use loco_rs::{boot::run_task, task, testing::prelude::*};
 use sea_orm::{ConnectionTrait, Database, DbBackend, EntityTrait, PaginatorTrait, Statement};
 use serde_json::{Value, json};
 use serial_test::serial;
-use server::models::manifest_imports::ModelExt as _;
-use server::{
-    app::App,
-    models::{items, manifest_definitions, manifest_imports},
-};
+use server::app::App;
 
 const HELMET_BUCKET: u32 = 3_448_274_439;
 /// Above `i32::MAX`: stored under a negative id in the gear database.

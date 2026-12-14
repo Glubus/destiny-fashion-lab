@@ -8,6 +8,7 @@ members = [
     "crates/bungie",
     "crates/cdn",
     "crates/accounts",
+    "crates/catalog",
     # app: the Leptos pages and the wasm bundle
     "crates/app",
     "crates/state",
@@ -34,6 +35,7 @@ leptos_axum = "0.8"
 dfl-types = { path = "crates/dfl-types" }
 accounts = { path = "crates/accounts" }
 bungie = { path = "crates/bungie" }
+catalog = { path = "crates/catalog" }
 cdn = { path = "crates/cdn" }
 entities = { path = "crates/entities" }
 sea-orm = { version = "2.0", features = ["sqlx-sqlite", "runtime-tokio-rustls", "macros"] }

@@ -17,13 +17,11 @@ use bungie::{self, Character, NO_PLUG, Profile, Withheld};
 use dfl_types::guardian::{Body, Class};
 use loco_rs::prelude::*;
 
-use super::{
-    character_outfit::{Assembly, CharacterOutfit, KINETIC_BUCKET, known_plugs},
-    items::{self, Kind, Slot},
-    manifest_definitions::{self, Kind as Definition},
-};
-use crate::models::items::ModelExt as _;
-use crate::models::manifest_definitions::ModelExt as _;
+use super::character_outfit::{Assembly, CharacterOutfit, KINETIC_BUCKET, known_plugs};
+use catalog::items::ModelExt as _;
+use catalog::items::{self, Kind, Slot};
+use catalog::manifest_definitions::ModelExt as _;
+use catalog::manifest_definitions::{self, Kind as Definition};
 
 /// What a character's in-game loadouts are, or why they cannot be read.
 #[derive(Debug, Clone, PartialEq)]

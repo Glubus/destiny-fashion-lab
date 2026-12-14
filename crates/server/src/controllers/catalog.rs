@@ -1,7 +1,6 @@
 use axum::http::{HeaderMap, StatusCode};
 use loco_rs::{controller::ErrorDetail, prelude::*};
 
-use crate::models::items::ModelExt as _;
 use crate::{
     controllers::{
         me::{refused, signed_in},
@@ -12,12 +11,11 @@ use crate::{
         items::{CatalogItem, ItemResponse},
     },
     limiter,
-    models::{
-        items,
-        owned::{Owned, Status},
-    },
+    models::owned::{Owned, Status},
 };
 use accounts::ModelExt as _;
+use catalog::items;
+use catalog::items::ModelExt as _;
 
 /// Largest page a client may ask for.
 const MAX_PAGE_SIZE: u64 = 100;

@@ -10,11 +10,9 @@ use bungie::{Character, Item, Profile, Socket};
 use dfl_types::guardian::{Body, Class};
 use loco_rs::prelude::*;
 
-use super::{
-    items::{self, Kind, Slot},
-    outfits::{Payload, Piece, V1, WeaponPiece},
-};
-use crate::models::items::ModelExt as _;
+use super::outfits::{Payload, Piece, V1, WeaponPiece};
+use catalog::items::ModelExt as _;
+use catalog::items::{self, Kind, Slot};
 
 /// Bucket of the kinetic weapon, the one the guardian holds in the viewer.
 pub const KINETIC_BUCKET: u32 = 1_498_876_634;

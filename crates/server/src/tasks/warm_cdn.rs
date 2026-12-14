@@ -2,8 +2,9 @@ use cdn::Upstream;
 use dfl_types::cdn::CdnPath;
 use loco_rs::prelude::*;
 
-use crate::models::items::ModelExt as _;
-use crate::{models::items, settings::Settings};
+use catalog::items::{self, ModelExt as _};
+
+use crate::settings::Settings;
 
 /// Downloads at once, unless `jobs:N` says otherwise.
 const JOBS: usize = 16;

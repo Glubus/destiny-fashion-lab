@@ -22,11 +22,11 @@ use loco_rs::prelude::*;
 
 use super::{
     character_outfit::{DEFAULT_SHADER, KINETIC_BUCKET},
-    items::{self, Kind, Slot},
     outfits::Payload,
 };
-use crate::models::items::ModelExt as _;
 use crate::settings::WearPacing;
+use catalog::items::ModelExt as _;
+use catalog::items::{self, Kind, Slot};
 
 /// The "Default Ornament" plugs of armor and weapons: what an ornament
 /// socket holds when no ornament is applied.
