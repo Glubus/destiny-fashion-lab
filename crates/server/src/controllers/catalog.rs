@@ -1,24 +1,16 @@
-use axum::http::{HeaderMap, StatusCode};
-use loco_rs::{controller::ErrorDetail, prelude::*};
+use loco_rs::prelude::*;
 
 use crate::{
-    controllers::{
-        me::{refused, signed_in},
-        public,
-    },
+    api_error::ApiError,
+    controllers::{private, public},
     dtos::{
         common::{ErrorResponse, Page},
-        items::{CatalogItem, ItemResponse},
+        items::CatalogItem,
     },
-    limiter,
+    services::{self, Caller},
 };
-use accounts::ModelExt as _;
 use catalog::items;
-use catalog::items::ModelExt as _;
-use wardrobe::owned::{Owned, Status};
-
-/// Largest page a client may ask for.
-const MAX_PAGE_SIZE: u64 = 100;
+use dfl_types::catalog::ItemResponse;
 
 /// Lists the catalog
 ///
@@ -45,54 +37,14 @@ const MAX_PAGE_SIZE: u64 = 100;
 #[debug_handler]
 pub(crate) async fn list(
     State(ctx): State<AppContext>,
-    headers: HeaderMap,
+    caller: Caller,
     Query(filter): Query<items::Filter>,
     Query(pagination): Query<query::PaginationQuery>,
-) -> Result<Response> {
-    let pagination = super::bounded(pagination, MAX_PAGE_SIZE);
-    let owned = if filter.owned == Some(true) {
-        let (client, signed) = signed_in(&ctx, &headers).await?;
-        limiter::of(&ctx).hit(signed.account.id).map_err(refused)?;
-        let owned = Owned::of_account(
-            &ctx,
-            &client,
-            &signed.access_token,
-            signed.account.id,
-            signed.account.destiny_membership(),
-            false,
-        )
-        .await?;
-        if owned.status != Status::Ready {
-            return Err(Error::CustomError(
-                StatusCode::CONFLICT,
-                ErrorDetail::new(
-                    "owned_unavailable",
-                    "Bungie could not tell what this account owns",
-                ),
-            ));
-        }
-        Some(owned)
-    } else {
-        None
-    };
-    let page = items::Model::search(
-        &ctx.db,
-        &filter,
-        &pagination,
-        owned.as_ref().map(|o| o.hashes.as_slice()),
-    )
-    .await?;
-    let animated_dyes = crate::animated_dyes::of(&ctx);
-    let response = format::json(Page::map_query(page, |item| {
-        CatalogItem::new(item, &animated_dyes)
-    }))?;
-    Ok(if owned.is_some() {
-        let mut response = response;
-        response.headers_mut().insert(
-            axum::http::header::CACHE_CONTROL,
-            axum::http::HeaderValue::from_static("private, no-store"),
-        );
-        response
+) -> Result<Response, ApiError> {
+    let page = services::catalog::list(&ctx, &caller, &filter, pagination).await?;
+    let response = Json(page).into_response();
+    Ok(if filter.owned == Some(true) {
+        private(response)
     } else {
         response
     })
@@ -113,9 +65,11 @@ pub(crate) async fn list(
     ),
 )]
 #[debug_handler]
-pub(crate) async fn show(State(ctx): State<AppContext>, Path(hash): Path<u32>) -> Result<Response> {
-    let item = items::Model::find_by_hash(&ctx.db, hash).await?;
-    format::json(ItemResponse::new(item, &crate::animated_dyes::of(&ctx)))
+pub(crate) async fn show(
+    State(ctx): State<AppContext>,
+    Path(hash): Path<u32>,
+) -> Result<Response, ApiError> {
+    Ok(Json(services::catalog::item(&ctx, hash).await?).into_response())
 }
 
 pub fn routes() -> Routes {

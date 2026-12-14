@@ -9,10 +9,10 @@ pub struct Me {
     /// The server has Bungie credentials: sign-in can be offered.
     pub available: bool,
     pub signed_in: bool,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub display_name: Option<String>,
     /// Absent when Bungie did not answer.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub characters: Option<Vec<Character>>,
 }
 

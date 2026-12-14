@@ -1,7 +1,13 @@
 use sea_orm::prelude::DateTimeWithTimeZone;
 use serde::{Deserialize, Serialize};
 
-use wardrobe::{loadouts_overview::LookPiece, outfits};
+use super::common::Page;
+
+use dfl_types::{gallery, my_outfits};
+use wardrobe::{
+    loadouts_overview::{LookPiece, LookSlot},
+    outfits,
+};
 
 /// Answer to a successful creation: the share code.
 #[derive(Debug, Serialize, Deserialize, utoipa::ToSchema)]
@@ -108,7 +114,35 @@ impl MyOutfitSummary {
     }
 }
 
-impl From<OutfitSummary> for state::api::GalleryEntry {
+const fn slot_name(slot: LookSlot) -> &'static str {
+    match slot {
+        LookSlot::Helmet => "helmet",
+        LookSlot::Arms => "arms",
+        LookSlot::Chest => "chest",
+        LookSlot::Legs => "legs",
+        LookSlot::ClassItem => "class_item",
+        LookSlot::Weapon => "weapon",
+    }
+}
+
+/// A piece of an outfit's look, as the app reads it.
+#[must_use]
+pub fn piece(piece: LookPiece) -> gallery::Piece {
+    gallery::Piece {
+        slot: Some(slot_name(piece.slot).to_owned()),
+        name: piece.name,
+        icon: piece.icon,
+        hash: piece.hash,
+        gone: piece.gone,
+        shader: piece.shader.map(|shader| gallery::Swatch {
+            name: shader.name,
+            icon: shader.icon,
+            hash: Some(shader.hash),
+        }),
+    }
+}
+
+impl From<OutfitSummary> for gallery::GalleryEntry {
     fn from(outfit: OutfitSummary) -> Self {
         Self {
             code: outfit.code,
@@ -121,35 +155,75 @@ impl From<OutfitSummary> for state::api::GalleryEntry {
             image: outfit.image,
             author: outfit.author,
             author_id: outfit.author_id,
-            look: outfit
-                .look
-                .into_iter()
-                .map(|piece| state::api::Piece {
-                    name: piece.name,
-                    icon: piece.icon,
-                    hash: piece.hash,
-                    gone: piece.gone,
-                    shader: piece.shader.map(|shader| state::api::Swatch {
-                        name: shader.name,
-                        icon: shader.icon,
-                        hash: Some(shader.hash),
-                    }),
-                })
-                .collect(),
+            look: outfit.look.into_iter().map(piece).collect(),
         }
     }
 }
 
+/// A page of the gallery, as the app reads it.
+#[must_use]
+pub fn gallery_page(page: Page<OutfitSummary>) -> gallery::GalleryPage {
+    gallery::GalleryPage {
+        items: page.items.into_iter().map(Into::into).collect(),
+        page: page.page,
+        total_pages: page.total_pages,
+        total_items: page.total_items,
+    }
+}
+
+/// A page of the visitor's own outfits, as the app reads it.
+#[must_use]
+pub fn my_outfits_page(page: Page<MyOutfitSummary>) -> my_outfits::MyOutfitsPage {
+    my_outfits::MyOutfitsPage {
+        items: page
+            .items
+            .into_iter()
+            .map(|mine| my_outfits::MyOutfit {
+                listed: mine.listed,
+                entry: mine.outfit.into(),
+            })
+            .collect(),
+        page: page.page,
+        total_pages: page.total_pages,
+        total_items: page.total_items,
+    }
+}
+
+/// `value` as another type with the same JSON: the contract types of
+/// `dfl-types` and the domain's own. For what the server sends; a mismatch
+/// is a fault of ours.
+///
+/// # Errors
+/// A 500 when the JSON of one is not the other's.
+pub fn reread<T: serde::de::DeserializeOwned>(
+    value: &impl Serialize,
+) -> Result<T, crate::api_error::ApiError> {
+    serde_json::to_value(value)
+        .and_then(serde_json::from_value)
+        .map_err(crate::api_error::ApiError::internal)
+}
+
+/// [`reread`] for what a client sent: a mismatch is a bad request.
+///
+/// # Errors
+/// A 400 when the JSON of one is not the other's.
+pub fn reread_input<T: serde::de::DeserializeOwned>(
+    value: &impl Serialize,
+) -> Result<T, crate::api_error::ApiError> {
+    serde_json::to_value(value)
+        .and_then(serde_json::from_value)
+        .map_err(|err| crate::api_error::ApiError::bad_request(err.to_string()))
+}
+
 /// The gallery view the server-rendered page asks for, as a listing filter.
 #[must_use]
-pub fn gallery_filter(query: state::api::GalleryQuery) -> outfits::Filter {
-    use dfl_types::guardian::Class as Stored;
-    use state::{api::GallerySort, outfit::Class};
+pub fn gallery_filter(query: &gallery::GalleryQuery) -> outfits::Filter {
+    use dfl_types::{guardian::Class as Stored, outfit::Class};
 
     outfits::Filter {
         sort: match query.sort {
-            GallerySort::Recent => outfits::Sort::Recent,
-            GallerySort::Popular => outfits::Sort::Popular,
+            gallery::GallerySort::Recent => outfits::Sort::Recent,
+            gallery::GallerySort::Popular => outfits::Sort::Popular,
         },
         class: query.class.map(|class| match class {
             Class::Titan => Stored::Titan,
@@ -195,8 +269,8 @@ impl OutfitSummary {
 /// The outfit as the editor reads it during server rendering; `None` when
 /// the stored payload does not match the editor's format.
 #[must_use]
-pub fn shared_outfit(outfit: outfits::Model) -> Option<state::outfit::SharedOutfit> {
-    Some(state::outfit::SharedOutfit {
+pub fn shared_outfit(outfit: outfits::Model) -> Option<dfl_types::outfit::SharedOutfit> {
+    Some(dfl_types::outfit::SharedOutfit {
         image: image_path(&outfit),
         payload: serde_json::from_value(outfit.payload).ok()?,
         code: outfit.code,
@@ -245,7 +319,7 @@ mod tests {
             "animation": "wave",
         });
         let server: Payload = serde_json::from_value(stored.clone()).expect("server reads");
-        let editor: state::outfit::Payload =
+        let editor: dfl_types::outfit::Payload =
             serde_json::from_value(stored.clone()).expect("editor reads");
         assert_eq!(
             serde_json::to_value(&server).expect("server writes"),

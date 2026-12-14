@@ -47,7 +47,7 @@ impl PartKind {
 pub struct PlanPart {
     pub name: String,
     pub outcome: Outcome,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
 }
 
@@ -56,7 +56,7 @@ pub struct PlanSlot {
     pub slot: String,
     pub label: String,
     /// Absent for the weapon.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ornament: Option<PlanPart>,
     pub shader: PlanPart,
 }
@@ -74,7 +74,7 @@ pub enum Event {
         slot: String,
         part: PartKind,
         outcome: Outcome,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         reason: Option<String>,
     },
     End {

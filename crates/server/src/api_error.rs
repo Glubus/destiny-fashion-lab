@@ -21,6 +21,7 @@ use std::{collections::BTreeMap, error::Error as StdError, sync::Arc};
 
 use axum::{
     Json,
+    extract::{FromRequest, rejection::JsonRejection},
     http::{HeaderValue, StatusCode, header::RETRY_AFTER},
     response::{IntoResponse, Response},
 };
@@ -31,6 +32,18 @@ use server_fns::FnError;
 use accounts::sessions;
 
 use wear::PlanError;
+
+/// `axum::Json` for a request body, with a malformed one refused as an
+/// `ApiError` (a refusal, not logged as a fault).
+#[derive(FromRequest)]
+#[from_request(via(Json), rejection(ApiError))]
+pub struct ApiJson<T>(pub T);
+
+impl From<JsonRejection> for ApiError {
+    fn from(rejection: JsonRejection) -> Self {
+        Self::custom(rejection.status(), ErrorCode::BadRequest, "")
+    }
+}
 
 /// A failed request.
 #[derive(Debug)]

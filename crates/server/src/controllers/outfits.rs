@@ -1,95 +1,36 @@
-use std::{
-    collections::HashMap,
-    sync::{Arc, Mutex, PoisonError},
-    time::{Duration, Instant},
-};
-
 use axum::{
-    Extension,
     body::Body,
     extract::FromRequestParts,
     http::{
-        HeaderMap, HeaderValue, StatusCode,
-        header::{CACHE_CONTROL, CONTENT_TYPE, RETRY_AFTER},
+        StatusCode,
+        header::{CACHE_CONTROL, CONTENT_TYPE},
         request::Parts,
     },
 };
-use loco_rs::{controller::ErrorDetail, prelude::*};
+use loco_rs::prelude::*;
 use serde::Deserialize;
 
 use crate::{
-    controllers::{public, saved},
+    api_error::{ApiError, ApiJson},
+    controllers::public,
     dtos::{
         common::{ErrorResponse, Page},
         outfits::{CreatedOutfit, OutfitResponse, OutfitSummary, PreviewWebp},
     },
-    settings::{OutfitRate, Settings},
+    services::{self, Caller, session},
 };
-use wardrobe::outfits::{self, ModelExt as _, NewOutfit};
-
-/// Largest gallery page a client may ask for.
-pub(crate) const MAX_PAGE_SIZE: u64 = 50;
-
-/// Accounts the creation limiter remembers before it forgets the ones that
-/// have fully recovered.
-const LIMITER_PRUNE_AT: usize = 10_000;
-
-/// What an account may create: how fast, and how many it keeps.
-#[derive(Debug)]
-pub(crate) struct CreateLimits {
-    replenish: Duration,
-    burst: u32,
-    max_per_account: u64,
-    /// By account: when the account's allowance is whole again.
-    full_at: Mutex<HashMap<i64, Instant>>,
-}
-
-impl CreateLimits {
-    fn new(rate: &OutfitRate) -> Self {
-        Self {
-            replenish: Duration::from_secs(rate.replenish_seconds),
-            burst: rate.burst,
-            max_per_account: rate.max_per_account,
-            full_at: Mutex::default(),
-        }
-    }
-
-    /// Spends one creation of `account`: a burst of `burst`, then one more
-    /// every `replenish`. When there is none left, how long until there is.
-    fn take(&self, account: i64) -> std::result::Result<(), Duration> {
-        self.take_at(account, Instant::now())
-    }
-
-    fn take_at(&self, account: i64, now: Instant) -> std::result::Result<(), Duration> {
-        let mut full_at = self.full_at.lock().unwrap_or_else(PoisonError::into_inner);
-        let spent_until = full_at
-            .get(&account)
-            .copied()
-            .filter(|at| *at > now)
-            .unwrap_or(now)
-            + self.replenish;
-        let ahead = spent_until.saturating_duration_since(now);
-        let allowed = self.replenish * self.burst;
-        if ahead > allowed {
-            return Err(ahead - allowed);
-        }
-        if full_at.len() >= LIMITER_PRUNE_AT {
-            full_at.retain(|_, at| *at > now);
-        }
-        full_at.insert(account, spent_until);
-        Ok(())
-    }
-}
+use wardrobe::outfits::{self, NewOutfit};
 
 /// The signed-in account of the request, or a `401`. Read before the body,
 /// so that a visitor without a session costs no parsing.
 pub(crate) struct SignedIn(pub(crate) i64);
 
 impl FromRequestParts<AppContext> for SignedIn {
-    type Rejection = Error;
+    type Rejection = ApiError;
 
-    async fn from_request_parts(parts: &mut Parts, ctx: &AppContext) -> Result<Self> {
-        saved::account_id(ctx, &parts.headers).await.map(Self)
+    async fn from_request_parts(parts: &mut Parts, ctx: &AppContext) -> Result<Self, ApiError> {
+        let caller = Caller::from_headers(&parts.headers);
+        session::account_id(ctx, &caller).await.map(Self)
     }
 }
 
@@ -133,59 +74,13 @@ impl FromRequestParts<AppContext> for SignedIn {
 pub(crate) async fn create(
     State(ctx): State<AppContext>,
     SignedIn(owner): SignedIn,
-    Extension(limits): Extension<Arc<CreateLimits>>,
-    Json(body): Json<serde_json::Value>,
-) -> Result<Response> {
-    if let Err(wait) = limits.take(owner) {
-        let mut response = (
-            StatusCode::TOO_MANY_REQUESTS,
-            Json(serde_json::json!({
-                "error": "rate_limited",
-                "description": "Saving too fast: wait a moment and try again",
-            })),
-        )
-            .into_response();
-        response
-            .headers_mut()
-            .insert(RETRY_AFTER, HeaderValue::from(wait.as_secs() + 1));
-        return Ok(response);
-    }
-    // A few concurrent saves may overshoot the cap by the burst, no more.
-    if outfits::Model::count_owned(&ctx.db, owner).await? >= limits.max_per_account {
-        return Err(Error::CustomError(
-            StatusCode::UNPROCESSABLE_ENTITY,
-            ErrorDetail::new(
-                "outfit_limit".to_owned(),
-                format!(
-                    "You keep {} outfits, the most allowed: delete one to save another",
-                    limits.max_per_account
-                ),
-            ),
-        ));
-    }
-    let outfit = match NewOutfit::deserialize(&body) {
-        Ok(outfit) => outfit,
-        Err(err) => return bad_request(err.to_string()),
-    };
-    let mut problems = outfit.problems(&ctx.db).await?;
-    let image = match outfit.preview() {
-        Ok(image) => image,
-        Err(problem) => {
-            problems.insert("image".to_owned(), problem);
-            None
-        }
-    };
-    if !problems.is_empty() {
-        let mut detail =
-            ErrorDetail::new("invalid_outfit", "The outfit does not match the catalog");
-        detail.errors = Some(serde_json::json!(problems));
-        return Err(Error::CustomError(StatusCode::UNPROCESSABLE_ENTITY, detail));
-    }
-    let outfit =
-        outfits::Model::create(&ctx.db, &ctx.storage, &outfit, image.as_ref(), owner).await?;
-    format::render()
-        .status(StatusCode::CREATED)
-        .json(CreatedOutfit { code: outfit.code })
+    ApiJson(body): ApiJson<serde_json::Value>,
+) -> Result<Response, ApiError> {
+    let created = services::outfits::create(&ctx, owner, || {
+        NewOutfit::deserialize(&body).map_err(|err| ApiError::bad_request(err.to_string()))
+    })
+    .await?;
+    Ok((StatusCode::CREATED, Json(created)).into_response())
 }
 
 /// Lists the gallery
@@ -208,13 +103,9 @@ pub(crate) async fn list(
     State(ctx): State<AppContext>,
     Query(filter): Query<outfits::Filter>,
     Query(pagination): Query<query::PaginationQuery>,
-) -> Result<Response> {
-    let pagination = super::bounded(pagination, MAX_PAGE_SIZE);
-    let page = outfits::Model::list(&ctx.db, &filter, &pagination).await?;
-    let mut details = outfits::Model::details(&ctx.db, &page.page).await?;
-    format::json(Page::map_query(page, |outfit| {
-        OutfitSummary::new(outfit, &mut details)
-    }))
+) -> Result<Response, ApiError> {
+    let page = services::outfits::gallery(&ctx, &filter, pagination).await?;
+    Ok(Json(page).into_response())
 }
 
 /// Reads an outfit's preview image
@@ -235,15 +126,21 @@ pub(crate) async fn list(
 pub(crate) async fn image(
     State(ctx): State<AppContext>,
     Path(code): Path<String>,
-) -> Result<Response> {
-    let outfit = outfits::Model::find_by_code(&ctx.db, &code).await?;
-    let bytes = outfit.image(&ctx.storage).await?;
-    format::render()
-        .header(CONTENT_TYPE, "image/webp")
-        .header(CACHE_CONTROL, "public, max-age=31536000, immutable")
-        .response()
-        .body(Body::from(bytes))
-        .map_err(Into::into)
+) -> Result<Response, ApiError> {
+    let bytes = services::outfits::image(&ctx, &code).await?;
+    let mut response = Response::new(Body::from(bytes));
+    let headers = response.headers_mut();
+    headers.insert(
+        CONTENT_TYPE,
+        "image/webp".parse().map_err(ApiError::internal)?,
+    );
+    headers.insert(
+        CACHE_CONTROL,
+        "public, max-age=31536000, immutable"
+            .parse()
+            .map_err(ApiError::internal)?,
+    );
+    Ok(response)
 }
 
 /// Reads an outfit
@@ -265,11 +162,8 @@ pub(crate) async fn image(
 pub(crate) async fn show(
     State(ctx): State<AppContext>,
     Path(code): Path<String>,
-) -> Result<Response> {
-    let outfit = outfits::Model::find_by_code(&ctx.db, &code).await?;
-    let author = outfit.author(&ctx.db).await?;
-    let saves = outfit.save_count(&ctx.db).await?;
-    format::json(OutfitResponse::new(outfit, author, saves))
+) -> Result<Response, ApiError> {
+    Ok(Json(services::outfits::show(&ctx, &code).await?).into_response())
 }
 
 /// Deletes an outfit
@@ -295,75 +189,24 @@ pub(crate) async fn show(
 #[debug_handler]
 pub(crate) async fn remove(
     State(ctx): State<AppContext>,
-    headers: HeaderMap,
+    caller: Caller,
     Path(code): Path<String>,
-) -> Result<Response> {
-    let account = saved::account_id(&ctx, &headers).await?;
-    let outfit = outfits::Model::find_by_code(&ctx.db, &code).await?;
-    if outfit.owner_id != Some(account) {
-        return Err(Error::CustomError(
-            StatusCode::FORBIDDEN,
-            ErrorDetail::new("forbidden", "Only the author can delete an outfit"),
-        ));
-    }
-    outfit.remove(&ctx.db, &ctx.storage).await?;
+) -> Result<Response, ApiError> {
+    services::outfits::remove(&ctx, &caller, &code).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
 /// # Panics
 /// At boot, when `settings.outfit_rate` is missing or has a zero limit.
 pub fn routes(ctx: &AppContext) -> Routes {
-    let settings: Settings = ctx
-        .config
-        .settings()
-        .expect("config needs a valid `settings:` block (see Settings)");
-    let rate = settings.outfit_rate;
-    assert!(
-        rate.replenish_seconds > 0 && rate.burst > 0 && rate.max_per_account > 0,
-        "settings.outfit_rate: replenish_seconds, burst and max_per_account must be > 0"
-    );
-    let creating = post(create).layer(Extension(Arc::new(CreateLimits::new(&rate))));
+    // Fails at boot, not on the first save.
+    let _ = services::limits::of(ctx);
     Routes::new()
         .prefix("/api/outfits")
-        .add("/", get(list).layer(public::cors()).merge(creating))
+        .add("/", get(list).layer(public::cors()).merge(post(create)))
         .add(
             "/{code}",
             get(show).layer(public::cors()).merge(delete(remove)),
         )
         .add("/{code}/image", get(image).layer(public::cors()))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn limits(burst: u32) -> CreateLimits {
-        CreateLimits::new(&OutfitRate {
-            replenish_seconds: 10,
-            burst,
-            max_per_account: 5,
-        })
-    }
-
-    #[test]
-    fn an_account_gets_a_burst_then_one_creation_per_interval() {
-        let limits = limits(3);
-        let start = Instant::now();
-        for _ in 0..3 {
-            assert_eq!(limits.take_at(1, start), Ok(()));
-        }
-        assert_eq!(limits.take_at(1, start), Err(Duration::from_secs(10)));
-        // Others are not held up by it.
-        assert_eq!(limits.take_at(2, start), Ok(()));
-        // One interval gives one more, and no more.
-        let later = start + Duration::from_secs(10);
-        assert_eq!(limits.take_at(1, later), Ok(()));
-        assert_eq!(limits.take_at(1, later), Err(Duration::from_secs(10)));
-        // A long rest gives back the burst, not more.
-        let rested = start + Duration::from_secs(10_000);
-        for _ in 0..3 {
-            assert_eq!(limits.take_at(1, rested), Ok(()));
-        }
-        assert!(limits.take_at(1, rested).is_err());
-    }
 }

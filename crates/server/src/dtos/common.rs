@@ -55,10 +55,3 @@ pub struct ErrorResponse {
     #[schema(example = json!({ "helmet": "item 1 is not an armor piece" }))]
     pub errors: Option<std::collections::BTreeMap<String, String>>,
 }
-
-#[derive(serde::Serialize, serde::Deserialize)]
-pub struct ApiError {
-    pub code: String,
-    pub message: String,
-    pub details: Option<serde_json::Value>,
-}

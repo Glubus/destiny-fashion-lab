@@ -239,6 +239,7 @@ mod tests {
 
     fn piece(hash: Option<u32>, shader: Option<u32>) -> Piece {
         Piece {
+            slot: None,
             name: "Piece".to_owned(),
             icon: Some("/p.jpg".to_owned()),
             shader: shader.map(|hash| Swatch {

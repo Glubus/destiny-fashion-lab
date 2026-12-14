@@ -168,6 +168,10 @@ pub struct GalleryEntry {
 /// summaries and in `GET /api/me/loadouts`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Piece {
+    /// `helmet`, `arms`, `chest`, `legs`, `class_item` or `weapon`; absent
+    /// where the place is not told.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slot: Option<String>,
     pub name: String,
     #[serde(default)]
     pub icon: Option<String>,
@@ -178,7 +182,8 @@ pub struct Piece {
     #[serde(default)]
     pub hash: Option<u32>,
     /// A piece of an in-game loadout no longer in the inventory or vault.
-    #[serde(default)]
+    /// Absent when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub gone: bool,
 }
 

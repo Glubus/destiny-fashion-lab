@@ -1,34 +1,25 @@
 //! Serves the Leptos editor: server rendering of the app's routes and the
 //! wasm bundle built by `cargo leptos build` under `/pkg`.
 
-use std::{
-    net::{IpAddr, SocketAddr},
-    path::Path,
-    sync::Arc,
-};
+use std::{path::Path, sync::Arc};
 
 use axum::{
     Router,
-    extract::ConnectInfo,
     http::{header, request::Parts},
 };
 use leptos::prelude::{LeptosOptions, provide_context, use_context};
 use leptos_axum::{LeptosRoutes, generate_route_list};
 use loco_rs::prelude::*;
-use state::api::{
-    GalleryEntry, GalleryPage, GalleryQuery, GallerySource, LookSource, OutfitSource, PublicUrl,
-    SessionHint,
-};
+use state::api::{GalleryQuery, GallerySource, LookSource, OutfitSource, PublicUrl, SessionHint};
 use tower_http::{services::ServeDir, set_header::SetResponseHeader};
 
 use crate::{
     client_ip::ClientIp,
-    controllers::auth::{SESSION_COOKIE, cookie_value},
-    dtos::outfits::{OutfitSummary, gallery_filter, shared_outfit},
+    dtos::outfits::{gallery_filter, gallery_page},
+    services::{self, Caller},
     settings::Settings,
 };
-use accounts::sessions::{self, ModelExt as _};
-use wardrobe::outfits::{self, ModelExt as _};
+use wardrobe::outfits;
 
 /// Name of the wasm, js and css files (set in `.cargo/config.toml`).
 const OUTPUT_NAME: &str = env!("LEPTOS_OUTPUT_NAME");
@@ -45,12 +36,12 @@ pub fn mount(router: Router, ctx: &AppContext) -> Result<Router> {
         .site_root(settings.site.root.as_str())
         .site_pkg_dir(PKG_DIR)
         .build();
-    let db = ctx.db.clone();
+    let site_ctx = ctx.clone();
     let ledger = Arc::new(outfits::ViewLedger::default());
     let client_ip = ClientIp::new(&settings.trusted_proxies)
         .map_err(|err| Error::string(&format!("settings.trusted_proxies: {err}")))?;
-    let look = look_source(ctx.db.clone());
-    let gallery = gallery_source(ctx.db.clone());
+    let look = look_source(ctx.clone());
+    let gallery = gallery_source(ctx.clone());
     let public_url = PublicUrl(settings.site.public_url.trim_end_matches('/').to_owned());
     let pages = Router::new()
         .leptos_routes_with_context(
@@ -61,20 +52,12 @@ pub fn mount(router: Router, ctx: &AppContext) -> Result<Router> {
                 provide_context(look.clone());
                 provide_context(public_url.clone());
                 // The request is in context before this runs.
-                let parts = use_context::<Parts>();
-                let cookie = parts
-                    .as_ref()
-                    .and_then(|parts| cookie_value(&parts.headers, SESSION_COOKIE));
-                let ip = parts.as_ref().map(|parts| {
-                    let peer = parts
-                        .extensions
-                        .get::<ConnectInfo<SocketAddr>>()
-                        .map(|ConnectInfo(peer)| peer.ip());
-                    client_ip.of(peer, &parts.headers)
-                });
-                provide_context(SessionHint(cookie.is_some()));
+                let caller = use_context::<Parts>()
+                    .map(|parts| Caller::of(&parts, &client_ip))
+                    .unwrap_or_default();
+                provide_context(SessionHint(caller.session().is_some()));
                 // Per request: a render counts a view for whoever asked.
-                provide_context(outfit_source(db.clone(), ledger.clone(), cookie, ip));
+                provide_context(outfit_source(site_ctx.clone(), ledger.clone(), caller));
             },
             {
                 let options = options.clone();
@@ -111,33 +94,16 @@ async fn stylesheet() -> impl IntoResponse {
 }
 
 /// The gallery for server rendering of `/gallery`.
-fn gallery_source(db: DatabaseConnection) -> GallerySource {
+fn gallery_source(ctx: AppContext) -> GallerySource {
     GallerySource(Arc::new(move |query| {
-        let db = db.clone();
+        let ctx = ctx.clone();
         Box::pin(async move {
             let pagination = query::PaginationQuery {
                 page: query.page,
                 page_size: GalleryQuery::PAGE_SIZE,
             };
-            let filter = gallery_filter(query);
-            let listed = match outfits::Model::list(&db, &filter, &pagination).await {
-                Ok(page) => outfits::Model::details(&db, &page.page)
-                    .await
-                    .map(|details| (page, details))
-                    .map_err(Into::into),
-                Err(error) => Err(error),
-            };
-            match listed {
-                Ok((page, mut details)) => Some(GalleryPage {
-                    items: page
-                        .page
-                        .into_iter()
-                        .map(|outfit| GalleryEntry::from(OutfitSummary::new(outfit, &mut details)))
-                        .collect(),
-                    page: page.meta.page,
-                    total_pages: page.meta.total_pages,
-                    total_items: page.meta.total_items,
-                }),
+            match services::outfits::gallery(&ctx, &gallery_filter(&query), pagination).await {
+                Ok(page) => Some(gallery_page(page)),
                 Err(error) => {
                     tracing::error!(%error, "loading the gallery");
                     None
@@ -147,66 +113,43 @@ fn gallery_source(db: DatabaseConnection) -> GallerySource {
     }))
 }
 
-/// Who is asking, for counting a view once per hour: the account of a valid
-/// session (a cookie anyone can make up proves nothing), else the network:
-/// an IPv6 address stands for its /64, which one subscriber holds whole.
-async fn visitor(db: &DatabaseConnection, session: Option<&str>, ip: Option<IpAddr>) -> String {
-    if let Some(token) = session
-        && let Ok(Some(account)) = sessions::Model::account_id(db, token).await
-    {
-        return format!("account:{account}");
-    }
-    ip.map_or_else(
-        || "unknown".to_owned(),
-        |ip| format!("ip:{}", ClientIp::bucket(ip)),
-    )
-}
-
-/// The outfit a share link holds, for server rendering of `/look/{link}`:
-/// decoded and checked like an outfit to save. Nothing is stored and no view
-/// is counted; a link that does not pass is no page.
-fn look_source(db: DatabaseConnection) -> LookSource {
+/// The outfit a share link holds, for server rendering of `/look/{link}`;
+/// a link that does not pass is no page.
+fn look_source(ctx: AppContext) -> LookSource {
     LookSource(Arc::new(move |link| {
-        let db = db.clone();
+        let ctx = ctx.clone();
         Box::pin(async move {
-            let payload = state::link::decode(&link)?;
-            // The server's own reading of the same JSON (the format is shared).
-            let stored: outfits::Payload =
-                serde_json::from_value(serde_json::to_value(&payload).ok()?).ok()?;
-            match stored.problems(&db).await {
-                Ok(problems) if problems.is_empty() => Some(payload),
-                Ok(_) => None,
-                Err(error) => {
+            match services::outfits::look(&ctx, &link).await {
+                Ok(payload) => Some(payload),
+                Err(error) if error.status().is_server_error() => {
                     tracing::error!(%error, "checking a share link");
                     None
                 }
+                Err(_) => None,
             }
         })
     }))
 }
 
 /// Saved outfits for server rendering of `/o/{code}`. A render counts as a
-/// view, once per hour for the same visitor: `session` and `ip` are the
-/// request's, see [`visitor`].
+/// view, once per hour for the same visitor: see [`services::outfits::page`].
 fn outfit_source(
-    db: DatabaseConnection,
+    ctx: AppContext,
     ledger: Arc<outfits::ViewLedger>,
-    session: Option<String>,
-    ip: Option<IpAddr>,
+    caller: Caller,
 ) -> OutfitSource {
     OutfitSource(Arc::new(move |code| {
-        let db = db.clone();
+        let ctx = ctx.clone();
         let ledger = ledger.clone();
-        let session = session.clone();
+        let caller = caller.clone();
         Box::pin(async move {
-            let visitor = visitor(&db, session.as_deref(), ip).await;
-            match outfits::Model::find_and_count_view(&db, &code, &ledger, &visitor).await {
-                Ok(outfit) => shared_outfit(outfit),
-                Err(ModelError::EntityNotFound) => None,
-                Err(error) => {
+            match services::outfits::page(&ctx, &ledger, &caller, &code).await {
+                Ok(outfit) => Some(outfit),
+                Err(error) if error.status().is_server_error() => {
                     tracing::error!(%code, %error, "loading a shared outfit");
                     None
                 }
+                Err(_) => None,
             }
         })
     }))

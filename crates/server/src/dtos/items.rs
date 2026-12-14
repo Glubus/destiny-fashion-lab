@@ -1,6 +1,9 @@
 use serde::{Deserialize, Serialize};
 
 use cdn::AnimatedDyes;
+use dfl_types::catalog::{CatalogEntry, CatalogPage, ItemResponse};
+
+use super::common::Page;
 
 use catalog::items;
 
@@ -48,54 +51,46 @@ impl CatalogItem {
     }
 }
 
-/// One catalog entry with its `DestinyGearAssetsDefinition`.
-#[derive(Debug, Serialize, Deserialize, utoipa::ToSchema)]
-pub struct ItemResponse {
-    #[schema(example = 3_224_066_584_i64)]
-    pub hash: i64,
-    pub name: String,
-    /// Path relative to `https://www.bungie.net`.
-    #[schema(example = "/common/destiny2_content/icons/example.jpg")]
-    pub icon: Option<String>,
-    /// `armor`, `ornament`, `shader` or `weapon`.
-    pub kind: String,
-    /// `titan`, `hunter` or `warlock`; absent for what fits every class.
-    pub class: Option<String>,
-    /// `helmet`, `arms`, `chest`, `legs` or `class_item`, for armor and ornaments.
-    pub slot: Option<String>,
-    pub exotic: bool,
-    /// Where the item comes from, as the game words it; absent when unknown.
-    #[schema(example = "Eververse")]
-    pub source: Option<String>,
-    pub season: Option<i64>,
-    /// Bungie's `DestinyGearAssetsDefinition`, which the viewer loads.
-    #[schema(value_type = Object)]
-    pub asset: serde_json::Value,
-    /// Dye investment hash → armor dye channel (0 plate, 1 cloth, 2 suit).
-    #[schema(value_type = BTreeMap<String, u8>)]
-    pub dye_slots: serde_json::Value,
-    /// Whether one of the item's armor dyes is animated in game, as in
-    /// [`CatalogItem`].
-    pub animated: bool,
+/// The response for `item`, `animated` from `animated_dyes`.
+#[must_use]
+pub fn item_response(item: items::Model, animated_dyes: &AnimatedDyes) -> ItemResponse {
+    ItemResponse {
+        animated: animated_dyes.any(&item.dye_slots),
+        hash: item.hash,
+        name: item.name,
+        icon: item.icon,
+        kind: item.kind,
+        class: item.class,
+        slot: item.slot,
+        exotic: item.exotic,
+        source: item.source,
+        season: item.season,
+        asset: item.asset,
+        dye_slots: item.dye_slots,
+    }
 }
 
-impl ItemResponse {
-    /// The response for `item`, `animated` from `animated_dyes`.
-    #[must_use]
-    pub fn new(item: items::Model, animated_dyes: &AnimatedDyes) -> Self {
-        Self {
-            animated: animated_dyes.any(&item.dye_slots),
-            hash: item.hash,
-            name: item.name,
-            icon: item.icon,
-            kind: item.kind,
-            class: item.class,
-            slot: item.slot,
-            exotic: item.exotic,
-            source: item.source,
-            season: item.season,
-            asset: item.asset,
-            dye_slots: item.dye_slots,
-        }
+/// A page of the catalog, as the app reads it. The app has no use for the
+/// kind, class and slot it searched by.
+#[must_use]
+pub fn catalog_page(page: Page<CatalogItem>) -> CatalogPage {
+    CatalogPage {
+        items: page
+            .items
+            .into_iter()
+            .filter_map(|item| {
+                Some(CatalogEntry {
+                    hash: u32::try_from(item.hash).ok()?,
+                    name: item.name,
+                    icon: item.icon,
+                    exotic: item.exotic,
+                    source: item.source,
+                    animated: item.animated,
+                })
+            })
+            .collect(),
+        page: page.page,
+        total_pages: page.total_pages,
+        total_items: page.total_items,
     }
 }
