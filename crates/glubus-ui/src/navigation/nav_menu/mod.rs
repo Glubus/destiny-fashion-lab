@@ -11,6 +11,8 @@ pub struct NavItem {
     pub label: String,
     /// A page the server renders on its own: the router leaves the click to the browser.
     pub external: bool,
+    /// A page for a desk: the phone's menu leaves it out.
+    pub wide_only: bool,
 }
 
 #[component]
@@ -29,7 +31,7 @@ pub fn NavMenu(
                 {links.into_iter().map(|item| {
                     let path = item.path;
                     let rel = item.external.then_some("external");
-                    view! { <li><a href=item.href rel=rel aria-current=move || (current.get() == path).then_some("page")>{item.label}</a></li> }
+                    view! { <li class:wide-only=item.wide_only><a href=item.href rel=rel aria-current=move || (current.get() == path).then_some("page")>{item.label}</a></li> }
                 }).collect_view()}
                 {download_href.map(|href| view! { <li class="menu-only"><DownloadButton href=href/></li> })}
                 {dev_href.map(|href| view! { <li class="menu-only"><a href=href>"Developers"</a></li> })}

@@ -46,6 +46,9 @@
   }
 }
 @media (max-width: 759px) {
+  .site-nav .wide-only {
+    display: none;
+  }
   /* Opaque: a blur inside the header's own blur shows the page through (a backdrop filter does not nest). */
   .site-nav.open {
     background: var(--pv-bg);

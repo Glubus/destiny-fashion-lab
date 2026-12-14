@@ -24,8 +24,9 @@ pub fn NavBar() -> impl IntoView {
     let Session(me) = expect_context();
     let location = use_location();
     let current = Signal::derive(move || section(&location.pathname.get()));
-    // `/api` is the server's Scalar page, outside the router. The loadouts
-    // and the saved outfits are the signed-in user's own.
+    // `/api` is the server's Scalar page, outside the router, and for a desk:
+    // the phone's menu leaves it out. The loadouts and the saved outfits are
+    // the signed-in user's own.
     let links = move || {
         let signed_in = matches!(
             me.get(),
@@ -34,22 +35,24 @@ pub fn NavBar() -> impl IntoView {
                 ..
             })
         );
-        [
-            ("/editor", "Editor", false, true),
-            ("/gallery", "Gallery", false, true),
-            ("/loadouts", "Loadouts", false, signed_in),
-            ("/saved", "Saved", false, signed_in),
-            ("/api", "API", true, true),
-        ]
-        .into_iter()
-        .filter(|(.., shown)| *shown)
-        .map(|(path, label, external, _)| NavItem {
+        let page = |path: &str, label: &str| NavItem {
             path: path.to_owned(),
             href: path.to_owned(),
             label: label.to_owned(),
-            external,
-        })
-        .collect::<Vec<_>>()
+            external: false,
+            wide_only: false,
+        };
+        let mut links = vec![page("/editor", "Editor"), page("/gallery", "Gallery")];
+        if signed_in {
+            links.push(page("/loadouts", "Loadouts"));
+            links.push(page("/saved", "Saved"));
+        }
+        links.push(NavItem {
+            external: true,
+            wide_only: true,
+            ..page("/api", "API")
+        });
+        links
     };
     // Rebuilt when the session is known, which adds or drops the link.
     view! {
