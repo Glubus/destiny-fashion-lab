@@ -5,8 +5,8 @@
 use std::sync::Arc;
 
 use glubus_ui::{
-    BannerTarget, ButtonKind, EmblemBanner, EmblemTabs, EmptyState, LinkButton, Loading,
-    LoadoutCard, Page, PageHero, PageNote, PageSection,
+    BannerTarget, ButtonKind, EmblemBanner, EmblemSolo, EmblemTabs, EmptyState, FlowAlign, FlowGap,
+    FlowGrid, LinkButton, Loading, LoadoutCard, Page, PageHero, PageNote, PageSection,
 };
 use leptos::prelude::*;
 use leptos_meta::{Meta, Title};
@@ -215,12 +215,15 @@ fn Characters(overview: Overview) -> impl IntoView {
         );
     });
     let switcher = match owners.as_slice() {
-        [only] => view! {
-            <div class="loadouts-switch single">
-                <CharacterBanner character=only.character.clone()/>
-            </div>
+        [only] => {
+            let character = only.character.clone();
+            view! {
+                <EmblemSolo>
+                    <CharacterBanner character/>
+                </EmblemSolo>
+            }
+            .into_any()
         }
-        .into_any(),
         many => {
             let tabs = many
                 .iter()
@@ -237,9 +240,7 @@ fn Characters(overview: Overview) -> impl IntoView {
                 })
                 .collect_view();
             view! {
-                <div class="loadouts-switch">
-                    <EmblemTabs label="Characters">{tabs}</EmblemTabs>
-                </div>
+                <EmblemTabs label="Characters">{tabs}</EmblemTabs>
             }
             .into_any()
         }
@@ -312,7 +313,7 @@ fn CharacterGrid(owner: Owner, status: LoadoutsStatus) -> impl IntoView {
         .then(|| view! { <p class="loadout-none">"No loadout is saved in the game for this character."</p> });
     let now = thumbnails::sharing(&character.title(), &equipped.payload);
     view! {
-        <div class="loadout-grid">
+        <FlowGrid min=260 gap=FlowGap::Tight align=FlowAlign::Start>
             <LoadoutCard
                 name="Equipped now"
                 href=editor_address(&id, None, thumbnails::stance_token(&equipped.payload))
@@ -341,7 +342,7 @@ fn CharacterGrid(owner: Owner, status: LoadoutsStatus) -> impl IntoView {
                     }
                 })
                 .collect_view()}
-        </div>
+        </FlowGrid>
         {empty}
     }
 }

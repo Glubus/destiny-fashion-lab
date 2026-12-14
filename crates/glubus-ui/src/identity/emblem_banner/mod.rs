@@ -138,4 +138,10 @@ pub fn EmblemTabs(#[prop(into)] label: String, children: Children) -> impl IntoV
     }
 }
 
+/// One banner on its own where `EmblemTabs` would be: the same room under it, at most 460 px wide.
+#[component]
+pub fn EmblemSolo(children: Children) -> impl IntoView {
+    view! { <div class="gu-emblem-solo">{children()}</div> }
+}
+
 crate::css::sheet!("emblem_banner");

@@ -78,6 +78,8 @@ pub const SHEETS: &[Sheet] = &[
     crate::layout::panel::SHEET,
     crate::layout::prose::SHEET,
     crate::layout::page_section::SHEET,
+    crate::layout::page_head::SHEET,
+    crate::layout::flow_grid::SHEET,
     crate::data::board_card::SHEET,
     crate::data::rank_row::SHEET,
     crate::data::challenge_row::SHEET,

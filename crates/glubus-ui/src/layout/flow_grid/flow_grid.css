@@ -1,0 +1,14 @@
+/* FlowGrid */
+.gu-flow {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--gu-flow-min)), 1fr));
+  gap: 20px;
+}
+
+.gu-flow-tight {
+  gap: 14px;
+}
+
+.gu-flow-start {
+  align-items: start;
+}

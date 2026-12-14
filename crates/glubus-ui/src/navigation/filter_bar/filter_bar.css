@@ -1,4 +1,4 @@
-/* FilterBar, FilterRow, ChipRow, Chip, SearchBox, ResultCount: the bar above a list. */
+/* FilterBar, FilterRow, FilterStrip, ChipRow, Chip, SearchBox, ResultCount: the bar above a list. */
 .board-filters {
   position: relative;
   display: flex;
@@ -9,6 +9,15 @@
   border: 1px solid var(--pv-line);
   border-radius: 18px;
   background: color-mix(in srgb, var(--pv-text) 2.5%, transparent);
+}
+
+.filter-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--pv-line);
 }
 
 .filter-row {

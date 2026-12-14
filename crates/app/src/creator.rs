@@ -2,7 +2,7 @@
 //! The creator's name comes with their outfits, so an account with none
 //! listed has no name here: this page never tells who an account is.
 
-use glubus_ui::{ButtonKind, EmptyState, LinkButton, Loading, Page};
+use glubus_ui::{ButtonKind, EmptyState, LinkButton, Loading, Page, PageHead};
 use leptos::prelude::*;
 use leptos_meta::{Meta, Title};
 use leptos_router::hooks::{use_params_map, use_query_map};
@@ -73,12 +73,11 @@ fn CreatorOutfits(author: i64) -> impl IntoView {
                                 property="og:description"
                                 content=format!("Destiny 2 outfits by {name}, in 3D.")
                             />
-                            <div class="gallery-head">
-                                <h1>{name}</h1>
+                            <PageHead title=name>
                                 <LinkButton href="/gallery" kind=ButtonKind::Pill>
                                     "Open the gallery"
                                 </LinkButton>
-                            </div>
+                            </PageHead>
                             <Filters query classes=false/>
                             <Listing listing empty="No outfits listed by this creator yet" href/>
                         }

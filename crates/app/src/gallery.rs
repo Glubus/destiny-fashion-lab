@@ -4,8 +4,8 @@
 //! `/creator/:id` and `/saved`.
 
 use glubus_ui::{
-    ButtonKind, Chip, ChipRow, EmptyState, Icon, IconAction, LinkButton, Loading, OutfitCard, Page,
-    Pager, Tab, Tabs,
+    ButtonKind, Chip, ChipRow, EmptyState, FilterStrip, FlowGrid, Icon, IconAction, LinkButton,
+    Loading, OutfitCard, Page, PageHead, Pager, Tab, Tabs,
 };
 use leptos::prelude::*;
 use leptos_meta::{Meta, Title};
@@ -33,12 +33,11 @@ pub fn Gallery() -> impl IntoView {
             content="Destiny 2 outfits shared by their authors, in 3D."
         />
         <Page class="gallery">
-            <div class="gallery-head">
-                <h1>"Gallery"</h1>
+            <PageHead title="Gallery">
                 <LinkButton href="/editor" kind=ButtonKind::Pill>
                     "Share your outfit"
                 </LinkButton>
-            </div>
+            </PageHead>
             {move || view! { <Filters query=query.get()/> }}
             <Suspense fallback=|| view! { <Loading/> }>
                 {move || {
@@ -84,7 +83,7 @@ pub fn Gallery() -> impl IntoView {
 #[component]
 pub fn Filters(query: GalleryQuery, #[prop(default = true)] classes: bool) -> impl IntoView {
     view! {
-        <div class="gallery-filters">
+        <FilterStrip>
             <Tabs label="Order" segmented=true>
                 {GallerySort::ALL
                     .into_iter()
@@ -121,7 +120,7 @@ pub fn Filters(query: GalleryQuery, #[prop(default = true)] classes: bool) -> im
                         </ChipRow>
                     }
                 })}
-        </div>
+        </FilterStrip>
     }
 }
 
@@ -146,9 +145,9 @@ pub fn Listing(
         ..
     } = listing;
     view! {
-        <div class="outfit-grid">
+        <FlowGrid min=360>
             {items.into_iter().map(|entry| view! { <Card entry/> }).collect_view()}
-        </div>
+        </FlowGrid>
         <Pager
             page=u32::try_from(page).unwrap_or(1)
             pages=u32::try_from(total_pages).unwrap_or(1)

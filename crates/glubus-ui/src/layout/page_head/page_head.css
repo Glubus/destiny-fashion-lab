@@ -1,0 +1,12 @@
+/* PageHead */
+.gu-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.gu-page-head > h1 {
+  font: 600 32px/1.1 var(--pv-font-display);
+  letter-spacing: var(--pv-title-ls);
+}

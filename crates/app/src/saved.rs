@@ -9,7 +9,7 @@
 
 use std::collections::HashSet;
 
-use glubus_ui::{ButtonKind, EmptyState, LinkButton, Loading, Page, SaveToggle};
+use glubus_ui::{ButtonKind, EmptyState, LinkButton, Loading, Page, PageHead, SaveToggle};
 use leptos::prelude::*;
 use leptos_meta::{Meta, Title};
 use leptos_router::hooks::use_query_map;
@@ -163,12 +163,11 @@ pub fn SavedPage() -> impl IntoView {
         <Title text="Saved outfits — Destiny Fashion Lab"/>
         <Meta property="og:title" content="Saved outfits — Destiny Fashion Lab"/>
         <Page class="gallery">
-            <div class="gallery-head">
-                <h1>"Saved outfits"</h1>
+            <PageHead title="Saved outfits">
                 <LinkButton href="/gallery" kind=ButtonKind::Pill>
                     "Browse the gallery"
                 </LinkButton>
-            </div>
+            </PageHead>
             {move || match me.get() {
                 None => view! { <Loading/> }.into_any(),
                 Some(Me { available: false, .. }) => {

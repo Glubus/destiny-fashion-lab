@@ -3,7 +3,8 @@
 //! own page. Read in the browser, with the visitor's cookie.
 
 use glubus_ui::{
-    ActionButton, ButtonKind, ConfirmDialog, EmptyState, LinkButton, Loading, Page, Pager,
+    ActionButton, ButtonKind, ConfirmDialog, EmptyState, FlowGrid, LinkButton, Loading, Page,
+    PageHead, Pager,
 };
 use leptos::{portal::Portal, prelude::*};
 use leptos_meta::{Meta, Title};
@@ -151,12 +152,11 @@ pub fn MyOutfitsPage() -> impl IntoView {
         <Title text=TITLE/>
         <Meta property="og:title" content=TITLE/>
         <Page class="gallery">
-            <div class="gallery-head">
-                <h1>"Your outfits"</h1>
+            <PageHead title="Your outfits">
                 <LinkButton href="/editor" kind=ButtonKind::Pill>
                     "New outfit"
                 </LinkButton>
-            </div>
+            </PageHead>
             {move || match me.get() {
                 None if !likely => sign_in_prompt(),
                 None => view! { <Loading/> }.into_any(),
@@ -227,7 +227,7 @@ fn Outfits(listing: MyOutfitsPage, pending: RwSignal<Option<(String, String)>>) 
         ..
     } = listing;
     view! {
-        <div class="outfit-grid">
+        <FlowGrid min=360>
             {items
                 .into_iter()
                 .map(|MyOutfit { entry, listed }| {
@@ -239,7 +239,7 @@ fn Outfits(listing: MyOutfitsPage, pending: RwSignal<Option<(String, String)>>) 
                     view! { <Card entry manage/> }
                 })
                 .collect_view()}
-        </div>
+        </FlowGrid>
         <Pager
             page=u32::try_from(page).unwrap_or(1)
             pages=u32::try_from(total_pages).unwrap_or(1)
