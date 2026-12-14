@@ -7,7 +7,7 @@ use std::{
     sync::Arc,
 };
 
-use app::api::{
+use app::core::api::{
     GalleryEntry, GalleryPage, GalleryQuery, GallerySource, LookSource, OutfitSource, PublicUrl,
     SessionHint,
 };
@@ -168,7 +168,7 @@ fn look_source(db: DatabaseConnection) -> LookSource {
     LookSource(Arc::new(move |link| {
         let db = db.clone();
         Box::pin(async move {
-            let payload = app::link::decode(&link)?;
+            let payload = app::core::link::decode(&link)?;
             // The server's own reading of the same JSON (the format is shared).
             let stored: outfits::Payload =
                 serde_json::from_value(serde_json::to_value(&payload).ok()?).ok()?;

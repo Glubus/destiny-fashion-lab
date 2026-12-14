@@ -317,7 +317,7 @@ pub struct Payload {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pose: Option<PoseAngles>,
     /// An animation the guardian plays instead of `pose`, by id: one of the
-    /// editor's (`app::motion::Animation`). The API document lists them.
+    /// editor's (`app::core::motion::Animation`). The API document lists them.
     #[schema(example = "wave")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub animation: Option<String>,
@@ -414,7 +414,7 @@ impl Payload {
             problems.insert("pose".to_owned(), problem);
         }
         if let Some(animation) = &self.animation
-            && app::motion::Animation::find(animation).is_none()
+            && app::core::motion::Animation::find(animation).is_none()
         {
             // The id is not echoed: it may be any length.
             problems.insert("animation".to_owned(), "unknown animation".to_owned());

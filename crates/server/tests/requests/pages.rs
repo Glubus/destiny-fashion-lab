@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use app::{
+use app::core::{
     link,
     outfit::{Body, Class, Payload, Piece, Slot},
 };
