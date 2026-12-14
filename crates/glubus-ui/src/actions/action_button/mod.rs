@@ -11,10 +11,20 @@ pub enum ActionKind {
     Ghost,
 }
 
+/// How big the button is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ActionSize {
+    #[default]
+    Regular,
+    /// For a button that sits in a heading's line.
+    Compact,
+}
+
 /// `expanded` is set on a button that opens a menu or a panel: it tells whether that is open now.
 #[component]
 pub fn ActionButton(
     #[prop(optional)] kind: ActionKind,
+    #[prop(optional)] size: ActionSize,
     #[prop(optional, into)] disabled: Signal<bool>,
     #[prop(optional, into)] expanded: Option<Signal<bool>>,
     on_press: Callback<()>,
@@ -25,6 +35,7 @@ pub fn ActionButton(
             type="button"
             class="gu-action"
             class:gu-action-primary=kind == ActionKind::Primary
+            class:gu-action-compact=size == ActionSize::Compact
             disabled=move || disabled.get()
             aria-haspopup=expanded.map(|_| "true")
             aria-expanded=move || expanded.map(|open| open.get().to_string())

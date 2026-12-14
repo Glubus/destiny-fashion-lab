@@ -1,0 +1,27 @@
+/* AxisSlider, AxisList */
+.gu-axes {
+  display: grid;
+  gap: 8px;
+}
+
+.gu-axis {
+  display: grid;
+  grid-template-columns: 3.5rem 1fr 3rem;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.gu-axis > input {
+  padding: 0;
+  accent-color: var(--pv-accent);
+}
+
+.gu-axis-name {
+  color: var(--pv-text-3);
+}
+
+.gu-axis-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

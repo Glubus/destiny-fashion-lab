@@ -3,7 +3,7 @@
 use crate::{Icon, icon};
 use leptos::prelude::*;
 
-/// While `collapsed` is set the column carries the `collapsed` class: the page's styles and the components inside hide their text and keep their tiles. `right`
+/// While `collapsed` is set the column carries the `collapsed` class: what is inside hides its text and keeps its tiles. An element with the class `gu-col-hide` is hidden then. `right`
 /// is a column at the right edge, whose button points the other way.
 #[component]
 pub fn CollapsibleColumn(#[prop(into)] label: String, collapsed: RwSignal<bool>, #[prop(optional)] right: bool, children: Children) -> impl IntoView {

@@ -1,7 +1,10 @@
 //! The Pose tab: ready-made poses and looping animations as tiles, then
 //! the joints to adjust by hand (on the sliders, or dragged on the stage).
 
-use glubus_ui::{ActionButton, FacetField, FacetGroup, Icon, PoseTile, Segmented, icon};
+use glubus_ui::{
+    ActionButton, ActionSize, AxisList, AxisSlider, FacetField, FacetGroup, Icon, PoseTile,
+    Segmented, SelectField, SelectOption, TileBar, TileLevel, TilePanel, TileSection, icon,
+};
 use leptos::prelude::*;
 
 use crate::{
@@ -71,14 +74,17 @@ pub fn PosePanel(editor: Editor) -> impl IntoView {
             .collect_view()
     };
     view! {
-        <div class="motion">
-            <h3 class="motion-title">"Poses"</h3>
-            <div class="motion-grid" role="group" aria-label="Poses">
-                {poses}
-            </div>
-            <div class="motion-bar">
-                <h3 class="motion-title">"Animations"</h3>
+        <TilePanel foot=ViewFn::from(move || {
+            view! {
+                <FacetGroup title="Adjust joints" expanded=editor.adjusting>
+                    <JointControls editor/>
+                </FacetGroup>
+            }
+        })>
+            <TileSection title="Poses">{poses}</TileSection>
+            <TileBar title="Animations">
                 <ActionButton
+                    size=ActionSize::Compact
                     disabled=Signal::derive(move || editor.animation.get().is_none())
                     on_press=Callback::new(move |()| {
                         editor.playing.update(|playing| *playing = !*playing);
@@ -92,21 +98,14 @@ pub fn PosePanel(editor: Editor) -> impl IntoView {
                         }
                     }}
                 </ActionButton>
-            </div>
-            <h4 class="motion-subtitle">"Emotes"</h4>
-            <div class="motion-grid" role="group" aria-label="Emotes">
+            </TileBar>
+            <TileSection title="Emotes" level=TileLevel::Subtitle>
                 {animations(false)}
-            </div>
-            <h4 class="motion-subtitle">"Dances"</h4>
-            <div class="motion-grid" role="group" aria-label="Dances">
+            </TileSection>
+            <TileSection title="Dances" level=TileLevel::Subtitle>
                 {animations(true)}
-            </div>
-            <div class="motion-adjust">
-                <FacetGroup title="Adjust joints" expanded=editor.adjusting>
-                    <JointControls editor/>
-                </FacetGroup>
-            </div>
-        </div>
+            </TileSection>
+        </TilePanel>
     }
 }
 
@@ -116,55 +115,45 @@ fn JointControls(editor: Editor) -> impl IntoView {
     let joint = editor.joint;
     let symmetric = editor.symmetric;
     let slider = move |axis: usize| {
-        let value = move || editor.pose.with(|pose| pose.get(joint.get())[axis]);
         view! {
-            <label class="motion-axis">
-                <span class="motion-axis-name">{AXES[axis]}</span>
-                <input
-                    type="range"
-                    min="-180"
-                    max="180"
-                    step="1"
-                    prop:value=move || value().to_string()
-                    on:input=move |ev| {
-                        if let Ok(degrees) = event_target_value(&ev).parse::<f32>() {
-                            editor.freeze();
-                            editor
-                                .pose
-                                .update(|pose| {
-                                    pose.set(joint.get_untracked(), axis, degrees, symmetric.get_untracked())
-                                });
-                        }
-                    }
-                />
-                <span class="motion-axis-value">{move || format!("{}°", value())}</span>
-            </label>
+            <AxisSlider
+                name=AXES[axis]
+                value=Signal::derive(move || editor.pose.with(|pose| pose.get(joint.get())[axis]))
+                min=-180
+                max=180
+                unit="°"
+                on_input=Callback::new(move |degrees: f32| {
+                    editor.freeze();
+                    editor
+                        .pose
+                        .update(|pose| {
+                            pose.set(joint.get_untracked(), axis, degrees, symmetric.get_untracked())
+                        });
+                })
+            />
         }
     };
+    let joints = JointId::all()
+        .into_iter()
+        .map(|choice| SelectOption {
+            value: choice.key(),
+            label: choice.label(),
+        })
+        .collect();
     view! {
         <FacetField label="Joint" hint="Or drag one on the model.">
-            <select
-                class="motion-select"
-                aria-label="Joint"
-                on:change=move |ev| {
-                    if let Some(chosen) = JointId::from_key(&event_target_value(&ev)) {
+            <SelectField
+                label="Joint"
+                options=joints
+                selected=Signal::derive(move || joint.get().key())
+                on_select=Callback::new(move |key: String| {
+                    if let Some(chosen) = JointId::from_key(&key) {
                         joint.set(chosen);
                     }
-                }
-            >
-                {JointId::all()
-                    .into_iter()
-                    .map(|choice| {
-                        view! {
-                            <option value=choice.key() selected=move || joint.get() == choice>
-                                {choice.label()}
-                            </option>
-                        }
-                    })
-                    .collect_view()}
-            </select>
+                })
+            />
         </FacetField>
-        <div class="motion-axes">{(0..AXES.len()).map(slider).collect_view()}</div>
+        <AxisList>{(0..AXES.len()).map(slider).collect_view()}</AxisList>
         <div hidden=move || !joint.get().has_mirror()>
             <Segmented
                 label="Sides"

@@ -18,3 +18,4 @@ pub mod page_section;
 pub mod panel;
 pub mod prose;
 pub mod sidebar_layout;
+pub mod tile_section;

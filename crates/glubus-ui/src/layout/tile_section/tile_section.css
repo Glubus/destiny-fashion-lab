@@ -1,0 +1,44 @@
+/* TilePanel, TileSection, TileBar */
+.gu-tile-panel {
+  display: grid;
+  gap: 10px;
+}
+
+.gu-tile-title {
+  margin: 0;
+  color: var(--pv-text-3);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.gu-tile-subtitle {
+  margin: 4px 0 -4px;
+  color: var(--pv-text-2);
+  font-size: 12.5px;
+  font-weight: 550;
+}
+
+.gu-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 8px;
+}
+
+.gu-tile-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+
+.gu-tile-foot {
+  margin-top: 6px;
+}
+
+/* In a collapsed column the tiles stay, one under the other. */
+.gu-col.collapsed .gu-tiles {
+  grid-template-columns: 56px;
+  justify-content: center;
+}

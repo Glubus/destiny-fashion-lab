@@ -40,7 +40,8 @@
   color: var(--pv-text);
 }
 
-.gu-col.collapsed .gu-col-title {
+.gu-col.collapsed .gu-col-title,
+.gu-col.collapsed .gu-col-hide {
   display: none;
 }
 

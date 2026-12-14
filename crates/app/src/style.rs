@@ -6,11 +6,10 @@
 use std::sync::LazyLock;
 
 /// The app's sheets, after the components': a later rule wins a tie.
-const OWN: [&str; 4] = [
+const OWN: [&str; 3] = [
     include_str!("../style/shell.css"),
     include_str!("../style/pages.css"),
     include_str!("../style/editor.css"),
-    include_str!("../style/pose.css"),
 ];
 
 pub struct Bundle {

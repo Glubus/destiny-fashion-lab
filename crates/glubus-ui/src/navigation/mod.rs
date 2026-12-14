@@ -1,4 +1,5 @@
 pub mod action_menu;
+pub mod axis_slider;
 pub mod chip;
 pub mod dev_link;
 pub mod facet_group;
@@ -13,6 +14,7 @@ pub mod range_field;
 pub mod result_count;
 pub mod search_box;
 pub mod segmented;
+pub mod select_field;
 pub mod sort_control;
 pub mod tabs;
 pub mod toggle;
