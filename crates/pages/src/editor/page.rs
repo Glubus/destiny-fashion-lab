@@ -5,13 +5,14 @@
 //! in the stance the loadouts page showed (`&stance=<token>`, see
 //! [`Stance`]): a pose, or an emote that plays.
 
+use glubus_ui::Loading;
 use leptos::prelude::*;
 use leptos_meta::{Meta, Title};
 use leptos_router::hooks::use_query_map;
 
 use dfl_types::pose::PoseAngles;
 use state::{
-    account,
+    account, api,
     outfit::{Body, Class, Editor},
 };
 
@@ -46,6 +47,11 @@ pub fn EditorPage() -> impl IntoView {
         // Once, after hydration: the import needs the browser's cookie.
         Effect::new(move |_| account::import(editor, id.clone(), loadout, notice));
     }
+    // The first HTML names what the guardian wears, so the page reads right
+    // before its script runs and wherever the 3D stage cannot. The browser
+    // that hydrates it reads the answer the server gave.
+    let shown = untrack(|| editor.shown());
+    let known = Resource::new(|| (), move |()| api::labels(shown.clone()));
     view! {
         <Title text="Editor — Destiny Fashion Lab"/>
         <Meta property="og:title" content="Destiny Fashion Lab"/>
@@ -53,6 +59,12 @@ pub fn EditorPage() -> impl IntoView {
             property="og:description"
             content="Destiny 2 3D fitting room: armor, ornaments and shaders."
         />
-        <EditorView editor saved=None/>
+        <Suspense fallback=|| view! { <Loading/> }>
+            {move || Suspend::new(async move {
+                let known = known.await;
+                editor.labels.update(|labels| labels.extend(known));
+                view! { <EditorView editor saved=None/> }
+            })}
+        </Suspense>
     }
 }
