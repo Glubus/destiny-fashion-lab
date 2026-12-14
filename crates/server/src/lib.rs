@@ -2,6 +2,7 @@
 // without the type erasure of the browser's dev builds.
 #![recursion_limit = "256"]
 
+pub mod animated_dyes;
 pub mod api_error;
 pub mod app;
 pub mod client_ip;

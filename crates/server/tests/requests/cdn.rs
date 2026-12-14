@@ -18,6 +18,7 @@ use axum::{
     routing::get,
 };
 use axum_test::{TestServer, TestServerConfig, Transport};
+use cdn::{CdnCache, Upstream};
 use dfl_types::cdn::CdnPath;
 use image::ImageEncoder;
 use loco_rs::{
@@ -29,11 +30,7 @@ use loco_rs::{
 };
 use serde_json::{Value, json};
 use serial_test::serial;
-use server::{
-    app::App,
-    models::cdn_files::{self, Upstream},
-    settings::CdnCache,
-};
+use server::app::App;
 
 const GEAR: &str = "common/destiny2_content/geometry/gear/cached.js";
 const GEOMETRY: &str = "common/destiny2_content/geometry/platform/mobile/geometry/cached.tgxm";
@@ -290,7 +287,7 @@ async fn downloads_a_missing_file_once_then_serves_the_stored_copy() {
         let cache: CdnCache =
             serde_json::from_value(json!({ "dir": "../../target/test-cdn-cache" }))
                 .expect("cache settings");
-        let upstream = Upstream::with_cache(
+        let upstream = Upstream::new(
             &format!("http://{}", listener.local_addr().expect("address")),
             &cache,
         );
@@ -299,7 +296,7 @@ async fn downloads_a_missing_file_once_then_serves_the_stored_copy() {
 
         let path = CdnPath::parse(GEOMETRY).expect("geometry path");
         for _ in 0..2 {
-            let bytes = cdn_files::fetch(&ctx.storage, &upstream, &path)
+            let bytes = cdn::fetch(&ctx.storage, &upstream, &path)
                 .await
                 .expect("fetched");
             assert_eq!(bytes.as_ref(), b"tgxm bytes");

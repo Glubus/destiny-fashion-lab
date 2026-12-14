@@ -26,12 +26,10 @@ tempfile = "3"
 tower_governor = { version = "0.8", features = ["axum"] }
 tower-http = { version = "0.6", features = ["fs", "cors", "compression-br", "compression-gzip", "set-header"] }
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
-tgx = { path = "../tgx" }
+cdn.workspace = true
 dfl-types = { workspace = true, features = ["openapi"] }
 bungie.workspace = true
 entities.workspace = true
-image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
-webp = { version = "0.3", default-features = false }
 thiserror = "2"
 base64 = "0.22"
 imagesize = "0.15"
@@ -53,6 +51,7 @@ path = "src/bin/main.rs"
 
 [dev-dependencies]
 loco-rs = { workspace = true, features = ["testing-core"] }
+tgx = { path = "../tgx" }
 serial_test = "3.1.1"
 axum-test = "17"
 # Decodes the WebP the CDN bundles serve, as the viewer does.

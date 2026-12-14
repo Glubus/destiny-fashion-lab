@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use crate::models::{animated_dyes::AnimatedDyes, items};
+use cdn::AnimatedDyes;
+
+use crate::models::items;
 
 /// A catalog entry in a list, without its asset.
 #[derive(Debug, Serialize, Deserialize, utoipa::ToSchema)]

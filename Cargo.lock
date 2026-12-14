@@ -919,6 +919,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "cdn"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "dfl-types",
+ "futures-util",
+ "image",
+ "loco-rs",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tgx",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "webp",
+]
+
+[[package]]
 name = "cfg-if"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5361,6 +5380,7 @@ dependencies = [
  "axum-test",
  "base64 0.22.1",
  "bungie",
+ "cdn",
  "chacha20poly1305",
  "chrono",
  "cookie",
@@ -5393,7 +5413,6 @@ dependencies = [
  "tracing-subscriber",
  "utoipa",
  "validator",
- "webp",
  "zip",
 ]
 
@@ -5864,6 +5883,7 @@ checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 name = "state"
 version = "0.1.0"
 dependencies = [
+ "dfl-types",
  "futures-util",
  "glubus-ui",
  "js-sys",

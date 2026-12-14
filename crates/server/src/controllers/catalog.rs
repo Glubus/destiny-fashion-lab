@@ -14,7 +14,6 @@ use crate::{
     },
     limiter,
     models::{
-        animated_dyes::AnimatedDyes,
         items,
         owned::{Owned, Status},
     },
@@ -85,7 +84,7 @@ pub(crate) async fn list(
         owned.as_ref().map(|o| o.hashes.as_slice()),
     )
     .await?;
-    let animated_dyes = AnimatedDyes::of(&ctx);
+    let animated_dyes = crate::animated_dyes::of(&ctx);
     let response = format::json(Page::map_query(page, |item| {
         CatalogItem::new(item, &animated_dyes)
     }))?;
@@ -118,7 +117,7 @@ pub(crate) async fn list(
 #[debug_handler]
 pub(crate) async fn show(State(ctx): State<AppContext>, Path(hash): Path<u32>) -> Result<Response> {
     let item = items::Model::find_by_hash(&ctx.db, hash).await?;
-    format::json(ItemResponse::new(item, &AnimatedDyes::of(&ctx)))
+    format::json(ItemResponse::new(item, &crate::animated_dyes::of(&ctx)))
 }
 
 pub fn routes() -> Routes {

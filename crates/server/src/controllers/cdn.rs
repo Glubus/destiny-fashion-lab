@@ -7,17 +7,14 @@ use axum::{
         header::{CACHE_CONTROL, CONTENT_TYPE},
     },
 };
+use cdn::Upstream;
 use dfl_types::cdn::CdnPath;
 use futures_util::future::try_join_all;
 use loco_rs::{controller::ErrorDetail, prelude::*};
 use serde::Deserialize;
 use tower_governor::{GovernorLayer, governor::GovernorConfigBuilder};
 
-use crate::{
-    client_ip::ClientIp,
-    models::cdn_files::{self, Upstream},
-    settings::Settings,
-};
+use crate::{client_ip::ClientIp, settings::Settings};
 
 /// Bungie CDN files, served from the server's copy; they never change.
 #[debug_handler]
@@ -29,7 +26,7 @@ async fn file(
     let Some(path) = CdnPath::parse(&path) else {
         return not_found();
     };
-    let bytes = cdn_files::serve(&ctx.storage, &upstream, &path).await?;
+    let bytes = cdn::serve(&ctx.storage, &upstream, &path).await?;
     format::render()
         .header(CONTENT_TYPE, path.content_type())
         .header(CACHE_CONTROL, "public, max-age=31536000, immutable")
@@ -118,7 +115,7 @@ async fn bundle(
         let loaded = try_join_all(
             batch
                 .iter()
-                .map(|path| cdn_files::serve(&ctx.storage, &upstream, path)),
+                .map(|path| cdn::serve(&ctx.storage, &upstream, path)),
         )
         .await?;
         for file in loaded {
@@ -159,7 +156,7 @@ pub fn routes(ctx: &AppContext) -> Routes {
         .settings()
         .expect("config needs a valid `settings:` block (see Settings)");
     let cache = &settings.cdn_cache;
-    let upstream = Upstream::new(&settings);
+    let upstream = Upstream::new(&settings.bungie.base_url, &settings.cdn_cache);
     let limits = BundleLimits {
         max_files: cache.bundle_max_files,
         max_bytes: cache.bundle_max_bytes,

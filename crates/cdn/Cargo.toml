@@ -1,0 +1,22 @@
+[package]
+name = "cdn"
+version = "0.1.0"
+description = "The Bungie CDN files of the viewer: the cache in the app's storage, the upstream fetch, texture compaction to WebP, and the animated dyes table."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+dfl-types.workspace = true
+tgx = { path = "../tgx" }
+loco-rs.workspace = true
+axum = "0.8"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "gzip", "json", "form"] }
+tokio = { version = "1.45", default-features = false, features = ["rt", "sync"] }
+futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+webp = { version = "0.3", default-features = false }

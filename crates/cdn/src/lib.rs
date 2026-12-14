@@ -1,5 +1,9 @@
 //! Bungie CDN files the viewer downloads, kept in the app's storage. Their
 //! names are content hashes, so a stored copy never goes stale.
+//!
+//! [`serve`] gives a file as the site sends it (images re-encoded as WebP),
+//! [`warm`] and [`warm_all`] fill the cache ahead of visitors, and
+//! [`AnimatedDyes`] reads the table of the dyes the game animates.
 
 use std::{
     collections::{HashMap, HashSet, VecDeque},
@@ -14,10 +18,15 @@ use std::{
 
 use axum::{body::Bytes, http::StatusCode};
 use dfl_types::cdn::{CdnPath, ICONS, TEXTURES};
+use futures_util::{StreamExt, stream};
 use loco_rs::{controller::ErrorDetail, prelude::*, storage::Storage};
 use tokio::sync::{OnceCell, Semaphore};
 
-use crate::settings::CdnCache;
+mod animated_dyes;
+mod config;
+
+pub use animated_dyes::{AnimatedDyes, FILE as ANIMATED_DYES_FILE};
+pub use config::CdnCache;
 
 /// Storage folder for downloads in progress, renamed once complete.
 const PARTIAL: &str = "partial";
@@ -273,20 +282,13 @@ pub struct Upstream {
 }
 
 impl Upstream {
-    /// # Panics
-    /// When the TLS backend cannot start, as `reqwest::Client::new` does.
-    #[must_use]
-    pub fn new(settings: &crate::settings::Settings) -> Self {
-        Self::with_cache(&settings.bungie.base_url, &settings.cdn_cache)
-    }
-
     /// An upstream at `base_url` (Bungie's origin) that downloads and stores
     /// within the limits of `cache`.
     ///
     /// # Panics
     /// When the TLS backend cannot start, as `reqwest::Client::new` does.
     #[must_use]
-    pub fn with_cache(base_url: &str, cache: &CdnCache) -> Self {
+    pub fn new(base_url: &str, cache: &CdnCache) -> Self {
         let client = reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(cache.connect_timeout_seconds))
             .timeout(Duration::from_secs(cache.request_timeout_seconds))
@@ -403,6 +405,44 @@ pub async fn warm(storage: &Storage, upstream: &Upstream, path: &CdnPath) -> Res
     }
     serve(storage, upstream, path).await?;
     Ok(true)
+}
+
+/// Files between two progress lines of [`warm_all`].
+const REPORT_EVERY: usize = 1000;
+
+/// [`warm`] for every path, `jobs` at once, logging the progress and the
+/// files that could not be cached; the run goes on past those.
+pub async fn warm_all(storage: &Storage, upstream: &Upstream, paths: Vec<CdnPath>, jobs: usize) {
+    let total = paths.len();
+    let started = Instant::now();
+    let mut results = stream::iter(paths)
+        .map(|path| async move {
+            let result = warm(storage, upstream, &path).await;
+            (path, result)
+        })
+        .buffer_unordered(jobs);
+    let (mut done, mut downloaded, mut failed) = (0_usize, 0_usize, 0_usize);
+    while let Some((path, result)) = results.next().await {
+        done += 1;
+        match result {
+            Ok(true) => downloaded += 1,
+            Ok(false) => {}
+            Err(err) => {
+                failed += 1;
+                tracing::warn!(file = %path, %err, "could not cache");
+            }
+        }
+        if done % REPORT_EVERY == 0 || done == total {
+            tracing::info!(
+                done,
+                total,
+                downloaded,
+                failed,
+                seconds = started.elapsed().as_secs(),
+                "CDN cache"
+            );
+        }
+    }
 }
 
 /// The stored file under `key`, if any.

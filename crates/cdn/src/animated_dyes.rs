@@ -3,48 +3,21 @@
 //! serves to the viewer (`pkg/dye-animations.bin`, extracted from the game
 //! and absent from the repository). Without that file, nothing is animated.
 
-use std::{
-    io::ErrorKind,
-    path::Path,
-    sync::{Arc, Mutex, PoisonError},
-};
+use std::{io::ErrorKind, path::Path};
 
-use loco_rs::prelude::AppContext;
 use tgx::DyeAnimations;
 
-use crate::settings::Settings;
-
 /// Where the table sits under the site root.
-const FILE: &str = "pkg/dye-animations.bin";
+pub const FILE: &str = "pkg/dye-animations.bin";
 
 /// The animated dyes, by investment hash.
 #[derive(Debug, Default)]
 pub struct AnimatedDyes(DyeAnimations);
 
 impl AnimatedDyes {
-    /// The table of the app, read on first use into its shared store.
-    /// Tests may put their own in the store beforehand.
-    ///
-    /// # Panics
-    /// When the `settings:` block is invalid (checked at boot).
-    #[must_use]
-    pub fn of(ctx: &AppContext) -> Arc<Self> {
-        static INSTALL: Mutex<()> = Mutex::new(());
-        let _one_at_a_time = INSTALL.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(dyes) = ctx.shared_store.get::<Arc<Self>>() {
-            return dyes;
-        }
-        let settings: Settings = ctx
-            .config
-            .settings()
-            .expect("config needs a valid `settings:` block (see Settings)");
-        let dyes = Arc::new(Self::read(&Path::new(&settings.site.root).join(FILE)));
-        ctx.shared_store.insert(dyes.clone());
-        dyes
-    }
-
     /// The table at `path`; empty when there is none or it is unreadable.
-    fn read(path: &Path) -> Self {
+    #[must_use]
+    pub fn read(path: &Path) -> Self {
         let bytes = match std::fs::read(path) {
             Ok(bytes) => bytes,
             Err(err) if err.kind() == ErrorKind::NotFound => return Self::default(),
