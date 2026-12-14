@@ -29,8 +29,6 @@ use dfl_types::error::{ErrorBody, ErrorCode};
 use loco_rs::model::ModelError;
 use server_fns::FnError;
 
-use accounts::sessions;
-
 use wear::PlanError;
 
 /// `axum::Json` for a request body, with a malformed one refused as an
@@ -269,12 +267,16 @@ impl From<bungie::Error> for ApiError {
     }
 }
 
-impl From<sessions::Error> for ApiError {
-    fn from(err: sessions::Error) -> Self {
+/// A missing account is a 404 as it was; Bungie failing to renew a token is
+/// Bungie's 502; the rest is ours.
+impl From<accounts::Error> for ApiError {
+    fn from(err: accounts::Error) -> Self {
         match err {
-            sessions::Error::Bungie(err) => err.into(),
-            sessions::Error::Model(err) => err.into(),
-            sessions::Error::Db(err) => err.into(),
+            accounts::Error::NotFound => Self::not_found(),
+            accounts::Error::Bungie(err) => err.into(),
+            err @ (accounts::Error::NoKey | accounts::Error::Seal(_) | accounts::Error::Db(_)) => {
+                Self::internal(err)
+            }
         }
     }
 }

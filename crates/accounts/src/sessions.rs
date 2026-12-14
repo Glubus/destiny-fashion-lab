@@ -10,27 +10,17 @@ use std::sync::OnceLock;
 
 use bungie::{self, Tokens};
 use chrono::{Duration, Utc};
-use loco_rs::prelude::*;
 use rand::Rng;
+use sea_orm::{
+    ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
+};
 use sha2::{Digest, Sha256};
 use tokio::sync::Mutex;
 
 use self::seal::Sealer;
-use crate::{ModelExt as _, TokenKey};
+use crate::{Error, ModelExt as _, TokenKey};
 pub use entities::sessions::{ActiveModel, Column, Entity, Model};
 pub type Sessions = Entity;
-
-/// Why a session could not be authenticated.
-#[derive(Debug, thiserror::Error)]
-pub enum Error {
-    /// Bungie failed to renew the access token.
-    #[error(transparent)]
-    Bungie(#[from] bungie::Error),
-    #[error(transparent)]
-    Model(#[from] ModelError),
-    #[error(transparent)]
-    Db(#[from] DbErr),
-}
 
 /// Entropy of the session cookie, in bytes.
 const TOKEN_BYTES: usize = 32;
@@ -54,10 +44,8 @@ pub fn install_key(key: &TokenKey) {
     SEALER.get_or_init(|| Sealer::new(key));
 }
 
-fn sealer() -> ModelResult<&'static Sealer> {
-    SEALER
-        .get()
-        .ok_or_else(|| ModelError::Message("the session token key is not installed".to_owned()))
+fn sealer() -> Result<&'static Sealer, Error> {
+    SEALER.get().ok_or(Error::NoKey)
 }
 
 /// What is authenticated along with a sealed token: its column and the
@@ -66,10 +54,10 @@ fn context(column: &str, token_hash: &str) -> String {
     format!("{column}|{token_hash}")
 }
 
-fn seal(column: &str, token_hash: &str, token: &str) -> ModelResult<String> {
+fn seal(column: &str, token_hash: &str, token: &str) -> Result<String, Error> {
     sealer()?
         .seal(&context(column, token_hash), token)
-        .map_err(|_| ModelError::Message("sealing a session token failed".to_owned()))
+        .map_err(Error::Seal)
 }
 
 /// `bytes` random bytes as lowercase hex.
@@ -116,13 +104,13 @@ pub trait ModelExt: Sized {
         db: &DatabaseConnection,
         account_id: i64,
         tokens: &Tokens,
-    ) -> ModelResult<(Self, String)>;
+    ) -> Result<(Self, String), Error>;
 
     /// Ends the session of cookie `token`, if there is one.
     ///
     /// # Errors
     /// Database errors.
-    async fn close(db: &DatabaseConnection, token: &str) -> ModelResult<()>;
+    async fn close(db: &DatabaseConnection, token: &str) -> Result<(), Error>;
 
     /// The account of cookie `token`, with an access token good for at
     /// least a few seconds: an expired one is renewed first. `None` for an
@@ -152,7 +140,7 @@ pub trait ModelExt: Sized {
     ///
     /// # Errors
     /// Database errors.
-    async fn account_id(db: &DatabaseConnection, token: &str) -> ModelResult<Option<i64>>;
+    async fn account_id(db: &DatabaseConnection, token: &str) -> Result<Option<i64>, Error>;
 }
 
 impl ModelExt for Model {
@@ -160,7 +148,7 @@ impl ModelExt for Model {
         db: &DatabaseConnection,
         account_id: i64,
         tokens: &Tokens,
-    ) -> ModelResult<(Self, String)> {
+    ) -> Result<(Self, String), Error> {
         let now = Utc::now();
         Entity::delete_many()
             .filter(Column::RefreshExpiresAt.lt(now))
@@ -190,7 +178,7 @@ impl ModelExt for Model {
         Ok((session, token))
     }
 
-    async fn close(db: &DatabaseConnection, token: &str) -> ModelResult<()> {
+    async fn close(db: &DatabaseConnection, token: &str) -> Result<(), Error> {
         Entity::delete_many()
             .filter(Column::TokenHash.eq(hash(token)))
             .exec(db)
@@ -246,7 +234,7 @@ impl ModelExt for Model {
         )
     }
 
-    async fn account_id(db: &DatabaseConnection, token: &str) -> ModelResult<Option<i64>> {
+    async fn account_id(db: &DatabaseConnection, token: &str) -> Result<Option<i64>, Error> {
         let found = Entity::find()
             .filter(Column::TokenHash.eq(hash(token)))
             .one(db)
@@ -257,7 +245,7 @@ impl ModelExt for Model {
     }
 }
 
-async fn end(session: &Model, db: &DatabaseConnection) -> ModelResult<()> {
+async fn end(session: &Model, db: &DatabaseConnection) -> Result<(), Error> {
     Entity::delete_by_id(session.id).exec(db).await?;
     Ok(())
 }

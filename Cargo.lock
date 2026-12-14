@@ -28,7 +28,6 @@ dependencies = [
  "chrono",
  "entities",
  "hex",
- "loco-rs",
  "rand 0.9.5",
  "sea-orm",
  "serde",

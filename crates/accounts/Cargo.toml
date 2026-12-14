@@ -9,7 +9,6 @@ publish.workspace = true
 [dependencies]
 bungie.workspace = true
 entities.workspace = true
-loco-rs = { workspace = true, features = ["with-db"] }
 sea-orm.workspace = true
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1.45", default-features = false, features = ["sync"] }

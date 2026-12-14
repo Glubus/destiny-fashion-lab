@@ -1,13 +1,14 @@
 //! Bungie.net accounts that signed in to the site, and their browser
 //! sessions ([`sessions`]).
 
+mod error;
 mod key;
 pub mod sessions;
 
+pub use error::Error;
 pub use key::{TokenKey, TokenKeyError};
 
-use loco_rs::prelude::*;
-use sea_orm::sea_query::OnConflict;
+use sea_orm::{ActiveValue, DatabaseConnection, EntityTrait, sea_query::OnConflict};
 
 use bungie::{DestinyMembership, Memberships};
 pub use entities::accounts::{ActiveModel, Column, Entity, Model};
@@ -28,11 +29,11 @@ pub trait ModelExt: Sized {
         db: &DatabaseConnection,
         bungie_id: &str,
         memberships: &Memberships,
-    ) -> ModelResult<Self>;
+    ) -> Result<Self, Error>;
 
     /// # Errors
-    /// `ModelError::EntityNotFound` when there is no such account.
-    async fn find_by_id(db: &DatabaseConnection, id: i64) -> ModelResult<Self>;
+    /// [`Error::NotFound`] when there is no such account.
+    async fn find_by_id(db: &DatabaseConnection, id: i64) -> Result<Self, Error>;
 
     /// The Destiny 2 membership to read the profile of: platform type and id.
     #[must_use]
@@ -44,7 +45,7 @@ impl ModelExt for Model {
         db: &DatabaseConnection,
         bungie_id: &str,
         memberships: &Memberships,
-    ) -> ModelResult<Self> {
+    ) -> Result<Self, Error> {
         let destiny = memberships.destiny.as_ref();
         let row = ActiveModel {
             bungie_id: ActiveValue::Set(bungie_id.to_owned()),
@@ -70,11 +71,8 @@ impl ModelExt for Model {
             .await?)
     }
 
-    async fn find_by_id(db: &DatabaseConnection, id: i64) -> ModelResult<Self> {
-        Entity::find_by_id(id)
-            .one(db)
-            .await?
-            .ok_or(ModelError::EntityNotFound)
+    async fn find_by_id(db: &DatabaseConnection, id: i64) -> Result<Self, Error> {
+        Entity::find_by_id(id).one(db).await?.ok_or(Error::NotFound)
     }
 
     fn destiny_membership(&self) -> Option<(i32, &str)> {
