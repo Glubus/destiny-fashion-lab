@@ -5432,12 +5432,10 @@ dependencies = [
  "entities",
  "futures-util",
  "image",
- "imagesize",
  "leptos",
  "leptos_axum",
  "loco-rs",
  "migration",
- "rand 0.9.5",
  "sea-orm",
  "serde",
  "serde_json",
@@ -5445,14 +5443,11 @@ dependencies = [
  "state",
  "tempfile",
  "tgx",
- "thiserror 2.0.21",
  "tokio",
  "tower-http",
  "tower_governor",
  "tracing",
- "tracing-subscriber",
  "utoipa",
- "validator",
  "wardrobe",
  "wear",
  "zip",
@@ -6571,17 +6566,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tracing-log"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ee855f1f400bd0e5c02d150ae5de3840039a3f54b025156404e34c23c03f47c3"
-dependencies = [
- "log",
- "once_cell",
- "tracing-core",
-]
-
-[[package]]
 name = "tracing-serde"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6604,11 +6588,9 @@ dependencies = [
  "serde",
  "serde_json",
  "sharded-slab",
- "smallvec",
  "thread_local",
  "tracing",
  "tracing-core",
- "tracing-log",
  "tracing-serde",
 ]
 
