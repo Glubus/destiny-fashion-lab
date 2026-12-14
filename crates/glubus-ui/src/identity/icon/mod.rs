@@ -7,6 +7,8 @@ use leptos::prelude::*;
 pub enum Icon {
     ChevronLeft,
     ChevronRight,
+    ChevronUp,
+    ChevronDown,
     Minus,
     Plus,
     MoveVertical,
@@ -36,6 +38,8 @@ pub fn icon(which: Icon, size: u32) -> impl IntoView {
     let paths = match which {
         Icon::ChevronLeft => r#"<path d="m15 18-6-6 6-6"/>"#,
         Icon::ChevronRight => r#"<path d="m9 18 6-6-6-6"/>"#,
+        Icon::ChevronUp => r#"<path d="m18 15-6-6-6 6"/>"#,
+        Icon::ChevronDown => r#"<path d="m6 9 6 6 6-6"/>"#,
         Icon::Minus => r#"<path d="M5 12h14"/>"#,
         Icon::Plus => r#"<path d="M5 12h14"/><path d="M12 5v14"/>"#,
         Icon::MoveVertical => r#"<path d="M12 2v20"/><path d="m8 18 4 4 4-4"/><path d="m8 6 4-4 4 4"/>"#,

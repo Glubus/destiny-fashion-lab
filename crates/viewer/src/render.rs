@@ -23,11 +23,12 @@ use three_d::{
 use three_d::{ColorTexture, DepthTexture, Effect, InnerSpace, SquareMatrix};
 
 use crate::Quality;
-use crate::game::{self, GameInputs, GameMaterial, GameShared};
+use crate::game::{GameInputs, GameMaterial, GameShared};
 use crate::load::{Image, LoadedItem, Plates, SHADER_HOLOGRAM, STAGE_TRANSPARENTS};
 use crate::pose::{BoneTexture, Rig, SharedBones};
 use crate::ssao::{SharedOcclusion, Ssao, use_occlusion};
 use crate::studio::{self, Backdrop, Floor};
+use crate::textures::{self, Layer as ArrayLayer};
 
 /// Armor slots: helmet, arms, chest, legs, class item.
 pub const SLOTS: usize = 5;
@@ -720,32 +721,9 @@ impl Fallbacks {
     }
 }
 
-/// Uploads `image` with its first row at `v = 0`, as the original's
-/// `flipY = false` textures. three-d flips rows on upload, so they go in
-/// reversed.
+/// `image` as a mipmapped texture.
 fn texture(context: &Context, image: &Image, wrap: Wrapping) -> Texture2D {
-    let data = image
-        .rgba
-        .as_chunks::<4>()
-        .0
-        .rchunks(image.width as usize)
-        .flatten()
-        .copied()
-        .collect();
-    Texture2D::new(
-        context,
-        &three_d::CpuTexture {
-            data: three_d::TextureData::RgbaU8(data),
-            width: image.width,
-            height: image.height,
-            min_filter: Interpolation::Linear,
-            mag_filter: Interpolation::Linear,
-            mipmap: Some(Mipmap::default()),
-            wrap_s: wrap,
-            wrap_t: wrap,
-            ..Default::default()
-        },
-    )
+    textures::texture(context, image, wrap, Some(Mipmap::default()))
 }
 
 type GpuPart = Gm<PartGeometry, PartMaterial>;
@@ -1107,14 +1085,13 @@ fn upload_mesh(
 /// The plates of a geometry as one texture array (registers t0..t3 of the
 /// game's shaders), the missing ones neutral.
 fn plate_array(context: &Context, plates: &Plates) -> Texture2DArray {
-    use game::Layer;
-    game::texture_array(
+    textures::texture_array(
         context,
         &[
-            Layer::or_solid(plates.diffuse.as_ref(), GRAY),
-            Layer::or_solid(plates.normal.as_ref(), FLAT_NORMAL),
-            Layer::or_solid(plates.gearstack.as_ref(), GRAY),
-            Layer::or_solid(plates.dyeslot.as_ref(), NO_DYE_SLOT),
+            ArrayLayer::or_solid(plates.diffuse.as_ref(), GRAY),
+            ArrayLayer::or_solid(plates.normal.as_ref(), FLAT_NORMAL),
+            ArrayLayer::or_solid(plates.gearstack.as_ref(), GRAY),
+            ArrayLayer::or_solid(plates.dyeslot.as_ref(), NO_DYE_SLOT),
         ],
         Wrapping::ClampToEdge,
     )
@@ -1191,15 +1168,15 @@ fn dye_set(
             .iter()
             .flat_map(|&(diffuse, normal)| {
                 [
-                    game::Layer::or_solid(diffuse, GRAY),
-                    game::Layer::or_solid(normal, FLAT_NORMAL),
+                    ArrayLayer::or_solid(diffuse, GRAY),
+                    ArrayLayer::or_solid(normal, FLAT_NORMAL),
                 ]
             })
             .collect();
         let remaps = resolved
             .map(|dye| dye.map_or([0.0; 4], |d| table.detail_normal_remap(d.investment_hash)));
         (
-            game::texture_array(context, &layers, Wrapping::Repeat),
+            textures::texture_array(context, &layers, Wrapping::Repeat),
             remaps,
         )
     });

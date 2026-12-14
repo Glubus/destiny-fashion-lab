@@ -43,8 +43,45 @@
   }
 
   .gu-editor-tabs {
-    display: block;
+    display: flex;
     grid-area: tabs;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .gu-editor-tabs > :first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .gu-editor-fold {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--pv-line);
+    border-radius: 50%;
+    background: none;
+    color: var(--pv-text-2);
+    cursor: pointer;
+  }
+
+  .gu-editor-fold:hover {
+    background: rgb(255 255 255 / .08);
+    color: var(--pv-text);
+  }
+
+  /* Folded: the stage takes the column's room, the tabs stay under it. */
+  .gu-editor[data-folded] {
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas: "stage" "tabs";
+  }
+
+  .gu-editor[data-folded] .gu-editor-left,
+  .gu-editor[data-folded] .gu-editor-right {
+    display: none;
   }
 
   .gu-editor .gu-editor-left,

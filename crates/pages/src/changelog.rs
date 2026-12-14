@@ -10,6 +10,16 @@ use leptos_meta::{Meta, Title};
 /// change is a plain sentence about what a player sees.
 pub const RELEASES: &[UpdateRelease] = &[
     UpdateRelease {
+        version: "0.2.3",
+        date: "2026-12-14",
+        changes: &[
+            Change::improved("Outfits load faster, most of all on phones."),
+            Change::new(
+                "On a phone, the arrow next to the tabs hides the panel so the viewer gets the whole screen.",
+            ),
+        ],
+    },
+    UpdateRelease {
         version: "0.2.2",
         date: "2026-12-14",
         changes: &[

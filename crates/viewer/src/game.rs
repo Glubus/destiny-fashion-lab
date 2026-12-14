@@ -12,13 +12,11 @@ use std::{
 
 use tgx::{Effect, EffectStage, EffectTable};
 use three_d::{
-    Blend, BlendEquationType, BlendMultiplierType, ColorMapping, Context, CpuTexture, Cull,
-    DepthTest, EffectMaterialId, Interpolation, Light, Material, MaterialType, Mipmap, Program,
-    RenderStates, Texture2D, Texture2DArray, TextureData, ToneMapping, Vec4, Viewer, Wrapping,
-    WriteMask, lights_shader_source,
+    Blend, BlendEquationType, BlendMultiplierType, ColorMapping, Cull, DepthTest, EffectMaterialId,
+    Light, Material, MaterialType, Program, RenderStates, Texture2D, Texture2DArray, ToneMapping,
+    Vec4, Viewer, WriteMask, lights_shader_source,
 };
 
-use crate::load::Image;
 use crate::render::{DyeSet, SharedLookup};
 use crate::ssao::{SharedOcclusion, use_occlusion};
 
@@ -57,8 +55,6 @@ const ENGINE_SRGB: u32 = 1 | 1 << 4 | 1 << 6 | 1 << 8;
 const HOST_SAMPLERS: usize = 2 + 4 + 2;
 /// Texture units WebGL2 guarantees a fragment program.
 const MAX_SAMPLERS: usize = 16;
-/// Largest side of a layer of the engine's texture arrays.
-const MAX_ARRAY_SIDE: u32 = 2048;
 
 /// Premultiplied alpha blending, keeping the target's alpha (the canvas is
 /// opaque).
@@ -402,119 +398,6 @@ impl Material for GameMaterial {
             MaterialType::Transparent
         } else {
             MaterialType::Opaque
-        }
-    }
-}
-
-/// A layer of an engine texture array: an image, or a solid color where
-/// the image is missing.
-pub(crate) enum Layer<'a> {
-    Image(&'a Image),
-    Solid([u8; 4]),
-}
-
-impl<'a> Layer<'a> {
-    /// `image`, or `solid` where it is missing.
-    pub(crate) fn or_solid(image: Option<&'a Image>, solid: [u8; 4]) -> Self {
-        image.map_or(Self::Solid(solid), Self::Image)
-    }
-}
-
-/// The layers as one texture array, each resampled (bilinear, as the GPU
-/// filters the original) to the largest side among them, at most
-/// [`MAX_ARRAY_SIDE`].
-pub(crate) fn texture_array(
-    context: &Context,
-    layers: &[Layer<'_>],
-    wrap: Wrapping,
-) -> Texture2DArray {
-    let side = |f: fn(&Image) -> u32| {
-        layers
-            .iter()
-            .filter_map(|layer| match layer {
-                Layer::Image(image) => Some(f(image)),
-                Layer::Solid(_) => None,
-            })
-            .max()
-            .unwrap_or(1)
-            .clamp(1, MAX_ARRAY_SIDE)
-    };
-    let (width, height) = (side(|i| i.width), side(|i| i.height));
-    let textures: Vec<CpuTexture> = layers
-        .iter()
-        .map(|layer| CpuTexture {
-            data: TextureData::RgbaU8(resampled(layer, width, height)),
-            width,
-            height,
-            min_filter: Interpolation::Linear,
-            mag_filter: Interpolation::Linear,
-            mipmap: Some(Mipmap::default()),
-            wrap_s: wrap,
-            wrap_t: wrap,
-            ..Default::default()
-        })
-        .collect();
-    Texture2DArray::new(context, &textures.iter().collect::<Vec<_>>())
-}
-
-/// `layer` at `width` × `height`, rows bottom-first: three-d flips rows on
-/// upload, and the game reads the first row at `v = 0`.
-fn resampled(layer: &Layer<'_>, width: u32, height: u32) -> Vec<[u8; 4]> {
-    let (w, h) = (width as usize, height as usize);
-    match layer {
-        Layer::Solid(color) => vec![*color; w * h],
-        Layer::Image(image) if image.width == width && image.height == height => image
-            .rgba
-            .as_chunks::<4>()
-            .0
-            .rchunks(w)
-            .flatten()
-            .copied()
-            .collect(),
-        Layer::Image(image) => {
-            let (iw, ih) = (image.width as usize, image.height as usize);
-            let pixels = image.rgba.as_chunks::<4>().0;
-            // Texel centers: source coordinate of each target texel, its
-            // two neighbours on each axis and the weight of the second.
-            let taps = |n: usize, source: usize| -> Vec<(usize, usize, f32)> {
-                #[expect(clippy::cast_precision_loss, reason = "texture sides")]
-                let scale = source as f32 / n as f32;
-                (0..n)
-                    .map(|i| {
-                        #[expect(clippy::cast_precision_loss, reason = "texture sides")]
-                        let at = ((i as f32 + 0.5) * scale - 0.5).max(0.0);
-                        #[expect(
-                            clippy::cast_possible_truncation,
-                            clippy::cast_sign_loss,
-                            reason = "a non-negative texel index"
-                        )]
-                        let first = (at as usize).min(source - 1);
-                        #[expect(clippy::cast_precision_loss, reason = "texture sides")]
-                        let weight = at - first as f32;
-                        (first, (first + 1).min(source - 1), weight)
-                    })
-                    .collect()
-            };
-            let (columns, rows) = (taps(w, iw), taps(h, ih));
-            let mix = |a: [u8; 4], b: [u8; 4], t: f32| -> [f32; 4] {
-                std::array::from_fn(|c| f32::from(a[c]) + (f32::from(b[c]) - f32::from(a[c])) * t)
-            };
-            let mut out = Vec::with_capacity(w * h);
-            for &(y0, y1, ty) in rows.iter().rev() {
-                for &(x0, x1, tx) in &columns {
-                    let top = mix(pixels[y0 * iw + x0], pixels[y0 * iw + x1], tx);
-                    let bottom = mix(pixels[y1 * iw + x0], pixels[y1 * iw + x1], tx);
-                    #[expect(
-                        clippy::cast_possible_truncation,
-                        clippy::cast_sign_loss,
-                        reason = "a blend of bytes"
-                    )]
-                    out.push(std::array::from_fn(|c| {
-                        (top[c] + (bottom[c] - top[c]) * ty).round() as u8
-                    }));
-                }
-            }
-            out
         }
     }
 }

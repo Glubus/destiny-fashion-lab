@@ -18,6 +18,7 @@ mod quality;
 mod render;
 mod ssao;
 mod studio;
+mod textures;
 
 pub use load::{CatalogItem, Cdn, Image, ItemGeometry, LoadedItem, Plates};
 pub use pose::{Joint, Pose, Rig};

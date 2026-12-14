@@ -83,6 +83,8 @@ pub fn EditorView(
         .map(|choice| choice.phone_label().to_owned())
         .to_vec();
     let phone_index = Signal::derive(move || index_of(&PanelTab::PHONE, tab.get()));
+    // The phone's panel folded away under its tabs; picking a tab unfolds it.
+    let phone_folded = RwSignal::new(false);
     let phone_side = Signal::derive(move || match tab.get() {
         PanelTab::Armor => PhoneSide::Left,
         PanelTab::Outfit | PanelTab::Pose => PhoneSide::Right,
@@ -90,6 +92,7 @@ pub fn EditorView(
     view! {
         <EditorLayout
             phone_side
+            phone_folded
             left=move || {
                 view! {
                     <CollapsibleColumn
@@ -130,6 +133,7 @@ pub fn EditorView(
                         on_select=Callback::new(move |index: usize| {
                             if let Some(choice) = PanelTab::PHONE.get(index) {
                                 tab.set(*choice);
+                                phone_folded.set(false);
                             }
                         })
                     />
