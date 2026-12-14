@@ -38,6 +38,7 @@ pub const SHEETS: &[Sheet] = &[
     crate::sections::figure_strip::SHEET,
     crate::sections::feature::SHEET,
     crate::sections::more_link::SHEET,
+    crate::sections::release_notes::SHEET,
     crate::sections::section_head::SHEET,
     crate::navigation::tabs::SHEET,
     crate::navigation::filter_bar::SHEET,

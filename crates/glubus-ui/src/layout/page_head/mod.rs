@@ -3,11 +3,11 @@
 use leptos::prelude::*;
 
 #[component]
-pub fn PageHead(#[prop(into)] title: String, children: Children) -> impl IntoView {
+pub fn PageHead(#[prop(into)] title: String, #[prop(optional)] children: Option<Children>) -> impl IntoView {
     view! {
         <div class="gu-page-head">
             <h1>{title}</h1>
-            {children()}
+            {children.map(|children| children())}
         </div>
     }
 }

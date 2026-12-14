@@ -1,12 +1,9 @@
 use super::index_of;
-use super::picker::{PickTile, chosen, get_it, get_it_view, piece_counts, shown_name};
+use super::picker::{PickTile, chosen, shown_name};
 use dfl_types::outfit::{Body, Class, Kind, Slot};
 use glubus_ui::{ActionButton, ActionKind, Dropdown, Segmented, SlotCard, SlotLine, TileSize};
 use leptos::prelude::*;
-use state::{
-    outfit::{Editor, PickerTarget},
-    owned::Owned,
-};
+use state::outfit::{Editor, PickerTarget};
 
 /// One armor slot: the piece, its ornament and its shader. The big tile and
 /// the name show what the guardian wears: the ornament when there is one,
@@ -35,7 +32,6 @@ pub(super) fn ArmorCard(editor: Editor, place: Slot) -> impl IntoView {
         move |target| Signal::derive(move || chosen(editor, target).map(|hash| editor.label(hash)));
     let piece_line = Signal::derive(move || Some(shown_name(editor, armor)));
     let default_line = Signal::derive(|| Some("Default".to_owned()));
-    let owned: Owned = expect_context();
     view! {
         <SlotCard
             label=slot.label()
@@ -62,11 +58,6 @@ pub(super) fn ArmorCard(editor: Editor, place: Slot) -> impl IntoView {
                         }
                     }}
                     <SlotLine label="Shader" value=line(shader)/>
-                    {move || {
-                        let held = [armor, ornament, shader];
-                        let counted = if piece_counts(editor, slot) { &held[..] } else { &held[1..] };
-                        get_it_view(get_it(editor, owned, counted))
-                    }}
                 }
             }
         />
@@ -92,7 +83,6 @@ pub(super) fn WeaponCard(editor: Editor) -> impl IntoView {
             .is_some_and(|target| target.slot.is_none())
     });
     let line = Signal::derive(move || chosen(editor, shader).map(|hash| editor.label(hash)));
-    let owned: Owned = expect_context();
     view! {
         <SlotCard
             label="Weapon"
@@ -103,7 +93,6 @@ pub(super) fn WeaponCard(editor: Editor) -> impl IntoView {
             lines=move || {
                 view! {
                     <SlotLine label="Shader" value=line/>
-                    {move || get_it_view(get_it(editor, owned, &[weapon, shader]))}
                 }
             }
         />

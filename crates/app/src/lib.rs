@@ -15,8 +15,8 @@ use leptos_router::{
 };
 
 use pages::{
-    ChangelogNotice, Creator, EditorPage, Gallery, ImportToast, Landing, LoadoutsPage, Look,
-    MyOutfitsPage, NavBar, NotFound, SITE_NAME, SavedPage, Shared,
+    ChangelogNotice, ChangelogPage, Creator, EditorPage, Gallery, ImportToast, Landing,
+    LoadoutsPage, Look, MyOutfitsPage, NavBar, NotFound, SITE_NAME, SavedPage, Shared,
 };
 use state::{account, outfit, owned, saved};
 /// Where the source code is published.
@@ -60,6 +60,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("/o/:code") view=Shared ssr=SsrMode::Async/>
                     <Route path=path!("/look/:link") view=Look ssr=SsrMode::Async/>
                     <Route path=path!("/gallery") view=Gallery ssr=SsrMode::Async/>
+                    <Route path=path!("/changelog") view=ChangelogPage/>
                     <Route path=path!("/loadouts") view=LoadoutsPage/>
                     <Route path=path!("/saved") view=SavedPage/>
                     <Route path=path!("/me/outfits") view=MyOutfitsPage/>

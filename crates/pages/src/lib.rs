@@ -17,7 +17,7 @@ mod thumbnails;
 mod touch;
 
 pub use self::{
-    changelog::{ChangelogNotice, RELEASES},
+    changelog::{ChangelogNotice, ChangelogPage, RELEASES},
     chrome::{CharacterBanner, ImportToast, NavBar},
     creator::Creator,
     editor::EditorPage,

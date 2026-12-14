@@ -42,10 +42,4 @@ pub fn SlotLine(#[prop(into)] label: String, #[prop(into)] value: Signal<Option<
     }
 }
 
-/// A muted line under a slot card's lines, cut with an ellipsis when it is too long; `title` has the full text.
-#[component]
-pub fn SlotNote(#[prop(into)] text: String, #[prop(into)] title: String) -> impl IntoView {
-    view! { <span class="gu-slot-note" title=title>{text}</span> }
-}
-
 crate::css::sheet!("slot_card");

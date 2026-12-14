@@ -70,11 +70,6 @@
   width: 62px;
 }
 
-.gu-slot-lines .gu-slot-note {
-  color: var(--pv-text-3);
-  font-size: 11px;
-}
-
 .gu-slot-lines em {
   font-style: normal;
   color: var(--pv-text-3);

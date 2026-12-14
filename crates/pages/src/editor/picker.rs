@@ -3,13 +3,13 @@ use dfl_types::outfit::{DEFAULT_WEAPON, Kind, Slot};
 use dfl_types::query::catalog::CatalogQuery;
 use glubus_ui::{
     FilterMenu, FilterRow, Flyout, FlyoutAction, Icon, ItemResults, ItemTile, NoteKind, PageNote,
-    PaletteGroup, Placeholder, SearchBox, Segmented, SlotNote, Swatch, Swatches, TileSize, Toggle,
+    PaletteGroup, Placeholder, SearchBox, Segmented, Swatch, Swatches, TileSize, Toggle,
 };
 use leptos::prelude::*;
 use state::{
     api::icon_url,
     outfit::{Editor, PickerTarget},
-    owned::{self, Owned},
+    owned::Owned,
 };
 
 /// A shader's dye colors as its card shows them, part by part of the armor.
@@ -187,30 +187,6 @@ pub(super) fn PickTile(
             />
         }
     }
-}
-
-/// The "Get it" lines of a card holding what `targets` choose: one per
-/// chosen thing the visitor does not own and whose source is known.
-pub(super) fn get_it(editor: Editor, owned: Owned, targets: &[PickerTarget]) -> Vec<owned::GetIt> {
-    let hashes: Vec<u32> = targets
-        .iter()
-        .filter_map(|target| chosen(editor, *target))
-        .collect();
-    let owned = owned.hashes();
-    editor.labels.with(|labels| {
-        owned::get_it(
-            hashes.iter().map(|hash| (*hash, labels.get(hash))),
-            owned.as_deref(),
-        )
-    })
-}
-
-/// The muted "Get it" lines under a card's lines.
-pub(super) fn get_it_view(lines: Vec<owned::GetIt>) -> impl IntoView {
-    lines
-        .into_iter()
-        .map(|line| view! { <SlotNote text=line.text title=line.title/> })
-        .collect_view()
 }
 
 /// What an item of `target` is, as its card says under its name: "Exotic

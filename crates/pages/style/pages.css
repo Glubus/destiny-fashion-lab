@@ -19,6 +19,15 @@
   }
 }
 
+/* ---- changelog ---- */
+.page.changelog {
+  max-width: 760px;
+  gap: 24px;
+  padding-top: 28px;
+  padding-left: 20px;
+  padding-right: 20px;
+}
+
 /* ---- gallery ---- */
 .page.gallery {
   padding-top: 28px;

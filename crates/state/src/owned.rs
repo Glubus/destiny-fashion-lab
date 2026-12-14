@@ -17,7 +17,6 @@ use crate::{account::Session, api::icon_url};
 use dfl_types::account::Me;
 use dfl_types::{
     gallery::Piece,
-    outfit::Label,
     owned::{Inventory, Status},
 };
 
@@ -113,47 +112,6 @@ pub fn missing_count(look: &[Piece], owned: &HashSet<u32>) -> usize {
         .sum()
 }
 
-/// Most "Get it" lines a card shows.
-const GET_IT_MAX: usize = 3;
-
-/// One "Get it" line of a card: what to write and the tooltip with the
-/// name of the item it is about.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GetIt {
-    pub text: String,
-    pub title: String,
-}
-
-/// The "Get it" lines of a card holding `things` (hash and label, `None`
-/// while the label is not loaded): one per thing known not to be owned
-/// whose source is known, at most [`GET_IT_MAX`]. Nothing while `owned` is
-/// unknown (signed out).
-#[must_use]
-pub fn get_it<'a>(
-    things: impl IntoIterator<Item = (u32, Option<&'a Label>)>,
-    owned: Option<&HashSet<u32>>,
-) -> Vec<GetIt> {
-    let Some(owned) = owned else {
-        return Vec::new();
-    };
-    things
-        .into_iter()
-        .filter(|(hash, _)| !owned.contains(hash))
-        .filter_map(|(_, label)| {
-            let label = label?;
-            let source = label
-                .source
-                .as_deref()
-                .filter(|source| !source.is_empty())?;
-            Some(GetIt {
-                text: format!("Get it: {source}"),
-                title: format!("{}: {source}", label.name),
-            })
-        })
-        .take(GET_IT_MAX)
-        .collect()
-}
-
 /// The icons of `look`, with what is not in `owned` marked missing; with
 /// `owned` unknown nothing is.
 #[must_use]
@@ -182,62 +140,6 @@ pub fn icons(look: &[Piece], owned: Option<&HashSet<u32>>) -> Vec<LookIcon> {
 mod tests {
     use super::*;
     use dfl_types::gallery::Swatch;
-
-    fn label(name: &str, source: Option<&str>) -> Label {
-        Label {
-            name: name.to_owned(),
-            icon: None,
-            exotic: false,
-            source: source.map(str::to_owned),
-            animated: false,
-            palette: None,
-        }
-    }
-
-    #[test]
-    fn get_it_lines_cover_what_is_not_owned_and_has_a_source() {
-        let owned = HashSet::from([1]);
-        let helm = label("Helm", Some("Raid: Vault of Glass"));
-        let ornament = label("Frost", Some("Eververse"));
-        let shader = label("Dye", None);
-        let things = [
-            (1, Some(&helm)),
-            (2, Some(&ornament)),
-            (3, Some(&shader)),
-            (4, None),
-        ];
-        // Only the ornament: the helm is owned, the shader has no source,
-        // the last label is not loaded.
-        assert_eq!(
-            get_it(things, Some(&owned)),
-            [GetIt {
-                text: "Get it: Eververse".to_owned(),
-                title: "Frost: Eververse".to_owned(),
-            }]
-        );
-        // Signed out (or the inventory withheld): nothing.
-        assert!(get_it(things, None).is_empty());
-        // Everything owned: nothing.
-        assert!(get_it(things, Some(&HashSet::from([1, 2, 3, 4]))).is_empty());
-    }
-
-    #[test]
-    fn get_it_shows_three_lines_at_most_and_skips_empty_sources() {
-        let blank = label("Blank", Some(""));
-        let labels: Vec<Label> = (0..5)
-            .map(|n| label(&format!("Item {n}"), Some("Somewhere")))
-            .collect();
-        let owned = HashSet::new();
-        let things = std::iter::once((9, Some(&blank))).chain(
-            labels
-                .iter()
-                .zip(0..)
-                .map(|(label, hash)| (hash, Some(label))),
-        );
-        let lines = get_it(things, Some(&owned));
-        assert_eq!(lines.len(), 3);
-        assert_eq!(lines[0].title, "Item 0: Somewhere");
-    }
 
     fn piece(hash: Option<u32>, shader: Option<u32>) -> Piece {
         Piece {

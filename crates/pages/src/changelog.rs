@@ -2,31 +2,91 @@
 //! been told about yet. The last version it was told about is kept in its
 //! local storage.
 
-use glubus_ui::{UpdateNotice, UpdateRelease};
+use glubus_ui::{Change, Page, PageHead, ReleaseNotes, UpdateNotice, UpdateRelease};
 use leptos::prelude::*;
+use leptos_meta::{Meta, Title};
 
 /// Every release, newest first; the first is the app's own version. Each
-/// line says, in a player's words, what they can do now.
+/// change is a plain sentence about what a player sees.
 pub const RELEASES: &[UpdateRelease] = &[
     UpdateRelease {
-        version: "0.2.1",
+        version: "0.2.2",
+        date: "2026-12-14",
         changes: &[
-            "The dice takes you to the item it picked and puts it in the spotlight.",
-            "A shader's dye colors read at a glance in its card.",
+            Change::new("A Changelog page, linked from the top bar."),
+            Change::fixed("Armor cards no longer overflow when you don't own a piece."),
+        ],
+    },
+    UpdateRelease {
+        version: "0.2.1",
+        date: "2026-12-14",
+        changes: &[
+            Change::improved(
+                "The dice now opens the page of the item it picked and highlights it.",
+            ),
+            Change::improved("Bigger dye colors in the shader card."),
         ],
     },
     UpdateRelease {
         version: "0.2.0",
+        date: "2026-12-14",
         changes: &[
-            "Filter shaders by up to two colors, or keep only those with an in-game effect.",
-            "A shader's card shows its dye colors on plate, cloth and suit.",
-            "Roll the dice in the item picker for a random pick that fits your filters.",
-            "Random look dresses your guardian in random ornaments and one matching shader.",
-            "Point at an item to see what it is, where it comes from and whether you own it.",
-            "Season Pass rewards now name their season.",
+            Change::new("Filter shaders by color. Pick two colors to find shaders that use both."),
+            Change::new("Filter shaders by in-game effect."),
+            Change::new(
+                "Dice button in the item picker, and a Random look button for the whole outfit.",
+            ),
+            Change::new("Hover any item to see where it drops and whether you own it."),
+            Change::improved("Season Pass rewards now say which season they're from."),
         ],
     },
 ];
+
+/// A release's date (`YYYY-MM-DD`) in words: "December 14, 2026". Any other
+/// text is shown as it is.
+fn release_date(iso: &str) -> String {
+    const MONTHS: [&str; 12] = [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ];
+    let mut parts = iso.split('-');
+    let (Some(year), Some(month), Some(day), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return iso.to_owned();
+    };
+    let month = month
+        .parse::<usize>()
+        .ok()
+        .and_then(|month| MONTHS.get(month.checked_sub(1)?));
+    match (month, day.parse::<u8>()) {
+        (Some(month), Ok(day)) => format!("{month} {day}, {year}"),
+        _ => iso.to_owned(),
+    }
+}
+
+/// `/changelog`: every release, newest first.
+#[component]
+pub fn ChangelogPage() -> impl IntoView {
+    view! {
+        <Title text="Changelog — Destiny Fashion Lab"/>
+        <Meta property="og:title" content="Changelog — Destiny Fashion Lab"/>
+        <Page class="changelog">
+            <PageHead title="Changelog"/>
+            <ReleaseNotes releases=RELEASES.to_vec() date=release_date/>
+        </Page>
+    }
+}
 
 /// Where the browser keeps the last version it was told about.
 #[cfg(feature = "hydrate")]
@@ -80,7 +140,9 @@ pub fn ChangelogNotice(version: &'static str) -> impl IntoView {
     let close = Callback::new(move |()| missed.set(Vec::new()));
     move || {
         let releases = missed.get();
-        (!releases.is_empty()).then(|| view! { <UpdateNotice version releases on_close=close/> })
+        (!releases.is_empty()).then(
+            || view! { <UpdateNotice version releases all_href="/changelog" on_close=close/> },
+        )
     }
 }
 
@@ -91,17 +153,28 @@ mod tests {
     const RELEASES: &[UpdateRelease] = &[
         UpdateRelease {
             version: "1.10.0",
-            changes: &["c"],
+            date: "2026-03-01",
+            changes: &[Change::new("c")],
         },
         UpdateRelease {
             version: "1.2.0",
-            changes: &["b"],
+            date: "2026-02-01",
+            changes: &[Change::new("b")],
         },
         UpdateRelease {
             version: "1.1.0",
-            changes: &["a"],
+            date: "2026-01-01",
+            changes: &[Change::new("a")],
         },
     ];
+
+    #[test]
+    fn a_release_date_reads_as_words() {
+        assert_eq!(release_date("2026-12-14"), "December 14, 2026");
+        assert_eq!(release_date("2026-01-05"), "January 5, 2026");
+        assert_eq!(release_date("2026-13-01"), "2026-13-01");
+        assert_eq!(release_date("soon"), "soon");
+    }
 
     fn versions(releases: &[UpdateRelease]) -> Vec<&str> {
         releases.iter().map(|release| release.version).collect()

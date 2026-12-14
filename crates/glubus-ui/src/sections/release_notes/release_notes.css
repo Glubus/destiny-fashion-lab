@@ -1,0 +1,95 @@
+/* ReleaseNotes: a timeline down the left, a dot per release on it. */
+.gu-releases {
+  position: relative;
+  display: grid;
+  gap: 28px;
+  max-width: 680px;
+  margin: 8px 0 0;
+  padding: 0 0 0 28px;
+  list-style: none;
+}
+
+.gu-releases::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--pv-border);
+}
+
+.gu-release {
+  position: relative;
+  display: grid;
+  gap: 10px;
+}
+
+.gu-release::before {
+  content: "";
+  position: absolute;
+  left: -27px;
+  top: 7px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--pv-bg);
+  box-shadow: inset 0 0 0 2px var(--pv-border-strong);
+}
+
+.gu-release-latest::before {
+  background: var(--pv-accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--pv-accent) 25%, transparent);
+}
+
+.gu-release-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.gu-release-head h2 {
+  margin: 0;
+  font-size: var(--pv-fs-lg);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.gu-release-tag {
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--pv-accent) 18%, transparent);
+  color: var(--pv-accent);
+  font-size: var(--pv-fs-meta);
+  font-weight: 600;
+}
+
+.gu-release-head time {
+  color: var(--pv-text-3);
+  font-size: var(--pv-fs-sm);
+}
+
+.gu-release > ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--pv-border);
+  border-radius: 12px;
+  background: var(--pv-plate);
+  list-style: none;
+}
+
+.gu-release > ul > li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--pv-text-2);
+  line-height: 1.45;
+}
+
+.gu-release-latest > ul {
+  border-color: color-mix(in srgb, var(--pv-accent) 30%, var(--pv-border));
+}

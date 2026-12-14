@@ -49,6 +49,7 @@ pub fn NavBar() -> impl IntoView {
             links.push(page("/loadouts", "Loadouts"));
             links.push(page("/saved", "Saved"));
         }
+        links.push(page("/changelog", "Changelog"));
         links.push(NavItem {
             external: true,
             wide_only: true,

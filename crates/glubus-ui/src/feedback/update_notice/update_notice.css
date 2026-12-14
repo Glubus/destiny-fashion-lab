@@ -98,21 +98,51 @@
 }
 
 .gu-update-body li {
-  position: relative;
-  padding-left: 14px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   color: var(--pv-text-2);
   line-height: 1.4;
 }
 
-.gu-update-body li::before {
-  content: "";
-  position: absolute;
-  left: 2px;
-  top: .55em;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--pv-accent);
+/* A change's label: what kind of change it is, in its color. */
+.gu-change {
+  flex: none;
+  min-width: 62px;
+  padding: 1px 0;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: .03em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.gu-change-new {
+  background: color-mix(in srgb, var(--pv-accent) 18%, transparent);
+  color: var(--pv-accent);
+}
+
+.gu-change-improved {
+  background: rgb(110 207 140 / .15);
+  color: #7fd69a;
+}
+
+.gu-change-fixed {
+  background: rgb(241 182 106 / .15);
+  color: var(--pv-accent-2);
+}
+
+.gu-update-all {
+  justify-self: start;
+  color: var(--pv-accent);
+  font-size: var(--pv-fs-meta);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.gu-update-all:hover {
+  text-decoration: underline;
 }
 
 /* On a phone it spans the foot of the screen, clear of its rounded corners. */
