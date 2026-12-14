@@ -2,6 +2,7 @@ use super::session::{ITEM_BUDGET, SESSION};
 use super::share::PREVIEW_SIZE;
 use crate::stage::browser::{Learn, Want, cdn, evict, is_cached, load, pose_of};
 use crate::thumbnails::stance::{Stance, stance_of};
+use dfl_types::pose::PoseAngles;
 use js_sys::Promise;
 use leptos::{
     prelude::*,
@@ -10,7 +11,6 @@ use leptos::{
 use state::{
     motion::Animation,
     outfit::{Payload, Slot, SlotPick, WeaponPick},
-    pose::PoseAngles,
 };
 use std::rc::Rc;
 use viewer::{Clip, Rig, Scene, Skeleton};

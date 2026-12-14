@@ -24,12 +24,12 @@ type Markers = Vec<Option<[f32; 2]>>;
 /// for the save request, the guardian in `pose` if given (else as shown);
 /// `None` when there is no 3D scene or the browser cannot encode WebP.
 #[cfg(feature = "hydrate")]
-pub fn capture_preview(pose: Option<&state::pose::PoseAngles>) -> Option<String> {
+pub fn capture_preview(pose: Option<&dfl_types::pose::PoseAngles>) -> Option<String> {
     browser::preview(pose)
 }
 
 /// The pose of the frame on the stage, to carry on from it by hand.
 #[cfg(feature = "hydrate")]
-pub fn frozen_pose() -> Option<state::pose::PoseAngles> {
+pub fn frozen_pose() -> Option<dfl_types::pose::PoseAngles> {
     browser::frozen_pose()
 }

@@ -11,6 +11,5 @@ pub mod motion;
 pub mod my_outfits;
 pub mod outfit;
 pub mod owned;
-pub mod pose;
 pub mod saved;
 pub mod wear;

@@ -1,9 +1,7 @@
 use super::state::{JOINT_DRAG, JointDrag, RIGGING, STATE, Turn, with_state};
+use dfl_types::pose::{Drag, JointId, JointTip};
 use leptos::{ev, prelude::*};
-use state::{
-    outfit::Editor,
-    pose::{Drag, JointId, JointTip},
-};
+use state::outfit::Editor;
 
 /// Starts dragging `joint`'s marker.
 pub fn joint_down(event: &ev::PointerEvent, joint: JointId, editor: Editor) {

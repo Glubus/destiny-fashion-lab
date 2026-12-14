@@ -4007,6 +4007,7 @@ dependencies = [
 name = "pages"
 version = "0.1.0"
 dependencies = [
+ "dfl-types",
  "futures-util",
  "glubus-ui",
  "http",

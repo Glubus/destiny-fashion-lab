@@ -1,4 +1,4 @@
-use super::model::{Kind, Slot};
+use dfl_types::outfit::{Kind, Slot};
 
 /// The slot (`None`: the weapon) and kind the picker is choosing for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

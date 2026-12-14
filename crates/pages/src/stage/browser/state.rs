@@ -4,11 +4,11 @@ use crate::{
     stage::{Markers, StageStatus},
     touch::Pointers,
 };
+use dfl_types::pose::JointId;
 use leptos::prelude::*;
 use state::{
     motion::Animation,
     outfit::{Body, Editor, Label},
-    pose::JointId,
 };
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 use viewer::{Cdn, Clip, LoadedItem, Pose, Quality, Rig, SLOTS, Scene, Skeleton};

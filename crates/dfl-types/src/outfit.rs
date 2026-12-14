@@ -1,3 +1,7 @@
+//! The outfit as the API stores it (format v1): class, body, one pick per
+//! slot, the weapon, the pose. The server's `models::outfits` writes the
+//! same JSON.
+
 use crate::pose::PoseAngles;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;

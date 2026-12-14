@@ -1,11 +1,9 @@
-use super::model::{
+use super::panel::{PanelTab, PickerTarget};
+use crate::motion::Animation;
+use dfl_types::outfit::{
     Body, Class, Kind, Label, Payload, Piece, Slot, SlotPick, WeaponPick, WeaponPiece,
 };
-use super::panel::{PanelTab, PickerTarget};
-use crate::{
-    motion::Animation,
-    pose::{JointId, PoseAngles, Preset},
-};
+use dfl_types::pose::{JointId, PoseAngles, Preset};
 use leptos::prelude::*;
 use std::collections::HashMap;
 

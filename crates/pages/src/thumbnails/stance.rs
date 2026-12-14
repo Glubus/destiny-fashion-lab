@@ -1,5 +1,6 @@
 use super::cache::outfit_hash;
-use state::{motion::Animation, outfit::Payload, pose::Preset};
+use dfl_types::pose::Preset;
+use state::{motion::Animation, outfit::Payload};
 
 /// How the guardian stands in a render.
 #[derive(Debug, Clone, Copy, PartialEq)]

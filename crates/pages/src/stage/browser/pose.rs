@@ -1,16 +1,16 @@
 use super::render::redraw;
 use super::state::{PLAYBACK, POSE, RIGGING, with_state};
 use crate::stage::Markers;
-use state::pose::PoseAngles;
+use dfl_types::pose::PoseAngles;
 use viewer::{Joint, Pose, Rig, Scene};
 
 /// Asks for the pose the editor holds.
-pub fn set_pose(angles: &state::pose::PoseAngles) {
+pub fn set_pose(angles: &dfl_types::pose::PoseAngles) {
     POSE.set(pose_of(angles));
     apply_pose();
 }
 
-pub fn pose_of(angles: &state::pose::PoseAngles) -> Pose {
+pub fn pose_of(angles: &dfl_types::pose::PoseAngles) -> Pose {
     let joints = angles
         .bones()
         .map(|(bone, degrees)| Joint {

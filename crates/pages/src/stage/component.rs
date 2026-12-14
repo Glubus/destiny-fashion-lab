@@ -2,11 +2,9 @@
 use super::browser;
 use super::input::{joint_down, pointer_down, pointer_move, pointer_up, wheel};
 use super::{Markers, StageStatus};
+use dfl_types::pose::JointId;
 use leptos::{html, prelude::*};
-use state::{
-    outfit::{Editor, PanelTab},
-    pose::JointId,
-};
+use state::outfit::{Editor, PanelTab};
 
 #[component]
 pub fn Stage(editor: Editor) -> impl IntoView {

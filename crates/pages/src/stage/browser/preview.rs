@@ -12,7 +12,7 @@ const PREVIEW_QUALITY: f64 = 0.85;
 /// Renders the scene offscreen at [`PREVIEW_SIZE`], the guardian in
 /// `pose` if given (the stage gets its own back after), and encodes it
 /// with a scratch 2D canvas: `putImageData`, then `toDataURL`.
-pub fn preview(pose: Option<&state::pose::PoseAngles>) -> Option<String> {
+pub fn preview(pose: Option<&dfl_types::pose::PoseAngles>) -> Option<String> {
     use leptos::wasm_bindgen::{Clamped, JsCast, JsValue};
     use web_sys::{CanvasRenderingContext2d, ImageData};
 

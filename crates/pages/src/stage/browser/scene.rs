@@ -9,12 +9,12 @@ use crate::{
     stage::{Markers, StageStatus},
     touch::Pointers,
 };
+use dfl_types::pose::JointId;
 use leptos::{
     prelude::*,
     task::spawn_local,
     wasm_bindgen::{JsCast, closure::Closure},
 };
-use state::pose::JointId;
 use viewer::{Rig, SLOTS, Scene};
 use web_sys::HtmlCanvasElement;
 

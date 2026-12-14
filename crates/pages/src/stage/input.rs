@@ -1,7 +1,8 @@
 #[cfg(feature = "hydrate")]
 use super::browser;
+use dfl_types::pose::JointId;
 use leptos::{ev, prelude::*};
-use state::{outfit::Editor, pose::JointId};
+use state::outfit::Editor;
 
 pub(super) fn joint_down(event: &ev::PointerEvent, joint: JointId, editor: Editor) {
     editor.joint.set(joint);

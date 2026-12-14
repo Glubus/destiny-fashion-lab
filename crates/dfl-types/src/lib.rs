@@ -4,3 +4,5 @@
 pub mod cdn;
 pub mod error;
 pub mod guardian;
+pub mod outfit;
+pub mod pose;

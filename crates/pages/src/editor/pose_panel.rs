@@ -7,12 +7,8 @@ use glubus_ui::{
 };
 use leptos::prelude::*;
 
-use state::{
-    glyphs,
-    motion::Animation,
-    outfit::Editor,
-    pose::{AXES, JointId, PoseAngles, Preset},
-};
+use dfl_types::pose::{AXES, JointId, PoseAngles, Preset};
+use state::{glyphs, motion::Animation, outfit::Editor};
 
 /// The pose of the frame on the stage, which only the browser has.
 fn frozen_pose() -> Option<PoseAngles> {

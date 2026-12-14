@@ -12,10 +12,8 @@
 
 use std::collections::BTreeMap;
 
-use crate::{
-    outfit::{Body, Class, Payload, Piece, Slot, WeaponPiece},
-    pose::PoseAngles,
-};
+use crate::outfit::{Body, Class, Payload, Piece, Slot, WeaponPiece};
+use dfl_types::pose::PoseAngles;
 
 /// Longest encoded link the server reads, in characters.
 pub const MAX_LEN: usize = 4096;
@@ -301,7 +299,7 @@ fn unbase64url(text: &str) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pose::Preset;
+    use dfl_types::pose::Preset;
 
     fn full() -> Payload {
         Payload {
