@@ -13,14 +13,14 @@ use super::{
 };
 use crate::models::outfits::ModelExt as _;
 use crate::models::saved_outfits::ModelExt as _;
-use crate::models::sessions::ModelExt as _;
 use crate::{
     dtos::{
         common::Page,
         outfits::{MyOutfitSummary, OutfitSummary},
     },
-    models::{outfits, saved_outfits, sessions},
+    models::{outfits, saved_outfits},
 };
+use accounts::sessions::{self, ModelExt as _};
 
 /// The account of the request, or a 401. Needs no call to Bungie.
 pub(super) async fn account_id(ctx: &AppContext, headers: &HeaderMap) -> Result<i64> {

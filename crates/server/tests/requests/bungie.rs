@@ -30,9 +30,8 @@ use serial_test::serial;
 use server::{
     app::App,
     models::{
-        accounts,
         manifest_definitions::{self, Kind},
-        outfit_wear_counts, sessions,
+        outfit_wear_counts,
     },
 };
 
@@ -41,8 +40,8 @@ use crate::fixtures::{
     TITAN_ARMS_ORNAMENT, TITAN_EXOTIC_HELMET, TITAN_EXOTIC_HELMET_ORNAMENT, WEAPON, seed_catalog,
     seed_reissue_and_collectibles,
 };
+use accounts::sessions::{self, ModelExt as _};
 use server::models::manifest_definitions::ModelExt as _;
-use server::models::sessions::ModelExt as _;
 
 /// `base64("client-1:secret-1")`.
 const BASIC: &str = "Basic Y2xpZW50LTE6c2VjcmV0LTE=";

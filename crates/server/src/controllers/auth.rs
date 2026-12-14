@@ -17,13 +17,9 @@ use axum::{
 use loco_rs::{controller::ErrorDetail, prelude::*};
 use serde::Deserialize;
 
-use crate::models::accounts::ModelExt as _;
-use crate::models::sessions::ModelExt as _;
-use crate::{
-    api_error::ApiError,
-    models::{accounts, sessions},
-    settings::Settings,
-};
+use crate::{api_error::ApiError, settings::Settings};
+use accounts::ModelExt as _;
+use accounts::sessions::{self, ModelExt as _};
 
 /// Cookie holding the session token. This is the base name: see
 /// [`cookie_name`] for the one on the wire.

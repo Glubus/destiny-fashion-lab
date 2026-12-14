@@ -4,6 +4,8 @@
 
 use std::net::SocketAddr;
 
+use accounts::ModelExt as _;
+use accounts::sessions::{self, ModelExt as _};
 use axum::http::{HeaderName, HeaderValue};
 use axum_test::TestServer;
 use bungie::{Client, Credentials, Memberships, Tokens};
@@ -17,13 +19,7 @@ use loco_rs::{
 use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
 use serde_json::json;
 use serial_test::serial;
-use server::models::accounts::ModelExt as _;
-use server::models::sessions::ModelExt as _;
-use server::{
-    app::App,
-    models::{accounts, sessions},
-    settings::Settings,
-};
+use server::{app::App, settings::Settings};
 
 /// `public_url` of `config/test.yaml`.
 const SITE: &str = "https://dfl.test";

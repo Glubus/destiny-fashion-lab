@@ -17,7 +17,7 @@ use tower_http::compression::{
     predicate::{DefaultPredicate, NotForContentType, Predicate},
 };
 
-use crate::{controllers, frontend, models::sessions, settings::Settings, tasks};
+use crate::{controllers, frontend, settings::Settings, tasks};
 
 mod access_log;
 mod csrf;
@@ -53,7 +53,7 @@ impl Hooks for App {
     /// not start.
     async fn after_context(ctx: AppContext) -> Result<AppContext> {
         let settings: Settings = ctx.config.settings()?;
-        sessions::install_key(&settings.token_key);
+        accounts::sessions::install_key(&settings.token_key);
         controllers::auth::set_secure_cookies(settings.secure_cookies);
         let store = local::new_with_prefix(&settings.cdn_cache.dir)?;
         Ok(ctx

@@ -9,7 +9,7 @@ use chacha20poly1305::{
     aead::{Aead, Generate, KeyInit, Payload},
 };
 
-use crate::settings::TokenKey;
+use crate::TokenKey;
 
 const PREFIX: &str = "v1.";
 const NONCE_LEN: usize = 24;

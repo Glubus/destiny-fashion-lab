@@ -26,6 +26,7 @@ tempfile = "3"
 tower_governor = { version = "0.8", features = ["axum"] }
 tower-http = { version = "0.6", features = ["fs", "cors", "compression-br", "compression-gzip", "set-header"] }
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
+accounts.workspace = true
 cdn.workspace = true
 dfl-types = { workspace = true, features = ["openapi"] }
 bungie.workspace = true
@@ -43,7 +44,6 @@ cookie = "0.18"
 dotenvy = "0.15.7"
 # OpenAPI document of the public API, rendered by Scalar (`controllers::docs`).
 utoipa = "6"
-chacha20poly1305 = "0.11.0"
 
 [[bin]]
 name = "server-cli"

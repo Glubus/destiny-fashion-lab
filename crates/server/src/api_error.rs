@@ -9,7 +9,9 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use loco_rs::{controller::ErrorDetail, model::ModelError};
 
-use crate::models::{apply_outfit::PlanError, sessions};
+use accounts::sessions;
+
+use crate::models::apply_outfit::PlanError;
 
 /// A failed request, answered as loco answers its own errors.
 #[derive(Debug)]

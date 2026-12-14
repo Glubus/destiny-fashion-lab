@@ -12,14 +12,11 @@ use loco_rs::{TestServer, app::AppContext, testing::prelude::*};
 use sea_orm::{ActiveModelTrait, ActiveValue};
 use serde_json::{Value, json};
 use serial_test::serial;
-use server::{
-    app::App,
-    models::{accounts, outfits, sessions},
-};
+use server::{app::App, models::outfits};
 
 use crate::fixtures::webp;
-use server::models::accounts::ModelExt as _;
-use server::models::sessions::ModelExt as _;
+use accounts::ModelExt as _;
+use accounts::sessions::{self, ModelExt as _};
 
 fn outfit(name: &str, listed: bool) -> Value {
     json!({

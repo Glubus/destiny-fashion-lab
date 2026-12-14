@@ -19,6 +19,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "366ffbaa4442f4684d91e2cd7c5ea7c4ed8add41959a31447066e279e432b618"
 
 [[package]]
+name = "accounts"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "bungie",
+ "chacha20poly1305",
+ "chrono",
+ "entities",
+ "hex",
+ "loco-rs",
+ "rand 0.9.5",
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "adler2"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5375,6 +5396,7 @@ dependencies = [
 name = "server"
 version = "0.1.0"
 dependencies = [
+ "accounts",
  "app",
  "async-trait",
  "axum",
@@ -5382,7 +5404,6 @@ dependencies = [
  "base64 0.22.1",
  "bungie",
  "cdn",
- "chacha20poly1305",
  "chrono",
  "cookie",
  "dfl-types",

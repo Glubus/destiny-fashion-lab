@@ -18,7 +18,6 @@ use sea_orm::{
 use serde::{Deserialize, Serialize};
 
 use super::{
-    accounts,
     items::{self, Kind, Slot},
     loadouts_overview::{LookPiece, Weapon, hashes_of, look},
     saved_outfits,

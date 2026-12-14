@@ -1,4 +1,10 @@
-//! Bungie.net accounts that signed in to the site.
+//! Bungie.net accounts that signed in to the site, and their browser
+//! sessions ([`sessions`]).
+
+mod key;
+pub mod sessions;
+
+pub use key::{TokenKey, TokenKeyError};
 
 use loco_rs::prelude::*;
 use sea_orm::sea_query::OnConflict;

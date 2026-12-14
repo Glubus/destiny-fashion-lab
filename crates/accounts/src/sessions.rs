@@ -16,9 +16,7 @@ use sha2::{Digest, Sha256};
 use tokio::sync::Mutex;
 
 use self::seal::Sealer;
-use super::accounts;
-use crate::models::accounts::ModelExt as _;
-use crate::settings::TokenKey;
+use crate::{ModelExt as _, TokenKey};
 pub use entities::sessions::{ActiveModel, Column, Entity, Model};
 pub type Sessions = Entity;
 
@@ -89,7 +87,7 @@ fn hash(token: &str) -> String {
 /// A valid session: whose it is, and a usable access token.
 #[derive(Clone)]
 pub struct SignedIn {
-    pub account: accounts::Model,
+    pub account: crate::Model,
     pub access_token: String,
 }
 
@@ -227,7 +225,7 @@ impl ModelExt for Model {
             end(&session, db).await?;
             return Ok(None);
         };
-        let account = accounts::Model::find_by_id(db, session.account_id).await?;
+        let account = crate::Model::find_by_id(db, session.account_id).await?;
         Ok(Some(SignedIn {
             account,
             access_token,
