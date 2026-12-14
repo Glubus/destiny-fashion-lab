@@ -47,6 +47,7 @@ path = "src/bin/main.rs"
 loco-rs = { workspace = true, features = ["testing-core"] }
 tgx = { path = "../tgx" }
 serial_test = "3.1.1"
+serde_qs = "0.15"
 tempfile = "3"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 axum-test = "17"

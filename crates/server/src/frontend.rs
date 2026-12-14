@@ -5,7 +5,11 @@ use std::{path::Path, sync::Arc};
 
 use axum::{
     Router,
-    http::{header, request::Parts},
+    body::Body,
+    extract::Request,
+    http::{StatusCode, header, request::Parts},
+    middleware::Next,
+    response::Response,
 };
 use leptos::prelude::{LeptosOptions, provide_context, use_context};
 use leptos_axum::{LeptosRoutes, generate_route_list};
@@ -16,6 +20,7 @@ use tower_http::{services::ServeDir, set_header::SetResponseHeader};
 use crate::{
     client_ip::ClientIp,
     dtos::outfits::{gallery_filter, gallery_page},
+    rpc::Rpc,
     services::{self, Caller},
     settings::Settings,
 };
@@ -40,6 +45,8 @@ pub fn mount(router: Router, ctx: &AppContext) -> Result<Router> {
     let ledger = Arc::new(outfits::ViewLedger::default());
     let client_ip = ClientIp::new(&settings.trusted_proxies)
         .map_err(|err| Error::string(&format!("settings.trusted_proxies: {err}")))?;
+    let backend: server_fns::Shared =
+        Arc::new(Rpc::new(ctx.clone(), ledger.clone(), client_ip.clone()));
     let look = look_source(ctx.clone());
     let gallery = gallery_source(ctx.clone());
     let public_url = PublicUrl(settings.site.public_url.trim_end_matches('/').to_owned());
@@ -48,6 +55,7 @@ pub fn mount(router: Router, ctx: &AppContext) -> Result<Router> {
             &options,
             generate_route_list(app::App),
             move || {
+                provide_context(backend.clone());
                 provide_context(gallery.clone());
                 provide_context(look.clone());
                 provide_context(public_url.clone());
@@ -64,7 +72,8 @@ pub fn mount(router: Router, ctx: &AppContext) -> Result<Router> {
                 move || app::shell(options.clone(), &app::style::BUNDLE.href)
             },
         )
-        .with_state(options);
+        .with_state(options)
+        .layer(axum::middleware::from_fn(rpc_error_status));
     // `.br` / `.gz` siblings written by `--precompress`, when present. The
     // names never change between builds: browsers revalidate (a 304 when
     // unchanged) instead of running a stale wasm against new pages.
@@ -79,6 +88,38 @@ pub fn mount(router: Router, ctx: &AppContext) -> Result<Router> {
         .merge(pages)
         .route(&app::style::BUNDLE.href, get(stylesheet))
         .nest_service("/pkg", bundle))
+}
+
+/// Longest error body worth reading to find its status: errors are short.
+const ERROR_BODY_MAX: usize = 16 * 1024;
+
+/// Gives a server function's failure the status its body names. Leptos
+/// answers every failure to decode the arguments with a 500, while the body
+/// tells it was a bad request; a failure the function's own body gave has
+/// its status already.
+async fn rpc_error_status(request: Request, next: Next) -> Response {
+    let rpc = request
+        .uri()
+        .path()
+        .strip_prefix(server_fns::PREFIX)
+        .is_some_and(|rest| rest.starts_with('/'));
+    let response = next.run(request).await;
+    if !rpc
+        || response.status() != StatusCode::INTERNAL_SERVER_ERROR
+        || !response.headers().contains_key("serverfnerror")
+    {
+        return response;
+    }
+    let (mut parts, body) = response.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, ERROR_BODY_MAX).await else {
+        return parts.status.into_response();
+    };
+    if let Ok(server_fns::FnError::Api { status, .. }) = serde_json::from_slice(&bytes)
+        && let Ok(status) = StatusCode::from_u16(status)
+    {
+        parts.status = status;
+    }
+    Response::from_parts(parts, Body::from(bytes))
 }
 
 /// The site's stylesheet: its name changes with its content, so browsers

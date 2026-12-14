@@ -5441,6 +5441,7 @@ dependencies = [
  "sea-orm",
  "serde",
  "serde_json",
+ "serde_qs",
  "serial_test",
  "server-fns",
  "state",

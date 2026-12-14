@@ -13,6 +13,7 @@ pub mod dtos;
 pub mod frontend;
 pub mod initializers;
 pub mod limiter;
+pub mod rpc;
 pub mod services;
 pub mod settings;
 pub mod tasks;

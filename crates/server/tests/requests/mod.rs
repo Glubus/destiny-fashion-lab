@@ -4,5 +4,6 @@ mod catalog;
 mod cdn;
 mod outfits;
 mod pages;
+mod rpc;
 mod saved;
 mod sharing;

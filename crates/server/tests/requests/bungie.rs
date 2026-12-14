@@ -43,8 +43,8 @@ const BASIC: &str = "Basic Y2xpZW50LTE6c2VjcmV0LTE=";
 const API_KEY: &str = "key-1";
 const CODE: &str = "good-code";
 const MEMBERSHIP: &str = "4611686018400000000";
-const FEMALE_TITAN: &str = "2305843009000000001";
-const MALE_HUNTER: &str = "2305843009000000002";
+pub(super) const FEMALE_TITAN: &str = "2305843009000000001";
+pub(super) const MALE_HUNTER: &str = "2305843009000000002";
 
 const HELMET_BUCKET: u32 = 3_448_274_439;
 const ARMS_BUCKET: u32 = 3_551_918_588;
@@ -59,38 +59,38 @@ const SHARED_ORNAMENT_COLLECTIBLE: u32 = 7001;
 const TITAN_HELMET_COLLECTIBLE: u32 = 7002;
 
 /// What the fake Bungie saw and how it behaves.
-struct Fake {
+pub(super) struct Fake {
     /// The application may read the inventories, the vault and the
     /// loadouts; else Bungie sends those components without data.
-    inventory_scope: AtomicBool,
+    pub(super) inventory_scope: AtomicBool,
     /// One line per call, e.g. `token authorization_code` or
     /// `profile access-2 200,205,305`.
-    calls: Mutex<Vec<String>>,
+    pub(super) calls: Mutex<Vec<String>>,
     /// `expires_in` of the tokens the authorization code gets.
-    access_ttl: AtomicI64,
-    refresh_works: AtomicBool,
+    pub(super) access_ttl: AtomicI64,
+    pub(super) refresh_works: AtomicBool,
     /// When not 0, the token endpoint answers a refresh with this HTTP
     /// status (429, 503...) instead of new tokens.
-    refresh_status: AtomicU16,
+    pub(super) refresh_status: AtomicU16,
     /// The `membership_id` the token endpoint answers: who signs in.
-    membership: Mutex<String>,
+    pub(super) membership: Mutex<String>,
     /// `InsertSocketPlugFree` waits until this is cleared, to keep a run
     /// in flight.
-    hold_inserts: AtomicBool,
+    pub(super) hold_inserts: AtomicBool,
     /// The application may change gear (InsertSocketPlugFree); else Bungie
     /// refuses with `AccessNotPermittedByApplicationScope`.
-    move_equip_scope: AtomicBool,
+    pub(super) move_equip_scope: AtomicBool,
     /// Plug hash → how many more times Bungie throttles inserting it.
-    throttles: Mutex<HashMap<u32, u32>>,
+    pub(super) throttles: Mutex<HashMap<u32, u32>>,
     /// Plug hash → the error code Bungie refuses inserting it with.
-    refusals: Mutex<HashMap<u32, i32>>,
+    pub(super) refusals: Mutex<HashMap<u32, i32>>,
     /// The profile lists the helmet's worn shader as not unlocked.
-    helmet_shader_locked: AtomicBool,
+    pub(super) helmet_shader_locked: AtomicBool,
     /// The profile also lists unlocked plugs and acquired collectibles
     /// (what `/api/me/owned` reads besides the item instances).
-    owned_extras: AtomicBool,
+    pub(super) owned_extras: AtomicBool,
     /// Asking for the collectibles (800) fails with a 500.
-    collectibles_fail: AtomicBool,
+    pub(super) collectibles_fail: AtomicBool,
 }
 
 impl Fake {
@@ -457,15 +457,15 @@ async fn profile(
     Ok(envelope(&response))
 }
 
-struct Site {
-    server: TestServer,
-    ctx: AppContext,
-    fake: Arc<Fake>,
+pub(super) struct Site {
+    pub(super) server: TestServer,
+    pub(super) ctx: AppContext,
+    pub(super) fake: Arc<Fake>,
 }
 
 /// Boots the app with a fake Bungie behind `bungie_base_url`; the Bungie
 /// credentials are set only when `configured`.
-async fn site(configured: bool) -> Site {
+pub(super) async fn site(configured: bool) -> Site {
     let fake = Arc::new(Fake {
         inventory_scope: AtomicBool::new(true),
         calls: Mutex::new(Vec::new()),
@@ -546,7 +546,7 @@ fn state_of(location: &str) -> String {
 }
 
 /// Walks the whole sign-in; returns the session cookie's value.
-async fn sign_in(site: &Site) -> String {
+pub(super) async fn sign_in(site: &Site) -> String {
     let login = site.server.get("/auth/bungie").await;
     let location = login.header("location");
     let state = state_of(location.to_str().expect("ascii"));
@@ -1196,7 +1196,7 @@ async fn limits_the_requests_of_an_account_that_call_bungie() {
 }
 
 /// The ids of a run in flight: waits until Bungie got its first change.
-async fn first_change_sent(site: &Site) {
+pub(super) async fn first_change_sent(site: &Site) {
     tokio::time::timeout(Duration::from_secs(10), async {
         while site.fake.calls("insert").is_empty() {
             tokio::time::sleep(Duration::from_millis(5)).await;
@@ -1282,7 +1282,7 @@ async fn a_failed_run_frees_the_account() {
 /// goes back; the gauntlets' ornament is on and a shader is missing; no
 /// chest is worn; the legs have no sockets; the weapon asks the default
 /// shader.
-fn wear_payload() -> Value {
+pub(super) fn wear_payload() -> Value {
     json!({
         "payload": {
             "v": 1, "class": "titan", "body": "female",
@@ -1301,12 +1301,12 @@ fn insert_call(item: &str, socket: u32, plug: u32) -> String {
     format!("insert access-1 {FEMALE_TITAN} 3 {item} {socket} array0 {plug}")
 }
 
-fn wear_url(character: &str) -> String {
+pub(super) fn wear_url(character: &str) -> String {
     format!("/api/me/characters/{character}/apply")
 }
 
 /// The lines of a streamed wear answer.
-fn wear_lines(text: &str) -> Vec<Value> {
+pub(super) fn wear_lines(text: &str) -> Vec<Value> {
     text.lines()
         .map(|line| serde_json::from_str(line).expect("a JSON line"))
         .collect()
@@ -1315,7 +1315,7 @@ fn wear_lines(text: &str) -> Vec<Value> {
 /// A streamed wear answer folded into one report, `{ status, slots }`: the
 /// plan's slots with each `part` line put in, every part reduced to
 /// `{ outcome, reason }`.
-fn wear_report(text: &str) -> Value {
+pub(super) fn wear_report(text: &str) -> Value {
     let lines = wear_lines(text);
     let (plan, rest) = lines.split_first().expect("a plan line");
     assert_eq!(plan["event"], "plan", "{plan}");
@@ -1946,7 +1946,7 @@ async fn logout_ends_the_session() {
 
 /// The catalog of the ownership tests: the usual one, a reissue of the
 /// gauntlets and two collectibles.
-async fn owning_site() -> Site {
+pub(super) async fn owning_site() -> Site {
     let site = site(true).await;
     seed_catalog(&site.ctx.db).await;
     seed_reissue_and_collectibles(

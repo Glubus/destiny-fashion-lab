@@ -100,8 +100,16 @@ impl FromServerFnError for FnError {
     fn from_server_fn_error(value: ServerFnErrorErr) -> Self {
         match value {
             ServerFnErrorErr::Request(message) => Self::Network(message),
-            ServerFnErrorErr::Response(message)
-            | ServerFnErrorErr::Deserialization(message)
+            // A server reads requests and writes answers: a request that does
+            // not decode is the caller's fault, an answer that does not
+            // encode is ours. A browser has it the other way round.
+            #[cfg(feature = "ssr")]
+            ServerFnErrorErr::Deserialization(message) => Self::api(ErrorCode::BadRequest, message),
+            #[cfg(feature = "ssr")]
+            ServerFnErrorErr::Serialization(_) => Self::api(ErrorCode::InternalServerError, ""),
+            ServerFnErrorErr::Response(message) => Self::Decode(message),
+            #[cfg(not(feature = "ssr"))]
+            ServerFnErrorErr::Deserialization(message)
             | ServerFnErrorErr::Serialization(message) => Self::Decode(message),
             ServerFnErrorErr::Args(message)
             | ServerFnErrorErr::MissingArg(message)
@@ -168,11 +176,13 @@ mod tests {
     }
 
     #[test]
-    fn an_unreadable_answer_is_a_decode_error() {
-        assert!(matches!(
-            FnError::de(b"<html>".as_slice().into()),
-            FnError::Decode(_)
-        ));
+    fn an_unreadable_body_is_a_decode_error_in_the_browser_and_a_bad_request_on_the_server() {
+        let read = FnError::de(b"<html>".as_slice().into());
+        if cfg!(feature = "ssr") {
+            assert_eq!(read.code(), Some(ErrorCode::BadRequest));
+        } else {
+            assert!(matches!(read, FnError::Decode(_)));
+        }
     }
 
     #[test]
@@ -184,7 +194,13 @@ mod tests {
         let cases = [
             (E::Request(text()), FnError::Network(text())),
             (E::Response(text()), FnError::Decode(text())),
+            #[cfg(feature = "ssr")]
+            (E::Deserialization(text()), bad_request.clone()),
+            #[cfg(feature = "ssr")]
+            (E::Serialization(text()), internal.clone()),
+            #[cfg(not(feature = "ssr"))]
             (E::Deserialization(text()), FnError::Decode(text())),
+            #[cfg(not(feature = "ssr"))]
             (E::Serialization(text()), FnError::Decode(text())),
             (E::Args(text()), bad_request.clone()),
             (E::MissingArg(text()), bad_request.clone()),

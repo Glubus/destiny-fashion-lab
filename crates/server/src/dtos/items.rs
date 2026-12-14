@@ -94,3 +94,28 @@ pub fn catalog_page(page: Page<CatalogItem>) -> CatalogPage {
         total_items: page.total_items,
     }
 }
+
+/// What a catalog search of the app asks, as the listing filter: shaders and
+/// weapons fit every class and slot, so those are left out; a blank search is
+/// no search.
+///
+/// # Errors
+/// A 500 when the app's kind, class or slot has no counterpart: a fault of
+/// ours, they are the same words.
+pub fn catalog_filter(
+    query: &dfl_types::catalog::CatalogQuery,
+) -> Result<items::Filter, crate::api_error::ApiError> {
+    let mut filter = serde_json::json!({ "kind": query.kind.as_str() });
+    if let Some((class, slot)) = query.per_slot() {
+        filter["class"] = class.as_str().into();
+        filter["slot"] = slot.as_str().into();
+    }
+    let search = query.text.trim();
+    if !search.is_empty() {
+        filter["q"] = search.into();
+    }
+    if query.owned {
+        filter["owned"] = true.into();
+    }
+    serde_json::from_value(filter).map_err(crate::api_error::ApiError::internal)
+}
