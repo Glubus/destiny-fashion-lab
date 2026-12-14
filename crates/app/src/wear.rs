@@ -221,23 +221,33 @@ enum Step {
     Failed(String),
 }
 
-/// The "Wear in game" button of the stage bar and its panel. Nothing for a
-/// visitor, or for an account without characters. `saved` is the share
-/// code of the outfit on screen, if it comes from a link.
-#[component]
-pub fn WearInGame(editor: Editor, saved: Option<String>) -> impl IntoView {
-    let saved = StoredValue::new(saved);
-    let Session(me) = expect_context();
-    let open = RwSignal::new(false);
-    let step = RwSignal::new(Step::Choose);
-    let characters = Memo::new(move |_| match me.get() {
+/// The characters of a signed-in account: none for a visitor.
+fn characters_of(me: &Option<Me>) -> &[Character] {
+    match me {
         Some(Me {
             signed_in: true,
             characters: Some(list),
             ..
         }) => list,
-        _ => Vec::new(),
-    });
+        _ => &[],
+    }
+}
+
+/// Whether [`WearInGame`] has something to offer: the account has characters.
+pub fn can_wear(me: &Option<Me>) -> bool {
+    !characters_of(me).is_empty()
+}
+
+/// The "Wear in game" button of the stage bar and its panel. Nothing for a
+/// visitor, or for an account without characters. `saved` is the share
+/// code of the outfit on screen, if it comes from a link. `open` is whether
+/// the panel is: the bar's phone menu opens it too.
+#[component]
+pub fn WearInGame(editor: Editor, saved: Option<String>, open: RwSignal<bool>) -> impl IntoView {
+    let saved = StoredValue::new(saved);
+    let Session(me) = expect_context();
+    let step = RwSignal::new(Step::Choose);
+    let characters = Memo::new(move |_| me.with(|me| characters_of(me).to_vec()));
     // The characters that can wear it: those of the outfit's class.
     let fitting = Memo::new(move |_| {
         let class = editor.class.get();

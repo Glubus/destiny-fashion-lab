@@ -156,6 +156,11 @@
   pointer-events: none;
 }
 
+/* The phone's one button for New, Share, Save and Wear in game. */
+.fit-phone-actions {
+  display: none;
+}
+
 .fit-check {
   display: flex;
   align-items: center;
@@ -308,7 +313,10 @@
 
 @media (max-width: 760px) {
   .fit {
-    --stage-h: 55dvh;
+    /* The stage keeps this height on every tab. It takes 55% of the screen,
+       or on a tall one all that the panel does not need to show three
+       armor cards (3 × 96px, two gaps) under the tabs. */
+    --stage-h: max(55dvh, 100dvh - var(--nav-h, 57px) - 76px - 3 * 96px - 16px);
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: var(--stage-h) auto minmax(0, 1fr);
     grid-template-areas: "stage" "tabs" "panel";
@@ -356,26 +364,25 @@
     display: none;
   }
 
-  /* The armor slots: one row to swipe, a card snapping into place. */
+  /* The armor slots: a list that fills the panel and scrolls inside it. */
   .fit > .gu-col:not(.right) {
-    flex-direction: row;
-    align-items: flex-start;
     gap: 8px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: 2px;
-    scrollbar-width: none;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
   }
 
   .fit .gu-col > .gu-slot {
-    flex: 0 0 min(300px, 82%);
+    flex: none;
     max-height: none;
-    scroll-snap-align: start;
   }
 
+  /* The panel hugs a short tab (the weapon) and scrolls a tall one (poses);
+     its cards are the plates, as the armor's are. */
   .fit-panel {
-    padding: 12px;
+    flex: 0 1 auto;
+    padding: 0;
+    border: 0;
+    background: none;
   }
 
   /* The picker is a sheet over the bottom of the screen: the top of the
@@ -397,5 +404,34 @@
     left: 8px;
     right: 8px;
     top: 8px;
+  }
+
+  /* The buttons of the bar give way to the Actions menu, and the panels they
+     open hang from the corner it sits in instead of from each button. */
+  .fit-phone-actions {
+    display: block;
+  }
+
+  .fit-top .gu-drop {
+    display: contents;
+  }
+
+  .fit-top .gu-drop > .gu-action {
+    display: none;
+  }
+
+  .fit .fit-top .gu-drop .gu-drop-panel {
+    left: auto;
+    right: 0;
+    max-width: calc(100vw - 16px);
+  }
+}
+
+/* A wider phone, or one on its side, gives the armor slots two columns. */
+@media (min-width: 560px) and (max-width: 760px) {
+  .fit > .gu-col:not(.right) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
   }
 }

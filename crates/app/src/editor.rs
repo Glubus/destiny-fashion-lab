@@ -5,9 +5,9 @@
 use std::cell::Cell;
 
 use glubus_ui::{
-    ActionButton, ActionKind, ButtonKind, Chip, ChipRow, CollapsibleColumn, Dropdown, Flyout,
-    ItemTile, LinkButton, Pager, Placeholder, SearchBox, Segmented, SegmentedRole, SlotCard,
-    SlotLine, SlotNote, TabIds, TileSize, Toggle,
+    ActionButton, ActionKind, ActionMenu, ButtonKind, Chip, ChipRow, CollapsibleColumn, Dropdown,
+    Flyout, ItemTile, LinkButton, MenuAction, Pager, Placeholder, SearchBox, Segmented,
+    SegmentedRole, SlotCard, SlotLine, SlotNote, TabIds, TileSize, Toggle,
 };
 use leptos::prelude::*;
 
@@ -21,7 +21,7 @@ use crate::{
     owned::{self, Owned},
     pose_panel::PosePanel,
     stage::Stage,
-    wear::WearInGame,
+    wear::{WearInGame, can_wear},
 };
 
 thread_local! {
@@ -469,10 +469,10 @@ fn index_of<T: PartialEq + Copy>(all: &[T], choice: T) -> usize {
 }
 
 /// "New": a blank outfit of the class and body picked in its menu, at
-/// `/editor?class=…&body=…` (which leaves a saved outfit's page).
+/// `/editor?class=…&body=…` (which leaves a saved outfit's page). `open` is
+/// whether the menu is: the bar's phone menu opens it too.
 #[component]
-fn NewOutfit(editor: Editor) -> impl IntoView {
-    let open = RwSignal::new(false);
+fn NewOutfit(editor: Editor, open: RwSignal<bool>) -> impl IntoView {
     let class = RwSignal::new(editor.class.get_untracked());
     let body = RwSignal::new(editor.body.get_untracked());
     #[cfg(feature = "hydrate")]
@@ -488,13 +488,13 @@ fn NewOutfit(editor: Editor) -> impl IntoView {
         );
     });
     // The menu opens on the guardian shown.
-    let toggle = Callback::new(move |()| {
-        if !open.get_untracked() {
+    Effect::new(move |_| {
+        if open.get() {
             class.set(editor.class.get_untracked());
             body.set(editor.body.get_untracked());
         }
-        open.update(|open| *open = !*open);
     });
+    let toggle = Callback::new(move |()| open.update(|open| *open = !*open));
     view! {
         <Dropdown
             open
@@ -558,6 +558,8 @@ fn StageBar(editor: Editor, saved: Option<String>, title: Option<String>) -> imp
     let problems = RwSignal::new(Vec::<String>::new());
     let saving = RwSignal::new(false);
     let copied = RwSignal::new(false);
+    let new_open = RwSignal::new(false);
+    let wear_open = RwSignal::new(false);
     let save_open = RwSignal::new(false);
     let share_open = RwSignal::new(false);
     let has_link = saved.is_some();
@@ -645,6 +647,53 @@ fn StageBar(editor: Editor, saved: Option<String>, title: Option<String>) -> imp
         }
     });
 
+    let toggle_save = Callback::new(move |()| {
+        share_open.set(false);
+        save_open.update(|open| *open = !*open);
+    });
+    let share_shown = Signal::derive(move || has_link || signed_out.get());
+
+    // The phone's Actions menu runs the handlers of the buttons it stands
+    // for, after closing the other panels: there they all hang from the
+    // same corner.
+    let close_panels = move || {
+        for panel in [new_open, wear_open, save_open, share_open] {
+            panel.set(false);
+        }
+    };
+    let actions = vec![
+        MenuAction::new(
+            "New",
+            Callback::new(move |()| {
+                close_panels();
+                new_open.set(true);
+            }),
+        ),
+        MenuAction::new(
+            "Share",
+            Callback::new(move |()| {
+                close_panels();
+                share.run(());
+            }),
+        )
+        .when(share_shown),
+        MenuAction::new(
+            "Save",
+            Callback::new(move |()| {
+                close_panels();
+                toggle_save.run(());
+            }),
+        ),
+        MenuAction::new(
+            "Wear in game",
+            Callback::new(move |()| {
+                close_panels();
+                wear_open.set(true);
+            }),
+        )
+        .when(Signal::derive(move || session.with(can_wear))),
+    ];
+
     // Opening the save popup puts the cursor in the name.
     #[cfg(feature = "hydrate")]
     Effect::new(move |_| {
@@ -656,15 +705,15 @@ fn StageBar(editor: Editor, saved: Option<String>, title: Option<String>) -> imp
     });
     view! {
         <div class="fit-top">
-            <NewOutfit editor/>
+            <NewOutfit editor open=new_open/>
             <div class="fit-actions">
-                <WearInGame editor saved=saved.clone()/>
+                <WearInGame editor saved=saved.clone() open=wear_open/>
                 {saved
                     .clone()
                     .map(|code| {
                         view! { <DeleteOutfit code name=shown_name/> }
                     })}
-                <Show when=move || has_link || signed_out.get()>
+                <Show when=move || share_shown.get()>
                     <Dropdown
                         open=share_open
                         trigger=move || {
@@ -707,10 +756,7 @@ fn StageBar(editor: Editor, saved: Option<String>, title: Option<String>) -> imp
                             <ActionButton
                                 kind=ActionKind::Primary
                                 expanded=save_open
-                                on_press=Callback::new(move |()| {
-                                    share_open.set(false);
-                                    save_open.update(|open| *open = !*open);
-                                })
+                                on_press=toggle_save
                             >
                                 "Save"
                             </ActionButton>
@@ -793,6 +839,10 @@ fn StageBar(editor: Editor, saved: Option<String>, title: Option<String>) -> imp
                         }
                     }}
                 </Dropdown>
+                // The phone's one button for all of the above.
+                <div class="fit-phone-actions">
+                    <ActionMenu label="Actions" items=actions/>
+                </div>
             </div>
         </div>
     }
