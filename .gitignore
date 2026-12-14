@@ -8,7 +8,8 @@
 # Python bytecode (crates/app/tools/*.py)
 __pycache__/
 # Local only: notes, deployment of the hosted instance, agent tooling
-/docs/
+/docs/*
+!/docs/superpowers/
 /deploy/
 /reprise.md
 /crates/server/.agents/
