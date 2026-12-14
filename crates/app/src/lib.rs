@@ -26,6 +26,7 @@ mod stage;
 #[cfg(feature = "ssr")]
 pub mod style;
 mod thumbnails;
+pub mod touch;
 mod wear;
 
 use glubus_ui::{ButtonKind, EmptyState, LinkButton, Loading, Page, SiteFooter};

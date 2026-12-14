@@ -199,6 +199,7 @@ pub(crate) mod browser {
         motion::Animation,
         outfit::{Body, Editor, Label, SlotPick, WeaponPick},
         pose::{Drag, JointId, JointTip, PoseAngles},
+        touch::{Gesture, Pointers},
     };
 
     /// Phones: a touch screen in a window as narrow as the phone layout
@@ -274,7 +275,8 @@ pub(crate) mod browser {
         /// How much the scene spends per frame, fixed with the scene.
         quality: Quality,
         wanted: [Option<Want>; SLOTS],
-        drag: Option<(i32, i32)>,
+        /// What is touching the canvas.
+        pointers: Pointers,
         frame_pending: bool,
         markers: RwSignal<Markers>,
         /// Where a shader that fails to build is reported.
@@ -288,6 +290,8 @@ pub(crate) mod browser {
     /// to follow it.
     struct JointDrag {
         editor: Editor,
+        /// The pointer that holds the marker: the others leave it alone.
+        pointer: i32,
         /// The pose when the drag started.
         rig: Rig,
         turn: Turn,
@@ -455,7 +459,7 @@ pub(crate) mod browser {
                     canvas,
                     quality,
                     wanted: [None; SLOTS],
-                    drag: None,
+                    pointers: Pointers::default(),
                     frame_pending: false,
                     markers,
                     status,
@@ -822,6 +826,7 @@ pub(crate) mod browser {
             })?;
             Some(JointDrag {
                 editor,
+                pointer: event.pointer_id(),
                 rig: rig.clone(),
                 turn,
                 anchor,
@@ -1145,26 +1150,53 @@ pub(crate) mod browser {
         }
     }
 
+    /// Where `event` is, in client pixels.
+    fn client_point(event: &ev::PointerEvent) -> [f64; 2] {
+        [f64::from(event.client_x()), f64::from(event.client_y())]
+    }
+
+    /// The pointer that is moving a joint, if one is.
+    fn joint_pointer() -> Option<i32> {
+        JOINT_DRAG.with_borrow(|drag| drag.as_ref().map(|drag| drag.pointer))
+    }
+
     pub fn pointer_down(event: &ev::PointerEvent) {
+        // A finger on a joint owns the gesture: another one does not
+        // start a pinch.
+        if joint_pointer().is_some() {
+            return;
+        }
         with_state(|state| {
-            state.drag = Some((event.client_x(), event.client_y()));
+            state
+                .pointers
+                .press(event.pointer_id(), client_point(event));
             let _ = state.canvas.set_pointer_capture(event.pointer_id());
         });
     }
 
     pub fn pointer_move(event: &ev::PointerEvent) {
-        if JOINT_DRAG.with_borrow(Option::is_some) {
-            drag_joint(event);
-            return;
+        match joint_pointer() {
+            Some(pointer) if pointer == event.pointer_id() => drag_joint(event),
+            Some(_) => {}
+            None => move_camera(event),
         }
+    }
+
+    /// Turns or zooms the camera as the pointers on the canvas say.
+    fn move_camera(event: &ev::PointerEvent) {
         let mut moved = false;
         with_state(|state| {
-            if let Some((x, y)) = state.drag {
-                let (nx, ny) = (event.client_x(), event.client_y());
-                state.scene.orbit((nx - x) as f32, (ny - y) as f32);
-                state.drag = Some((nx, ny));
-                moved = true;
+            let Some(gesture) = state
+                .pointers
+                .moved(event.pointer_id(), client_point(event))
+            else {
+                return;
+            };
+            match gesture {
+                Gesture::Orbit([dx, dy]) => state.scene.orbit(dx, dy),
+                Gesture::Pinch(factor) => state.scene.zoom(factor),
             }
+            moved = true;
         });
         if moved {
             redraw();
@@ -1172,10 +1204,13 @@ pub(crate) mod browser {
     }
 
     pub fn pointer_up(event: &ev::PointerEvent) {
-        JOINT_DRAG.set(None);
+        let id = event.pointer_id();
+        if joint_pointer() == Some(id) {
+            JOINT_DRAG.set(None);
+        }
         with_state(|state| {
-            state.drag = None;
-            let _ = state.canvas.release_pointer_capture(event.pointer_id());
+            state.pointers.release(id);
+            let _ = state.canvas.release_pointer_capture(id);
         });
     }
 
