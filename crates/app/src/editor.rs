@@ -6,8 +6,8 @@ use std::cell::Cell;
 
 use glubus_ui::{
     ActionButton, ActionKind, ButtonKind, Chip, ChipRow, CollapsibleColumn, Dropdown, Flyout,
-    ItemTile, LinkButton, Pager, Placeholder, SearchBox, Segmented, SlotCard, SlotLine, SlotNote,
-    TileSize, Toggle,
+    ItemTile, LinkButton, Pager, Placeholder, SearchBox, Segmented, SegmentedRole, SlotCard,
+    SlotLine, SlotNote, TabIds, TileSize, Toggle,
 };
 use leptos::prelude::*;
 
@@ -48,20 +48,27 @@ pub fn EditorView(
     let left = RwSignal::new(left_start);
     let right = RwSignal::new(right_start);
     Effect::new(move |_| COLLAPSED.set([left.get(), right.get()]));
+    // The phone layout has no folded columns.
+    #[cfg(feature = "hydrate")]
+    Effect::new(move |_| unfold_on_phones([left, right]));
     let open_slot = Memo::new(move |_| editor.picker.get().map(|target| target.slot));
-    let tab_names = PanelTab::ALL
-        .into_iter()
+    let side_names = PanelTab::SIDE
         .map(|choice| choice.label().to_owned())
-        .collect::<Vec<_>>();
-    let tab_index = Signal::derive(move || {
-        PanelTab::ALL
-            .iter()
-            .position(|choice| *choice == tab.get())
-            .unwrap_or(0)
-    });
+        .to_vec();
+    let side_index = Signal::derive(move || index_of(&PanelTab::SIDE, tab.get().side()));
+    let phone_names = PanelTab::PHONE
+        .map(|choice| choice.phone_label().to_owned())
+        .to_vec();
+    let phone_index = Signal::derive(move || index_of(&PanelTab::PHONE, tab.get()));
     view! {
-        <div class="fit">
-            <CollapsibleColumn label="Armor" collapsed=left>
+        <div class="fit" data-tab=move || tab.get().key()>
+            <CollapsibleColumn
+                label="Armor"
+                collapsed=left
+                attr:role="tabpanel"
+                attr:id=phone_panel(PanelTab::Armor)
+                attr:aria-labelledby=phone_tab(PanelTab::Armor)
+            >
                 {Slot::ALL
                     .into_iter()
                     .map(|slot| view! { <ArmorCard editor place=slot/> })
@@ -72,14 +79,30 @@ pub fn EditorView(
                 <StageBar editor saved title/>
                 {move || open_slot.get().map(|slot| view! { <Picker editor place=slot/> })}
             </main>
+            // The phone layout's tabs: the wide one has the armor column and
+            // the panel's own tabs instead.
+            <div class="fit-tabs">
+                <Segmented
+                    label="Editor"
+                    underline=true
+                    role=SegmentedRole::Tabs(PHONE_TABS)
+                    options=phone_names
+                    selected=phone_index
+                    on_select=Callback::new(move |index: usize| {
+                        if let Some(choice) = PanelTab::PHONE.get(index) {
+                            tab.set(*choice);
+                        }
+                    })
+                />
+            </div>
             <CollapsibleColumn label="Outfit" collapsed=right right=true>
                 <section class="fit-panel">
                     <Segmented
                         label="Panel"
-                        options=tab_names
-                        selected=tab_index
+                        options=side_names
+                        selected=side_index
                         on_select=Callback::new(move |index: usize| {
-                            if let Some(choice) = PanelTab::ALL.get(index) {
+                            if let Some(choice) = PanelTab::SIDE.get(index) {
                                 tab.set(*choice);
                             }
                         })
@@ -89,17 +112,70 @@ pub fn EditorView(
                     // tab (`[hidden]` wins over any rule, hence here).
                     <div
                         class="fit-tab outfit"
-                        hidden=move || { tab.get() != PanelTab::Outfit && !right.get() }
+                        role="tabpanel"
+                        id=phone_panel(PanelTab::Outfit)
+                        aria-labelledby=phone_tab(PanelTab::Outfit)
+                        hidden=move || { tab.get().side() != PanelTab::Outfit && !right.get() }
                     >
                         <WeaponCard editor/>
                     </div>
-                    <div class="fit-tab pose" hidden=move || tab.get() != PanelTab::Pose>
+                    <div
+                        class="fit-tab pose"
+                        role="tabpanel"
+                        id=phone_panel(PanelTab::Pose)
+                        aria-labelledby=phone_tab(PanelTab::Pose)
+                        hidden=move || tab.get() != PanelTab::Pose
+                    >
                         <PosePanel editor/>
                     </div>
                 </section>
             </CollapsibleColumn>
         </div>
     }
+}
+
+/// The phone layout's tab list and the panels it controls.
+const PHONE_TABS: TabIds = TabIds::new("fit");
+
+/// The width at which the phone layout starts (`editor.css`).
+#[cfg(feature = "hydrate")]
+const PHONE_WIDTH: &str = "(max-width: 760px)";
+
+/// The id of the phone layout's panel for `tab`.
+fn phone_panel(tab: PanelTab) -> String {
+    PHONE_TABS.panel(index_of(&PanelTab::PHONE, tab))
+}
+
+/// The id of `tab` in the phone layout's tab list.
+fn phone_tab(tab: PanelTab) -> String {
+    PHONE_TABS.tab(index_of(&PanelTab::PHONE, tab))
+}
+
+/// Opens the side columns when the window is as narrow as the phone layout,
+/// now and whenever it gets so: a column folded on a wide screen would hide
+/// the phone panel's content.
+#[cfg(feature = "hydrate")]
+fn unfold_on_phones(columns: [RwSignal<bool>; 2]) {
+    let Some(phone) = glubus_ui::window().match_media(PHONE_WIDTH).ok().flatten() else {
+        return;
+    };
+    let unfold = {
+        let phone = phone.clone();
+        move || {
+            if phone.matches() {
+                columns.iter().for_each(|column| column.set(false));
+            }
+        }
+    };
+    unfold();
+    let heard = send_wrapper::SendWrapper::new(glubus_ui::listen(
+        &phone,
+        "change",
+        false,
+        true,
+        move |_: web_sys::Event| unfold(),
+    ));
+    on_cleanup(move || drop(heard));
 }
 
 /// What `target` holds, when something is picked.

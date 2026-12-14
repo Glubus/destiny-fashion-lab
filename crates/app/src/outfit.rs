@@ -338,21 +338,58 @@ impl PickerTarget {
     }
 }
 
-/// The panel's tabs.
+/// The editor's tabs. The wide layout keeps the armor slots in view and has
+/// the other two in the side column; the phone layout shows one of the
+/// three at a time in the panel under the stage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PanelTab {
+    Armor,
     Outfit,
     Pose,
 }
 
 impl PanelTab {
-    pub const ALL: [Self; 2] = [Self::Outfit, Self::Pose];
+    /// The tabs of the wide layout's side column.
+    pub const SIDE: [Self; 2] = [Self::Outfit, Self::Pose];
+    /// The tabs of the phone layout, in order.
+    pub const PHONE: [Self; 3] = [Self::Armor, Self::Outfit, Self::Pose];
 
+    /// The tab's name in the side column.
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
+            Self::Armor => "Armor",
             Self::Outfit => "Outfit",
             Self::Pose => "Pose",
+        }
+    }
+
+    /// The tab's name on the phone.
+    #[must_use]
+    pub fn phone_label(self) -> &'static str {
+        match self {
+            Self::Outfit => "Look",
+            Self::Armor | Self::Pose => self.label(),
+        }
+    }
+
+    /// The tab the side column shows while this one is current: the armor
+    /// has no tab there, the column keeps to the outfit.
+    #[must_use]
+    pub fn side(self) -> Self {
+        match self {
+            Self::Armor => Self::Outfit,
+            Self::Outfit | Self::Pose => self,
+        }
+    }
+
+    /// The name the phone layout's styles pick the panel by.
+    #[must_use]
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Armor => "armor",
+            Self::Outfit => "look",
+            Self::Pose => "pose",
         }
     }
 }
@@ -420,7 +457,7 @@ impl Editor {
             weapon: RwSignal::new(weapon),
             labels: RwSignal::new(HashMap::new()),
             picker: RwSignal::new(None),
-            tab: RwSignal::new(PanelTab::Outfit),
+            tab: RwSignal::new(PanelTab::Armor),
             pose: RwSignal::new(pose),
             animation: RwSignal::new(animation),
             playing: RwSignal::new(true),

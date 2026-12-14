@@ -62,24 +62,46 @@
   pointer-events: none;
 }
 
+/* The button is the hit area, the dot inside it is what shows. */
 .joint {
   position: absolute;
   width: 14px;
   height: 14px;
   padding: 0;
   transform: translate(-50%, -50%);
-  border-radius: 50%;
-  border: 2px solid var(--pv-text);
-  background: rgb(20 23 28 / .55);
+  border: 0;
+  background: none;
   pointer-events: auto;
   touch-action: none;
   cursor: grab;
 }
 
-.joint:hover:not(:disabled),
-.joint.selected {
+.joint::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid var(--pv-text);
+  background: rgb(20 23 28 / .55);
+}
+
+.joint:hover:not(:disabled)::after,
+.joint.selected::after {
   border-color: var(--pv-accent);
   background: var(--pv-accent);
+}
+
+/* A finger needs a target of 44px. */
+@media (pointer: coarse) {
+  .joint {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 .fit-top {
@@ -111,7 +133,6 @@
 
 .fit-name {
   width: 100%;
-  min-width: 240px;
   height: 36px;
   padding: 0 14px;
   border: 1px solid var(--pv-border-strong);
@@ -180,7 +201,7 @@
 
 .fit-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 20px 12px;
   flex: 1;
   min-height: 0;
@@ -275,4 +296,106 @@
   margin: 0;
   font-size: .85rem;
   color: var(--pv-text-3);
+}
+
+/* ---- the phone layout ----
+   The stage on top, a panel with three tabs (Armor, Look, Pose) under it.
+   The breakpoint is also in `editor.rs` (`PHONE_WIDTH`) and `stage.rs`
+   (`PHONE_QUERY`). */
+.fit-tabs {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .fit {
+    --stage-h: 55dvh;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--stage-h) auto minmax(0, 1fr);
+    grid-template-areas: "stage" "tabs" "panel";
+    gap: 8px;
+    padding: 8px 8px max(8px, env(safe-area-inset-bottom));
+  }
+
+  .fit-stage {
+    grid-area: stage;
+  }
+
+  .fit-tabs {
+    display: block;
+    grid-area: tabs;
+  }
+
+  .fit-tabs .gu-choice {
+    gap: 0;
+  }
+
+  .fit-tabs .gu-choice button {
+    flex: 1;
+    min-height: 44px;
+    padding: 0 14px;
+  }
+
+  .fit-tabs .gu-choice button[aria-selected="true"]::after {
+    left: 25%;
+    right: 25%;
+  }
+
+  /* The tab picks which column shows; each has the whole panel. */
+  .fit > .gu-col {
+    grid-area: panel;
+    width: auto;
+  }
+
+  .fit[data-tab="armor"] > .gu-col.right,
+  .fit:not([data-tab="armor"]) > .gu-col:not(.right) {
+    display: none;
+  }
+
+  .fit .gu-col-h,
+  .fit-panel > .gu-choice {
+    display: none;
+  }
+
+  /* The armor slots: one row to swipe, a card snapping into place. */
+  .fit > .gu-col:not(.right) {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 8px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 2px;
+    scrollbar-width: none;
+  }
+
+  .fit .gu-col > .gu-slot {
+    flex: 0 0 min(300px, 82%);
+    max-height: none;
+    scroll-snap-align: start;
+  }
+
+  .fit-panel {
+    padding: 12px;
+  }
+
+  /* The picker is a sheet over the bottom of the screen: the top of the
+     stage stays in view to show what is picked. */
+  .fit-stage .gu-flyout,
+  .fit-stage .gu-flyout.right {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: calc(var(--nav-h, 57px) + 32dvh);
+    bottom: 0;
+    width: auto;
+    padding: 12px 12px max(12px, env(safe-area-inset-bottom));
+    border-radius: 14px 14px 0 0;
+    backdrop-filter: blur(14px);
+  }
+
+  .fit-top {
+    left: 8px;
+    right: 8px;
+    top: 8px;
+  }
 }
