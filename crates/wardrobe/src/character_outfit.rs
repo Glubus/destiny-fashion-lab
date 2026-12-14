@@ -43,7 +43,9 @@ impl CharacterOutfit {
         class: Class,
     ) -> ModelResult<Self> {
         let id = &character.character_id;
-        let catalog = items::Model::find_by_hashes(db, &worn_hashes(profile, id)).await?;
+        let catalog = items::Model::find_by_hashes(db, &worn_hashes(profile, id))
+            .await
+            .map_err(|err| ModelError::Any(err.into()))?;
         Ok(Self::map(class, character.body(), profile, id, &catalog))
     }
 

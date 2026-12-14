@@ -6,11 +6,11 @@ use std::{
 };
 
 use axum::body::Bytes;
-use loco_rs::prelude::*;
-use sea_orm::{Database, DbBackend, Statement};
+use sea_orm::{ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement};
 use serde::Deserialize;
 
 use crate::{
+    Error,
     items::{Definition, Entry, Kind, Placement, clean_source},
     manifest_definitions::{self, Kind as Extra, ModelExt as _},
     manifest_imports::{self, ModelExt as _},
@@ -41,7 +41,7 @@ const LOADOUT_DEFINITIONS: [(&str, &str, Extra); 1] =
 /// # Errors
 /// When the manifest or the definitions cannot be downloaded or read, or
 /// on database errors.
-pub async fn import(db: &DatabaseConnection, base_url: &str, force: bool) -> Result<()> {
+pub async fn import(db: &DatabaseConnection, base_url: &str, force: bool) -> Result<(), Error> {
     let bungie = Bungie::new(base_url)?;
 
     let manifest = bungie.manifest().await?;
@@ -57,14 +57,18 @@ pub async fn import(db: &DatabaseConnection, base_url: &str, force: bool) -> Res
     let paths = manifest
         .json_world_component_content_paths
         .get(LANGUAGE)
-        .or_err("manifest lists no English definitions")?;
-    let definitions_path = paths
-        .get(DEFINITIONS)
-        .or_err("manifest lists no English DestinyInventoryItemDefinition")?;
+        .ok_or(Error::Manifest {
+            what: "English definitions",
+        })?;
+    let definitions_path = paths.get(DEFINITIONS).ok_or(Error::Manifest {
+        what: "English DestinyInventoryItemDefinition",
+    })?;
     let gear_path = &manifest
         .mobile_gear_asset_data_bases
         .last()
-        .or_err("manifest lists no mobileGearAssetDataBases")?
+        .ok_or(Error::Manifest {
+            what: "mobileGearAssetDataBases",
+        })?
         .path;
 
     let (candidates, bundles) = bungie.candidates(definitions_path).await?;
@@ -184,31 +188,34 @@ struct Bungie {
 }
 
 impl Bungie {
-    fn new(base_url: &str) -> Result<Self> {
+    fn new(base_url: &str) -> Result<Self, Error> {
         let client = reqwest::Client::builder()
             .timeout(HTTP_TIMEOUT)
             .build()
-            .or_err("building the HTTP client")?;
+            .map_err(Error::Client)?;
         Ok(Self {
             client,
             base_url: base_url.trim_end_matches('/').to_owned(),
         })
     }
 
-    async fn get(&self, path: &str) -> Result<Bytes> {
+    async fn get(&self, path: &str) -> Result<Bytes, Error> {
         let url = format!("{}{path}", self.base_url);
-        self.client
-            .get(&url)
-            .send()
+        let download = async {
+            self.client
+                .get(&url)
+                .send()
+                .await
+                .and_then(reqwest::Response::error_for_status)?
+                .bytes()
+                .await
+        };
+        download
             .await
-            .and_then(reqwest::Response::error_for_status)
-            .or_err_with(|| format!("GET {url}"))?
-            .bytes()
-            .await
-            .or_err_with(|| format!("reading {url}"))
+            .map_err(|source| Error::Download { url, source })
     }
 
-    async fn manifest(&self) -> Result<Manifest> {
+    async fn manifest(&self) -> Result<Manifest, Error> {
         let body = self.get(MANIFEST_PATH).await?;
         let envelope: Envelope<Manifest> = serde_json::from_slice(&body)?;
         Ok(envelope.response)
@@ -219,7 +226,7 @@ impl Bungie {
     async fn candidates(
         &self,
         path: &str,
-    ) -> Result<(HashMap<u32, (Definition, Placement)>, Bundles)> {
+    ) -> Result<(HashMap<u32, (Definition, Placement)>, Bundles), Error> {
         let body = self.get(path).await?;
         let definitions: HashMap<String, Definition> = serde_json::from_slice(&body)?;
         drop(body);
@@ -238,7 +245,7 @@ impl Bungie {
     /// Where each collectible says its item comes from, cleaned (see
     /// [`clean_source`]); collectibles without a source are left out. Without
     /// a path (the manifest lists no collectibles) no item has a source.
-    async fn sources(&self, path: Option<&String>) -> Result<HashMap<u32, String>> {
+    async fn sources(&self, path: Option<&String>) -> Result<HashMap<u32, String>, Error> {
         let Some(path) = path else {
             tracing::warn!("manifest lists no English DestinyCollectibleDefinition");
             return Ok(HashMap::new());
@@ -257,7 +264,7 @@ impl Bungie {
     async fn loadout_definitions(
         &self,
         paths: &HashMap<String, String>,
-    ) -> Result<Vec<manifest_definitions::Row>> {
+    ) -> Result<Vec<manifest_definitions::Row>, Error> {
         let mut rows = Vec::new();
         for (table, field, kind) in LOADOUT_DEFINITIONS {
             let Some(path) = paths.get(table) else {
@@ -284,14 +291,13 @@ impl Bungie {
         mut candidates: HashMap<u32, (Definition, Placement)>,
         sources: &HashMap<u32, String>,
         bundles: &Bundles,
-    ) -> Result<(Vec<Entry>, Vec<manifest_definitions::Row>)> {
+    ) -> Result<(Vec<Entry>, Vec<manifest_definitions::Row>), Error> {
         let zipped = self.get(path).await?;
         let dir = tempfile::tempdir()?;
         let db_path = dir.path().join("gear.sqlite");
         {
-            let mut archive =
-                zip::ZipArchive::new(Cursor::new(zipped)).or_err("opening gear zip")?;
-            let mut content = archive.by_index(0).or_err("reading gear zip")?;
+            let mut archive = zip::ZipArchive::new(Cursor::new(zipped))?;
+            let mut content = archive.by_index(0)?;
             let mut file = std::fs::File::create(&db_path)?;
             std::io::copy(&mut content, &mut file)?;
         }

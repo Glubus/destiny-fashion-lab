@@ -4,7 +4,11 @@
 
 use std::collections::HashMap;
 
-use loco_rs::prelude::*;
+use sea_orm::{
+    ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, TransactionTrait,
+};
+
+use crate::Error;
 
 pub use entities::manifest_definitions::{ActiveModel, Column, Entity, Model};
 pub type ManifestDefinitions = Entity;
@@ -49,13 +53,13 @@ pub trait ModelExt: Sized {
     ///
     /// # Errors
     /// Database errors.
-    async fn is_empty(db: &DatabaseConnection) -> ModelResult<bool>;
+    async fn is_empty(db: &DatabaseConnection) -> Result<bool, Error>;
 
     /// Replaces every definition with `rows`, in one transaction.
     ///
     /// # Errors
     /// Database errors; nothing is changed then.
-    async fn replace_all(db: &DatabaseConnection, rows: Vec<Row>) -> ModelResult<()>;
+    async fn replace_all(db: &DatabaseConnection, rows: Vec<Row>) -> Result<(), Error>;
 
     /// The values of the definitions of `kind` with these hashes, keyed by
     /// hash; unknown hashes are absent.
@@ -66,15 +70,15 @@ pub trait ModelExt: Sized {
         db: &DatabaseConnection,
         kind: Kind,
         hashes: &[u32],
-    ) -> ModelResult<HashMap<u32, String>>;
+    ) -> Result<HashMap<u32, String>, Error>;
 }
 
 impl ModelExt for Model {
-    async fn is_empty(db: &DatabaseConnection) -> ModelResult<bool> {
+    async fn is_empty(db: &DatabaseConnection) -> Result<bool, Error> {
         Ok(Entity::find().one(db).await?.is_none())
     }
 
-    async fn replace_all(db: &DatabaseConnection, rows: Vec<Row>) -> ModelResult<()> {
+    async fn replace_all(db: &DatabaseConnection, rows: Vec<Row>) -> Result<(), Error> {
         let txn = db.begin().await?;
         Entity::delete_many().exec(&txn).await?;
         let mut rows = rows
@@ -100,7 +104,7 @@ impl ModelExt for Model {
         db: &DatabaseConnection,
         kind: Kind,
         hashes: &[u32],
-    ) -> ModelResult<HashMap<u32, String>> {
+    ) -> Result<HashMap<u32, String>, Error> {
         let rows = Entity::find()
             .filter(Column::Kind.eq(kind.as_str()))
             .filter(Column::Hash.is_in(hashes.iter().copied().map(i64::from)))

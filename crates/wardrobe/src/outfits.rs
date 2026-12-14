@@ -386,7 +386,9 @@ impl Payload {
     /// Database errors.
     pub async fn problems(&self, db: &DatabaseConnection) -> ModelResult<Problems> {
         let mut problems = Problems::new();
-        let catalog = items::Model::find_by_hashes(db, &self.hashes()).await?;
+        let catalog = items::Model::find_by_hashes(db, &self.hashes())
+            .await
+            .map_err(|err| ModelError::Any(err.into()))?;
         for (&slot, piece) in &self.slots {
             if let Err(problem) = self.check_piece(slot, piece, &catalog) {
                 problems.insert(slot.as_str().to_owned(), problem);
@@ -834,7 +836,9 @@ impl ModelExt for Model {
             .iter()
             .flat_map(|(_, payload)| hashes_of(payload, Weapon::Left))
             .collect();
-        let catalog = items::Model::find_summaries(db, &hashes).await?;
+        let catalog = items::Model::find_summaries(db, &hashes)
+            .await
+            .map_err(|err| ModelError::Any(err.into()))?;
         Ok(payloads
             .into_iter()
             .map(|(id, payload)| (id, look(&payload, &catalog, Weapon::Left, &BTreeSet::new())))

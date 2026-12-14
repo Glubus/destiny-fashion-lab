@@ -177,7 +177,9 @@ impl Wear {
                     .map(|item| item.item_hash),
             )
             .collect();
-        let catalog = items::Model::find_by_hashes(db, &hashes).await?;
+        let catalog = items::Model::find_by_hashes(db, &hashes)
+            .await
+            .map_err(|err| ModelError::Any(err.into()))?;
         let wearer = Wearer {
             profile: &profile,
             character,

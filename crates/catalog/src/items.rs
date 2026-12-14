@@ -1,9 +1,15 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use dfl_types::guardian::Class;
-use loco_rs::{model::query::PaginationQuery, prelude::*};
+
+use crate::Error;
+use loco_rs::{
+    controller::views::pagination::PagerMeta,
+    model::query::{PageResponse, PaginationQuery},
+};
 use sea_orm::{
-    DerivePartialModel, QueryOrder, QuerySelect,
+    ActiveValue, ColumnTrait, Condition, ConnectionTrait, DatabaseConnection, DerivePartialModel,
+    EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect,
     sea_query::{Expr, LikeExpr},
 };
 use serde::{Deserialize, Serialize};
@@ -557,15 +563,15 @@ const INSERT_BATCH: usize = 1000;
 #[allow(async_fn_in_trait)]
 pub trait ModelExt: Sized {
     /// # Errors
-    /// `ModelError::EntityNotFound` when no item has this hash.
-    async fn find_by_hash(db: &DatabaseConnection, hash: u32) -> ModelResult<Self>;
+    /// [`Error::NotFound`] when no item has this hash.
+    async fn find_by_hash(db: &DatabaseConnection, hash: u32) -> Result<Self, Error>;
 
     /// Paths on Bungie's CDN of every file the catalog's items use (gear
     /// files, meshes, texture containers, icons), each once, sorted.
     ///
     /// # Errors
     /// Database errors.
-    async fn cdn_files(db: &DatabaseConnection) -> ModelResult<Vec<String>>;
+    async fn cdn_files(db: &DatabaseConnection) -> Result<Vec<String>, Error>;
 
     /// The same as [`Self::find_by_hashes`] without the assets, for what
     /// only names and shows an item.
@@ -575,7 +581,7 @@ pub trait ModelExt: Sized {
     async fn find_summaries(
         db: &DatabaseConnection,
         hashes: &[u32],
-    ) -> ModelResult<HashMap<u32, Summary>>;
+    ) -> Result<HashMap<u32, Summary>, Error>;
 
     /// Why this entry cannot be the ornament of `piece` (an armor piece),
     /// `None` when it can. An ornament fits its slot and class (or is
@@ -592,7 +598,7 @@ pub trait ModelExt: Sized {
     async fn find_by_hashes(
         db: &DatabaseConnection,
         hashes: &[u32],
-    ) -> ModelResult<HashMap<u32, Self>>;
+    ) -> Result<HashMap<u32, Self>, Error>;
 
     /// One page of the catalog, sorted by name; `only` restricts it to
     /// these hashes.
@@ -604,28 +610,28 @@ pub trait ModelExt: Sized {
         filter: &Filter,
         pagination: &PaginationQuery,
         only: Option<&[u32]>,
-    ) -> Result<query::PageResponse<Summary>>;
+    ) -> Result<PageResponse<Summary>, Error>;
 
     /// Replaces the whole catalog with `entries`. Runs on the caller's
     /// transaction so the swap is atomic with the import record.
     ///
     /// # Errors
     /// Database errors.
-    async fn replace_all<C>(db: &C, entries: Vec<Entry>) -> ModelResult<()>
+    async fn replace_all<C>(db: &C, entries: Vec<Entry>) -> Result<(), Error>
     where
         C: ConnectionTrait;
 }
 
 impl ModelExt for Model {
-    async fn find_by_hash(db: &DatabaseConnection, hash: u32) -> ModelResult<Self> {
+    async fn find_by_hash(db: &DatabaseConnection, hash: u32) -> Result<Self, Error> {
         Entity::find()
             .filter(Column::Hash.eq(i64::from(hash)))
             .one(db)
             .await?
-            .ok_or(ModelError::EntityNotFound)
+            .ok_or(Error::NotFound { hash })
     }
 
-    async fn cdn_files(db: &DatabaseConnection) -> ModelResult<Vec<String>> {
+    async fn cdn_files(db: &DatabaseConnection) -> Result<Vec<String>, Error> {
         let rows: Vec<(serde_json::Value, Option<String>)> = Entity::find()
             .select_only()
             .column(Column::Asset)
@@ -646,7 +652,7 @@ impl ModelExt for Model {
     async fn find_summaries(
         db: &DatabaseConnection,
         hashes: &[u32],
-    ) -> ModelResult<HashMap<u32, Summary>> {
+    ) -> Result<HashMap<u32, Summary>, Error> {
         let items = Entity::find()
             .filter(Column::Hash.is_in(hashes.iter().copied().map(i64::from)))
             .into_partial_model::<Summary>()
@@ -693,7 +699,7 @@ impl ModelExt for Model {
     async fn find_by_hashes(
         db: &DatabaseConnection,
         hashes: &[u32],
-    ) -> ModelResult<HashMap<u32, Self>> {
+    ) -> Result<HashMap<u32, Self>, Error> {
         let items = Entity::find()
             .filter(Column::Hash.is_in(hashes.iter().copied().map(i64::from)))
             .all(db)
@@ -709,7 +715,7 @@ impl ModelExt for Model {
         filter: &Filter,
         pagination: &PaginationQuery,
         only: Option<&[u32]>,
-    ) -> Result<query::PageResponse<Summary>> {
+    ) -> Result<PageResponse<Summary>, Error> {
         let mut select = Entity::find();
         if let Some(only) = only {
             select = select.filter(Column::Hash.is_in(only.iter().copied().map(i64::from)));
@@ -735,10 +741,23 @@ impl ModelExt for Model {
             .order_by_asc(Column::Name)
             .order_by_asc(Column::Hash)
             .into_partial_model::<Summary>();
-        query::fetch_page(db, select, pagination).await
+        let page = pagination.page.saturating_sub(1);
+        // At least 1: the paginator divides by the page size.
+        let page_size = pagination.page_size.max(1);
+        let paginator = select.paginate(db, page_size);
+        let totals = paginator.num_items_and_pages().await?;
+        Ok(PageResponse {
+            page: paginator.fetch_page(page).await?,
+            meta: PagerMeta {
+                page: pagination.page,
+                page_size,
+                total_pages: totals.number_of_pages,
+                total_items: totals.number_of_items,
+            },
+        })
     }
 
-    async fn replace_all<C>(db: &C, entries: Vec<Entry>) -> ModelResult<()>
+    async fn replace_all<C>(db: &C, entries: Vec<Entry>) -> Result<(), Error>
     where
         C: ConnectionTrait,
     {

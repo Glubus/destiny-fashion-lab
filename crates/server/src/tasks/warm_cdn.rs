@@ -36,7 +36,9 @@ impl Task for WarmCdn {
             .filter(|&jobs| jobs > 0)
             .unwrap_or(JOBS);
         let upstream = Upstream::new(&settings.bungie.base_url, &settings.cdn_cache);
-        let files = items::Model::cdn_files(&ctx.db).await?;
+        let files = items::Model::cdn_files(&ctx.db)
+            .await
+            .map_err(Error::wrap)?;
         let paths: Vec<CdnPath> = files.iter().filter_map(|f| CdnPath::parse(f)).collect();
         let total = paths.len();
         tracing::info!(

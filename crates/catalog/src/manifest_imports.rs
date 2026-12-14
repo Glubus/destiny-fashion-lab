@@ -1,4 +1,9 @@
-use loco_rs::prelude::*;
+use sea_orm::{
+    ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
+    TransactionTrait,
+};
+
+use crate::Error;
 use sea_orm::QueryOrder;
 
 use crate::items::{self, Entry, Kind, ModelExt as _};
@@ -14,7 +19,7 @@ pub trait ModelExt: Sized {
     ///
     /// # Errors
     /// Database errors.
-    async fn latest(db: &DatabaseConnection) -> ModelResult<Option<Self>>;
+    async fn latest(db: &DatabaseConnection) -> Result<Option<Self>, Error>;
 
     /// Replaces the catalog with `entries` and records the import of
     /// `version`, in one transaction. Importing a version again replaces its
@@ -26,11 +31,11 @@ pub trait ModelExt: Sized {
         db: &DatabaseConnection,
         version: &str,
         entries: Vec<Entry>,
-    ) -> ModelResult<Self>;
+    ) -> Result<Self, Error>;
 }
 
 impl ModelExt for Model {
-    async fn latest(db: &DatabaseConnection) -> ModelResult<Option<Self>> {
+    async fn latest(db: &DatabaseConnection) -> Result<Option<Self>, Error> {
         Ok(Entity::find().order_by_desc(Column::Id).one(db).await?)
     }
 
@@ -38,7 +43,7 @@ impl ModelExt for Model {
         db: &DatabaseConnection,
         version: &str,
         entries: Vec<Entry>,
-    ) -> ModelResult<Self> {
+    ) -> Result<Self, Error> {
         let count = |kind: Kind| {
             let n = entries.iter().filter(|e| e.placement.kind == kind).count();
             i64::try_from(n).unwrap_or(i64::MAX)

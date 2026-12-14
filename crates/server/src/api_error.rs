@@ -292,6 +292,16 @@ impl From<PlanError> for ApiError {
     }
 }
 
+/// An unknown item is a 404; everything else the catalog fails with is ours.
+impl From<catalog::Error> for ApiError {
+    fn from(err: catalog::Error) -> Self {
+        match err {
+            catalog::Error::NotFound { .. } => Self::not_found(),
+            err => Self::internal(err),
+        }
+    }
+}
+
 /// What a CDN file request fails with: a missing file is a 404, Bungie
 /// failing or sending too much a 502, a full cache a 503, anything else an
 /// internal error.

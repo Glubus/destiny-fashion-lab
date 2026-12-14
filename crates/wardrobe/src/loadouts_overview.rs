@@ -130,7 +130,9 @@ impl Overview {
             })
             .flat_map(|payload| hashes_of(payload, Weapon::Shown))
             .collect();
-        let catalog = catalog::items::Model::find_summaries(db, &hashes).await?;
+        let catalog = catalog::items::Model::find_summaries(db, &hashes)
+            .await
+            .map_err(|err| ModelError::Any(err.into()))?;
 
         let characters = gathered
             .into_iter()

@@ -108,7 +108,9 @@ impl Definitions {
         }
         hashes.sort_unstable();
         hashes.dedup();
-        let catalog = items::Model::find_by_hashes(db, &hashes).await?;
+        let catalog = items::Model::find_by_hashes(db, &hashes)
+            .await
+            .map_err(|err| ModelError::Any(err.into()))?;
 
         let weapons: Vec<u32> = catalog
             .iter()
@@ -117,7 +119,8 @@ impl Definitions {
             .collect();
         let weapon_buckets =
             manifest_definitions::Model::values(db, Definition::WeaponBucket, &weapons)
-                .await?
+                .await
+                .map_err(|err| ModelError::Any(err.into()))?
                 .into_iter()
                 .filter_map(|(hash, bucket)| Some((hash, bucket.parse().ok()?)))
                 .collect();
@@ -126,7 +129,8 @@ impl Definitions {
             catalog,
             weapon_buckets,
             names: manifest_definitions::Model::values(db, Definition::LoadoutName, &name_hashes)
-                .await?,
+                .await
+                .map_err(|err| ModelError::Any(err.into()))?,
         })
     }
 }
