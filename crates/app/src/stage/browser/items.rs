@@ -1,0 +1,212 @@
+use super::render::redraw;
+use super::state::{CACHE, CDN_CLIENT, PENDING, viewer_body, with_state};
+use crate::{
+    api::client,
+    outfit::{Body, Editor, Label, SlotPick, WeaponPick},
+    stage::StageStatus,
+};
+use leptos::{prelude::*, task::spawn_local};
+use std::rc::Rc;
+use viewer::LoadedItem;
+
+/// What a slot or the hand shows: for a slot, the ornament's model when
+/// set, else the item's, dyed by the shader; the class's default armor
+/// when empty.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Want {
+    pub(super) model: u32,
+    pub(super) shader: Option<u32>,
+    pub(super) body: Body,
+}
+
+impl Want {
+    /// What `pick` shows in a slot whose empty look is `default` armor.
+    pub fn slot(pick: SlotPick, default: u32, body: Body) -> Self {
+        match pick.item {
+            Some(item) => Self {
+                model: pick.ornament.unwrap_or(item),
+                shader: pick.shader,
+                body,
+            },
+            None => Self {
+                model: default,
+                shader: None,
+                body,
+            },
+        }
+    }
+
+    /// What the hand holds.
+    pub fn weapon(pick: WeaponPick, body: Body) -> Self {
+        Self {
+            model: pick.model(),
+            shader: pick.shader,
+            body,
+        }
+    }
+
+    /// The cache keys of the items this loads: the model, then the shader.
+    pub fn items(self) -> impl Iterator<Item = (u32, Body)> {
+        std::iter::once(self.model)
+            .chain(self.shader)
+            .map(move |hash| (hash, self.body))
+    }
+}
+
+/// Hands a loaded entry's name to the editor.
+pub type Learn = Rc<dyn Fn(u32, Label)>;
+
+fn learner(editor: Editor) -> Learn {
+    Rc::new(move |hash, label| {
+        editor.labels.update(|labels| {
+            labels.insert(hash, label);
+        });
+    })
+}
+
+/// The model and the shader of `want`, if both are decoded and kept.
+pub(super) fn cached(want: Want) -> Option<(Rc<LoadedItem>, Option<Rc<LoadedItem>>)> {
+    CACHE.with_borrow(|cache| {
+        let model = cache.get(&(want.model, want.body))?.1.clone();
+        let shader = match want.shader {
+            Some(hash) => Some(cache.get(&(hash, want.body))?.1.clone()),
+            None => None,
+        };
+        Some((model, shader))
+    })
+}
+
+/// Puts `pick` in the guardian's hand, loading it for `body` unless
+/// already asked for.
+pub fn want_weapon(pick: WeaponPick, body: Body, editor: Editor, status: RwSignal<StageStatus>) {
+    let want = Want::weapon(pick, body);
+    let mut changed = false;
+    with_state(|state| {
+        if state.weapon != Some(want) {
+            state.weapon = Some(want);
+            changed = true;
+        }
+    });
+    if !changed {
+        return;
+    }
+    status.update(|s| s.loading += 1);
+    spawn_local(async move {
+        let loaded = load(want, learner(editor)).await;
+        status.update(|s| s.loading -= 1);
+        match loaded {
+            Ok((weapon, shader)) => {
+                with_state(|state| {
+                    if state.weapon == Some(want) {
+                        state.scene.set_weapon(Some(&weapon), shader.as_deref());
+                    }
+                });
+                redraw();
+            }
+            Err(error) => status.update(|s| s.error = Some(error)),
+        }
+    });
+}
+
+/// Asks for `pick` in slot `index`, `default` armor when it is empty;
+/// loads what it needs unless it is already shown or on its way.
+pub fn want(
+    index: usize,
+    pick: SlotPick,
+    default: u32,
+    body: Body,
+    editor: Editor,
+    status: RwSignal<StageStatus>,
+) {
+    let want = Want::slot(pick, default, body);
+    let mut changed = false;
+    with_state(|state| {
+        if state.wanted[index] != Some(want) {
+            state.wanted[index] = Some(want);
+            changed = true;
+        }
+    });
+    if !changed {
+        return;
+    }
+    status.update(|s| {
+        s.loading += 1;
+        s.error = None;
+    });
+    spawn_local(async move {
+        let loaded = load(want, learner(editor)).await;
+        status.update(|s| s.loading -= 1);
+        match loaded {
+            Ok((model, shader)) => {
+                with_state(|state| {
+                    if state.wanted[index] == Some(want) {
+                        state.scene.set_slot(index, Some(&model), shader.as_deref());
+                    }
+                });
+                redraw();
+            }
+            Err(error) => status.update(|s| s.error = Some(error)),
+        }
+    });
+}
+
+/// The model and the shader of `want`, loaded; `learn` hears the names.
+pub async fn load(
+    want: Want,
+    learn: Learn,
+) -> Result<(Rc<LoadedItem>, Option<Rc<LoadedItem>>), String> {
+    // Both downloads at once: an item and its shader share no file.
+    let shader = async {
+        match want.shader {
+            Some(hash) => load_item(hash, want.body, learn.clone()).await.map(Some),
+            None => Ok(None),
+        }
+    };
+    futures_util::future::try_join(load_item(want.model, want.body, learn.clone()), shader).await
+}
+
+/// Whether the item is decoded and kept.
+pub fn is_cached(hash: u32, body: Body) -> bool {
+    CACHE.with_borrow(|cache| cache.contains_key(&(hash, body)))
+}
+
+/// Forgets a decoded item (a scene that has it keeps its own copy, the
+/// next one to ask loads it again).
+pub fn evict(hash: u32, body: Body) {
+    CACHE.with_borrow_mut(|cache| cache.remove(&(hash, body)));
+}
+
+async fn load_item(hash: u32, body: Body, learn: Learn) -> Result<Rc<LoadedItem>, String> {
+    if let Some((label, item)) = CACHE.with_borrow(|cache| cache.get(&(hash, body)).cloned()) {
+        learn(hash, label);
+        return Ok(item);
+    }
+    let pending = PENDING.with_borrow_mut(|pending| {
+        pending
+            .entry((hash, body))
+            .or_insert_with(|| {
+                use futures_util::FutureExt;
+                let cdn = CDN_CLIENT.with(Clone::clone);
+                let learn = learn.clone();
+                async move {
+                    let (label, item) = client::item(hash).await?;
+                    // The name shows while the files download.
+                    learn(hash, label.clone());
+                    let loaded = cdn
+                        .load(&item, viewer_body(body))
+                        .await
+                        .map_err(|e| e.to_string())?;
+                    Ok((label, Rc::new(loaded)))
+                }
+                .boxed_local()
+                .shared()
+            })
+            .clone()
+    });
+    let loaded = pending.await;
+    PENDING.with_borrow_mut(|pending| pending.remove(&(hash, body)));
+    let (label, loaded) = loaded?;
+    learn(hash, label.clone());
+    CACHE.with_borrow_mut(|cache| cache.insert((hash, body), (label, loaded.clone())));
+    Ok(loaded)
+}
