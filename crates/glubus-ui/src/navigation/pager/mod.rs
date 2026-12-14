@@ -5,13 +5,7 @@ use leptos::prelude::*;
 /// Previous, the pages around this one with the first and last, Next. `href` gives the address of a page; with `on_page` a click goes to the page without leaving this one.
 /// `compact` draws the gaps ("…") in 12.5px, as the small print of a panel.
 #[component]
-pub fn Pager(
-    page: u32,
-    pages: u32,
-    href: Callback<u32, String>,
-    #[prop(optional)] on_page: Option<Callback<u32>>,
-    #[prop(optional)] compact: bool,
-) -> impl IntoView {
+pub fn Pager(page: u32, pages: u32, href: Callback<u32, String>, #[prop(optional)] on_page: Option<Callback<u32>>, #[prop(optional)] compact: bool) -> impl IntoView {
     let go = move |at: u32| {
         move |event: leptos::ev::MouseEvent| {
             if let Some(on_page) = on_page {

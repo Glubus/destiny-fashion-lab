@@ -16,13 +16,7 @@ pub fn SidePanel(#[prop(into)] tabs: ViewFn, children: Children) -> impl IntoVie
 
 /// One pane, shown unless `hidden`. `id` and `labelled_by` tie it to its tab. A `kept` pane shows even when `hidden`, while the column is collapsed.
 #[component]
-pub fn TabPane(
-    #[prop(into)] id: String,
-    #[prop(into)] labelled_by: String,
-    #[prop(into)] hidden: Signal<bool>,
-    #[prop(optional)] kept: bool,
-    children: Children,
-) -> impl IntoView {
+pub fn TabPane(#[prop(into)] id: String, #[prop(into)] labelled_by: String, #[prop(into)] hidden: Signal<bool>, #[prop(optional)] kept: bool, children: Children) -> impl IntoView {
     view! {
         <div class="gu-tab-pane" class:kept=kept role="tabpanel" id=id aria-labelledby=labelled_by hidden=move || hidden.get()>
             {children()}
