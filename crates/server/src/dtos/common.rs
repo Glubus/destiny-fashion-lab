@@ -41,17 +41,3 @@ impl<T> Page<T> {
         }
     }
 }
-
-/// What an error answers: the framework's error body, `error` being a short
-/// machine-readable reason. Only the fields that apply are present.
-#[derive(serde::Serialize, utoipa::ToSchema)]
-pub struct ErrorResponse {
-    #[schema(example = "not_found")]
-    pub error: Option<String>,
-    #[schema(example = "Resource was not found")]
-    pub description: Option<String>,
-    /// Problems by field, on a `422`: `name`, a slot (`helmet`, `arms`, …),
-    /// `weapon`, `pose`, `animation` or `image`.
-    #[schema(example = json!({ "helmet": "item 1 is not an armor piece" }))]
-    pub errors: Option<std::collections::BTreeMap<String, String>>,
-}

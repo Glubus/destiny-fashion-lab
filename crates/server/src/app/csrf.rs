@@ -71,7 +71,6 @@ pub async fn same_origin_only(
             true
         };
         if !same {
-            tracing::warn!(method = %request.method(), path = request.uri().path(), "cross-origin request refused");
             return refused();
         }
     }

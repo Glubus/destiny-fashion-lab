@@ -11,6 +11,21 @@ use axum::{
 };
 use tower_governor::{GovernorError, key_extractor::KeyExtractor};
 
+/// A trusted proxy setting that is no address or network.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("`{text}` is not an address")]
+    Address {
+        text: String,
+        #[source]
+        source: std::net::AddrParseError,
+    },
+    #[error("`{text}` has no network prefix length after the `/`")]
+    Prefix { text: String },
+    #[error("`{text}` has a prefix longer than {max} bits")]
+    PrefixTooLong { text: String, max: u8 },
+}
+
 /// A network of addresses: `10.0.0.0/8`, `fd00::/8`, or one address.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Cidr {
@@ -39,22 +54,31 @@ impl Cidr {
 }
 
 impl std::str::FromStr for Cidr {
-    type Err = String;
+    type Err = Error;
 
-    fn from_str(text: &str) -> Result<Self, String> {
-        let invalid = || format!("`{text}` is not an address or a CIDR network");
+    fn from_str(text: &str) -> Result<Self, Error> {
         let (address, prefix) = match text.trim().split_once('/') {
             Some((address, prefix)) => (address, Some(prefix)),
             None => (text.trim(), None),
         };
-        let network: IpAddr = address.parse().map_err(|_| invalid())?;
+        let network: IpAddr = address.parse().map_err(|source| Error::Address {
+            text: text.to_owned(),
+            source,
+        })?;
         let longest = if network.is_ipv4() { 32 } else { 128 };
         let prefix = match prefix {
-            Some(prefix) => prefix
-                .parse::<u8>()
-                .ok()
-                .filter(|prefix| *prefix <= longest)
-                .ok_or_else(invalid)?,
+            Some(prefix) => {
+                let prefix = prefix.parse::<u8>().map_err(|_| Error::Prefix {
+                    text: text.to_owned(),
+                })?;
+                if prefix > longest {
+                    return Err(Error::PrefixTooLong {
+                        text: text.to_owned(),
+                        max: longest,
+                    });
+                }
+                prefix
+            }
             None => longest,
         };
         Ok(Self { network, prefix })
@@ -73,7 +97,7 @@ pub struct ClientIp {
 impl ClientIp {
     /// # Errors
     /// The first of `networks` that is no address or CIDR network.
-    pub fn new(networks: &[String]) -> Result<Self, String> {
+    pub fn new(networks: &[String]) -> Result<Self, Error> {
         let trusted_proxies = networks
             .iter()
             .map(|network| network.parse())
@@ -181,9 +205,18 @@ mod tests {
         assert!(single.contains(ip("192.0.2.7")));
         assert!(!single.contains(ip("192.0.2.8")));
         assert!(cidr("::ffff:10.0.0.1/128").is_ok());
-        for bad in ["", "10.0.0.0/33", "::/129", "nope", "10.0.0.0/x"] {
-            assert!(cidr(bad).is_err(), "{bad}");
-        }
+        assert!(matches!(cidr(""), Err(Error::Address { .. })));
+        assert!(matches!(cidr("nope"), Err(Error::Address { .. })));
+        assert!(matches!(cidr("10.0.0.0/x"), Err(Error::Prefix { .. })));
+        assert!(matches!(cidr("10.0.0.0/"), Err(Error::Prefix { .. })));
+        assert!(matches!(
+            cidr("10.0.0.0/33"),
+            Err(Error::PrefixTooLong { max: 32, .. })
+        ));
+        assert!(matches!(
+            cidr("::/129"),
+            Err(Error::PrefixTooLong { max: 128, .. })
+        ));
     }
 
     #[test]

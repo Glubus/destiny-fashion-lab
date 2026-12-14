@@ -572,7 +572,7 @@ async fn the_openapi_document_lists_the_public_api() {
         assert!(image["content"].get("image/webp").is_some(), "{image}");
 
         let schemas = &spec["components"]["schemas"];
-        for name in ["NewOutfit", "Payload", "OutfitResponse", "ErrorResponse"] {
+        for name in ["NewOutfit", "Payload", "OutfitResponse", "ErrorBody"] {
             assert!(schemas.get(name).is_some(), "schema {name} is missing");
         }
         let new_outfit = &schemas["NewOutfit"]["properties"];

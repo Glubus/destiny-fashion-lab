@@ -14,11 +14,12 @@ use crate::{
     api_error::{ApiError, ApiJson},
     controllers::public,
     dtos::{
-        common::{ErrorResponse, Page},
+        common::Page,
         outfits::{CreatedOutfit, OutfitResponse, OutfitSummary, PreviewWebp},
     },
     services::{self, Caller, session},
 };
+use dfl_types::error::ErrorBody;
 use wardrobe::outfits::{self, NewOutfit};
 
 /// The signed-in account of the request, or a `401`. Read before the body,
@@ -53,19 +54,19 @@ impl FromRequestParts<AppContext> for SignedIn {
     request_body = NewOutfit,
     responses(
         (status = 201, description = "The outfit was saved.", body = CreatedOutfit),
-        (status = 400, description = "The body is not JSON of this shape.", body = ErrorResponse),
-        (status = 401, description = "No Bungie session cookie.", body = ErrorResponse),
+        (status = 400, description = "The body is not JSON of this shape.", body = ErrorBody),
+        (status = 401, description = "No Bungie session cookie.", body = ErrorBody),
         (
             status = 422,
             description = "The outfit does not match the catalog, or the image is not acceptable: `errors` says why, by field. Or the account keeps as many outfits as it may (`error` is `outfit_limit`).",
-            body = ErrorResponse,
+            body = ErrorBody,
             example = json!({
                 "error": "invalid_outfit",
                 "description": "The outfit does not match the catalog",
                 "errors": { "helmet": "item 1 is not an armor piece", "image": "image is not a WebP" }
             }),
         ),
-        (status = 429, description = "Saving too fast: `Retry-After` says for how many seconds.", body = ErrorResponse),
+        (status = 429, description = "Saving too fast: `Retry-After` says for how many seconds.", body = ErrorBody),
     ),
 )]
 // Takes the body as raw JSON so that a payload of the wrong shape is a 400,
@@ -119,7 +120,7 @@ pub(crate) async fn list(
     params(("code" = String, Path, description = "The outfit's share code.", example = "AbCd1234")),
     responses(
         (status = 200, description = "The preview.", content_type = "image/webp", body = inline(PreviewWebp)),
-        (status = 404, description = "Unknown code, or the outfit has no preview.", body = ErrorResponse),
+        (status = 404, description = "Unknown code, or the outfit has no preview.", body = ErrorBody),
     ),
 )]
 #[debug_handler]
@@ -155,7 +156,7 @@ pub(crate) async fn image(
     params(("code" = String, Path, description = "The outfit's share code.", example = "AbCd1234")),
     responses(
         (status = 200, description = "The outfit.", body = OutfitResponse),
-        (status = 404, description = "Unknown code.", body = ErrorResponse),
+        (status = 404, description = "Unknown code.", body = ErrorBody),
     ),
 )]
 #[debug_handler]
@@ -181,9 +182,9 @@ pub(crate) async fn show(
     params(("code" = String, Path, description = "The outfit's share code.", example = "AbCd1234")),
     responses(
         (status = 204, description = "The outfit is deleted."),
-        (status = 401, description = "No Bungie session cookie.", body = ErrorResponse),
-        (status = 403, description = "The outfit belongs to someone else, or to nobody.", body = ErrorResponse),
-        (status = 404, description = "Unknown code.", body = ErrorResponse),
+        (status = 401, description = "No Bungie session cookie.", body = ErrorBody),
+        (status = 403, description = "The outfit belongs to someone else, or to nobody.", body = ErrorBody),
+        (status = 404, description = "Unknown code.", body = ErrorBody),
     ),
 )]
 #[debug_handler]

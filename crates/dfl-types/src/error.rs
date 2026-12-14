@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 /// The twelve project codes keep their spelling; the five generic ones are
 /// those loco sends for its own errors. UI text is not here: it is the app's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum ErrorCode {
     BungieUnavailable,
@@ -63,12 +64,19 @@ impl ErrorCode {
 
 /// The JSON body of every error answer.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct ErrorBody {
     pub error: ErrorCode,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "openapi", schema(example = "Resource was not found"))]
     pub description: Option<String>,
-    /// What is wrong with each field of a refused input, by field.
+    /// What is wrong with each field of a refused input, by field: `name`, a
+    /// slot (`helmet`, `arms`, …), `weapon`, `pose`, `animation` or `image`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(
+        feature = "openapi",
+        schema(example = json!({ "helmet": "item 1 is not an armor piece" }))
+    )]
     pub errors: Option<BTreeMap<String, String>>,
 }
 

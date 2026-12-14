@@ -3,14 +3,11 @@ use loco_rs::prelude::*;
 use crate::{
     api_error::ApiError,
     controllers::{private, public},
-    dtos::{
-        common::{ErrorResponse, Page},
-        items::CatalogItem,
-    },
+    dtos::{common::Page, items::CatalogItem},
     services::{self, Caller},
 };
 use catalog::items;
-use dfl_types::catalog::ItemResponse;
+use dfl_types::{catalog::ItemResponse, error::ErrorBody};
 
 /// Lists the catalog
 ///
@@ -30,8 +27,8 @@ use dfl_types::catalog::ItemResponse;
     ),
     responses(
         (status = 200, description = "A page of the catalog.", body = Page<CatalogItem>),
-        (status = 401, description = "`owned=true` without a signed-in session.", body = ErrorResponse),
-        (status = 409, description = "`owned=true` but Bungie could not tell what the account owns (`owned_unavailable`).", body = ErrorResponse),
+        (status = 401, description = "`owned=true` without a signed-in session.", body = ErrorBody),
+        (status = 409, description = "`owned=true` but Bungie could not tell what the account owns (`owned_unavailable`).", body = ErrorBody),
     ),
 )]
 #[debug_handler]
@@ -61,7 +58,7 @@ pub(crate) async fn list(
     params(("hash" = u32, Path, format = Int64, description = "The item's hash, as in the catalog.")),
     responses(
         (status = 200, description = "The catalog entry.", body = ItemResponse),
-        (status = 404, description = "Unknown hash.", body = ErrorResponse),
+        (status = 404, description = "Unknown hash.", body = ErrorBody),
     ),
 )]
 #[debug_handler]

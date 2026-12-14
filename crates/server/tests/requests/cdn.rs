@@ -326,7 +326,7 @@ async fn refuses_paths_outside_the_viewer_folders() {
 
 const GEAR_DIR: &str = "common/destiny2_content/geometry/gear/";
 
-fn gear(name: &str) -> String {
+pub(super) fn gear(name: &str) -> String {
     format!("{GEAR_DIR}{name}")
 }
 
@@ -374,8 +374,8 @@ async fn bungie(State(fake): State<Arc<Fake>>, uri: Uri) -> Response {
     }
 }
 
-struct Site {
-    server: TestServer,
+pub(super) struct Site {
+    pub(super) server: TestServer,
     ctx: AppContext,
     fake: Arc<Fake>,
     /// Keeps the cache folder until the test ends.
@@ -384,7 +384,7 @@ struct Site {
 
 /// Boots the app with Bungie's stand-in behind `bungie_base_url`, and a
 /// cache in `dir` whose settings `cache` overrides.
-async fn site(dir: tempfile::TempDir, mut cache: Value) -> Site {
+pub(super) async fn site(dir: tempfile::TempDir, mut cache: Value) -> Site {
     let fake = Arc::new(Fake::default());
     let router = Router::new().fallback(bungie).with_state(fake.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
@@ -432,7 +432,7 @@ async fn site(dir: tempfile::TempDir, mut cache: Value) -> Site {
     }
 }
 
-fn cache_dir() -> tempfile::TempDir {
+pub(super) fn cache_dir() -> tempfile::TempDir {
     tempfile::tempdir().expect("temp dir")
 }
 

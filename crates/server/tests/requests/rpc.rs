@@ -66,7 +66,7 @@ fn refused_by_rest(response: &TestResponse) -> (u16, ErrorCode) {
     )
 }
 
-fn outfit_body(name: &str) -> Value {
+pub(super) fn outfit_body(name: &str) -> Value {
     json!({
         "name": name,
         "listed": true,
@@ -85,7 +85,7 @@ fn outfit_body(name: &str) -> Value {
 }
 
 /// A save the catalog refuses: no name.
-fn nameless_body() -> Value {
+pub(super) fn nameless_body() -> Value {
     let mut body = outfit_body("  ");
     body["payload"]["slots"] = json!({});
     body

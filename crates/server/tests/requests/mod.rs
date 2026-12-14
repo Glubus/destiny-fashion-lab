@@ -2,6 +2,7 @@ mod auth;
 mod bungie;
 mod catalog;
 mod cdn;
+mod error_codes;
 mod outfits;
 mod pages;
 mod rpc;

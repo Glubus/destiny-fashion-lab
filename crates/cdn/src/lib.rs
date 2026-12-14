@@ -218,7 +218,6 @@ impl DiskUsage {
     async fn check_room(&self) -> Result<(), Error> {
         self.ready().await?;
         if self.used.load(Ordering::Relaxed) >= self.max {
-            tracing::warn!(max = self.max, "CDN cache full, download refused");
             return Err(Error::Full);
         }
         Ok(())
@@ -232,10 +231,7 @@ impl DiskUsage {
                 used.checked_add(bytes).filter(|total| *total <= self.max)
             })
             .map(|_| ())
-            .map_err(|_| {
-                tracing::warn!(max = self.max, bytes, "CDN cache full, file not stored");
-                Error::Full
-            })
+            .map_err(|_| Error::Full)
     }
 
     fn release(&self, bytes: u64) {
@@ -402,12 +398,9 @@ pub async fn serve(
         };
         let converted = tokio::task::spawn_blocking(move || convert(&original))
             .await?
-            .map_err(|err| {
-                tracing::error!(file = %path.file(), error = %err, "WebP re-encoding failed");
-                Error::Reencode {
-                    file: path.file().to_owned(),
-                    source: Box::new(err),
-                }
+            .map_err(|err| Error::Reencode {
+                file: path.file().to_owned(),
+                source: Box::new(err),
             })?;
         let bytes = Bytes::from(converted);
         store(storage, upstream, path.file(), &key, &bytes).await?;
@@ -592,10 +585,7 @@ async fn download(upstream: &Upstream, path: &CdnPath) -> Result<Bytes, Error> {
         .map_err(|_| Error::Closed)?;
 
     let url = format!("{}/{key}", upstream.base_url);
-    let unavailable = |err: reqwest::Error| {
-        tracing::warn!(%url, error = %err, "CDN download failed");
-        Error::Unavailable(Arc::new(err))
-    };
+    let unavailable = |err: reqwest::Error| Error::Unavailable(Arc::new(err));
     let response = upstream
         .client
         .get(&url)
@@ -607,21 +597,17 @@ async fn download(upstream: &Upstream, path: &CdnPath) -> Result<Bytes, Error> {
         return Err(Error::NotFound);
     }
     let mut response = response.error_for_status().map_err(unavailable)?;
-    let too_large = || {
-        tracing::warn!(%url, max = shared.max_file_bytes, "CDN file too large, download aborted");
-        Error::TooLarge
-    };
     if response
         .content_length()
         .is_some_and(|length| length > shared.max_file_bytes)
     {
-        return Err(too_large());
+        return Err(Error::TooLarge);
     }
     let mut body = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(unavailable)? {
         let total = u64::try_from(body.len() + chunk.len()).unwrap_or(u64::MAX);
         if total > shared.max_file_bytes {
-            return Err(too_large());
+            return Err(Error::TooLarge);
         }
         body.extend_from_slice(&chunk);
     }

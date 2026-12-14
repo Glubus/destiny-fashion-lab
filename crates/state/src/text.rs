@@ -160,6 +160,33 @@ mod tests {
         FnError::from_body(status, ErrorBody::new(code, ""))
     }
 
+    /// What the server writes for a refusal (the strings of its own tests)
+    /// reads as the error of a function, and says something.
+    #[test]
+    fn the_bodies_the_server_writes_are_errors_the_app_reads() {
+        for (status, body) in [
+            (
+                404,
+                r#"{"error":"not_found","description":"Resource was not found"}"#,
+            ),
+            (
+                422,
+                r#"{"error":"invalid_outfit","description":"The outfit is not valid","errors":{"name":"name is empty"}}"#,
+            ),
+            (409, r#"{"error":"owned_unavailable","description":"d"}"#),
+            (400, r#"{"error":"Bad Request"}"#),
+            (502, r#"{"error":"bungie_unavailable","description":"d"}"#),
+        ] {
+            let body: ErrorBody = serde_json::from_str(body).expect("a body");
+            let error = FnError::from_body(status, body);
+            let wire = serde_json::to_string(&error).expect("writes");
+            let read: FnError = serde_json::from_str(&wire).expect("reads");
+            assert_eq!(read, error);
+            assert_eq!(read.status(), Some(status));
+            assert!(!explain(&read, Action::Save).is_empty());
+        }
+    }
+
     /// Every message the hand-written client had, word for word, by the
     /// refusal it was written for.
     #[test]

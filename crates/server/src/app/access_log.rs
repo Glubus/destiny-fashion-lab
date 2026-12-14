@@ -13,10 +13,8 @@ pub async fn log_request(request: Request, next: Next) -> Response {
     let response = next.run(request).await;
     let status = response.status().as_u16();
     let latency_ms = started.elapsed().as_secs_f64() * 1000.0;
-    if status >= 500 {
-        tracing::error!(%method, %path, status, latency_ms, "request");
-    } else {
-        tracing::info!(%method, %path, status, latency_ms, "request");
-    }
+    // Info for every status: a failed request has its one `error!` line from
+    // `ApiError`.
+    tracing::info!(%method, %path, status, latency_ms, "request");
     response
 }
