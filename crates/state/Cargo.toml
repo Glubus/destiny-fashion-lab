@@ -8,6 +8,7 @@ publish.workspace = true
 
 [dependencies]
 dfl-types.workspace = true
+server-fns = { path = "../server-fns" }
 glubus-ui = { path = "../glubus-ui" }
 leptos.workspace = true
 serde = { version = "1", features = ["derive"] }
@@ -20,5 +21,5 @@ reqwest = { version = "0.13", default-features = false, features = ["stream"], o
 web-sys = { version = "0.3", optional = true, features = ["Location", "Window"] }
 
 [features]
-hydrate = ["leptos/hydrate", "glubus-ui/hydrate", "dep:viewer", "dep:reqwest", "dep:web-sys", "dep:send_wrapper", "dep:js-sys", "dep:futures-util"]
-ssr = ["leptos/ssr", "glubus-ui/ssr"]
+hydrate = ["leptos/hydrate", "server-fns/hydrate", "glubus-ui/hydrate", "dep:viewer", "dep:reqwest", "dep:web-sys", "dep:send_wrapper", "dep:js-sys", "dep:futures-util"]
+ssr = ["leptos/ssr", "server-fns/ssr", "glubus-ui/ssr"]

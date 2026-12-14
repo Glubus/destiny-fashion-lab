@@ -4,9 +4,8 @@
 
 pub mod account;
 pub mod api;
-// Until the server's docs name `dfl_types::motion` itself.
-pub use dfl_types::motion;
 pub mod link;
 pub mod outfit;
 pub mod owned;
 pub mod saved;
+pub mod text;
