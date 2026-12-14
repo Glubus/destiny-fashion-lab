@@ -15,6 +15,7 @@ members = [
     "crates/app",
     "crates/state",
     "crates/pages",
+    "crates/server-fns",
     "crates/frontend",
     # libraries
     "crates/tgx",

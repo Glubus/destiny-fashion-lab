@@ -4,3 +4,8 @@
 # `cargo` (e.g. `cargo loco start`) asks for `<name>_bg.wasm`. Must match
 # `name` in `[[workspace.metadata.leptos]]`.
 LEPTOS_OUTPUT_NAME = "destiny-fashion-lab"
+
+# Server functions are mounted at `/rpc/<name>`, without the hash `server_fn`
+# adds by default: the path is part of the API an open tab keeps calling.
+# Read by the macro when it is compiled, so every target agrees.
+DISABLE_SERVER_FN_HASH = "1"
