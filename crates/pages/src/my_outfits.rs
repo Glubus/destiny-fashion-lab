@@ -10,10 +10,11 @@ use leptos::{portal::Portal, prelude::*};
 use leptos_meta::{Meta, Title};
 use leptos_router::hooks::use_query_map;
 
-use state::{
-    account::{ImportNotice, LikelySignedIn, Me, Notice, Session},
+use dfl_types::{
+    account::Me,
     my_outfits::{MyOutfit, MyOutfitsPage},
 };
+use state::account::{ImportNotice, LikelySignedIn, Notice, Session};
 
 use crate::gallery::{Card, Manage};
 

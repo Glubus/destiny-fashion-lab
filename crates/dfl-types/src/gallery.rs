@@ -2,7 +2,8 @@ use crate::outfit::Class;
 use serde::{Deserialize, Serialize};
 
 /// Gallery order, as the API's `sort` parameter.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum GallerySort {
     #[default]
     Recent,
@@ -32,7 +33,7 @@ impl GallerySort {
 /// What the gallery shows: an order, a class, a page (from 1), and
 /// optionally one creator's outfits (an account id), which `/creator/{id}`
 /// shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GalleryQuery {
     pub sort: GallerySort,
     pub class: Option<Class>,
@@ -73,25 +74,6 @@ impl GalleryQuery {
             page,
             author: None,
         }
-    }
-
-    /// Query string of `GET /api/outfits`.
-    #[must_use]
-    pub fn api_query(&self) -> String {
-        let mut query = format!(
-            "sort={}&page={}&page_size={}",
-            self.sort.as_str(),
-            self.page,
-            Self::PAGE_SIZE
-        );
-        if let Some(class) = self.class {
-            query.push_str("&class=");
-            query.push_str(class.as_str());
-        }
-        if let Some(author) = self.author {
-            query.push_str(&format!("&author={author}"));
-        }
-        query
     }
 
     /// The page showing this query, defaults left out: `/gallery`, or
@@ -253,10 +235,6 @@ mod tests {
             author: None,
         };
         assert_eq!(query.href(), "/gallery?sort=popular&class=warlock&page=3");
-        assert_eq!(
-            query.api_query(),
-            "sort=popular&page=3&page_size=12&class=warlock"
-        );
         let params = [("sort", "popular"), ("class", "warlock"), ("page", "3")];
         let read = GalleryQuery::from_params(|key| {
             params
@@ -274,13 +252,9 @@ mod tests {
         });
         assert_eq!(junk, GalleryQuery::default());
         assert_eq!(junk.href(), "/gallery");
-        // One creator's outfits live at their own page and ask the API for them.
+        // One creator's outfits live at their own page.
         let creator = query.with_author(Some(7));
         assert_eq!(creator.href(), "/creator/7?sort=popular&class=warlock");
-        assert_eq!(
-            creator.api_query(),
-            "sort=popular&page=1&page_size=12&class=warlock&author=7"
-        );
         // Changing the order or the class goes back to the first page.
         assert_eq!(query.with_sort(GallerySort::Recent).page, 1);
         assert_eq!(query.with_class(None).page, 1);

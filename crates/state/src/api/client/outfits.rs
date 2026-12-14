@@ -1,8 +1,12 @@
 use super::{get_json, post, url};
-use crate::api::{GalleryPage, GalleryQuery, SaveError};
+use crate::api::{SaveError, query};
 use crate::{
     api::encode_component,
     outfit::{Payload, SharedOutfit},
+};
+use dfl_types::{
+    gallery::{GalleryPage, GalleryQuery},
+    my_outfits::MyOutfitsPage,
 };
 
 pub async fn outfit(code: &str) -> Option<SharedOutfit> {
@@ -10,7 +14,7 @@ pub async fn outfit(code: &str) -> Option<SharedOutfit> {
 }
 
 pub async fn gallery(query: &GalleryQuery) -> Option<GalleryPage> {
-    get_json(&format!("/api/outfits?{}", query.api_query()))
+    get_json(&format!("/api/outfits?{}", query::gallery(query)))
         .await
         .ok()
 }
@@ -49,7 +53,7 @@ pub async fn saved_page(page: u64) -> Result<GalleryPage, String> {
 ///
 /// # Errors
 /// A message for the user: signed out, network failure.
-pub async fn my_outfits_page(page: u64) -> Result<crate::my_outfits::MyOutfitsPage, String> {
+pub async fn my_outfits_page(page: u64) -> Result<MyOutfitsPage, String> {
     let path = format!(
         "/api/me/outfits?page={page}&page_size={}",
         GalleryQuery::PAGE_SIZE

@@ -3,13 +3,14 @@
 //! an import went.
 
 use crate::look::{ClassGlyph, hue};
+use dfl_types::account::{Character, Me};
 use glubus_ui::{
     BannerTarget, ButtonKind, EmblemBanner, EmblemList, LinkButton, NoteKind, PageNote, Toast,
     ToastKind, UserMenu,
 };
 use leptos::prelude::*;
 use leptos_router::hooks::{use_location, use_navigate};
-use state::account::{Character, ImportNotice, Me, Notice, Session, import};
+use state::account::{ImportNotice, Notice, Session, import, played};
 use state::{api::icon_url, outfit::ActiveEditor};
 
 /// The right end of the navigation bar: "Sign in with Bungie", or the
@@ -111,7 +112,7 @@ pub fn CharacterBanner(
     #[prop(optional)] tall: bool,
 ) -> impl IntoView {
     let title = character.title();
-    let detail = character.played();
+    let detail = played(&character);
     let detail = if detail.is_empty() {
         String::new()
     } else {

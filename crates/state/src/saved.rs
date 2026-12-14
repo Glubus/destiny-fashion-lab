@@ -77,7 +77,7 @@ pub fn provide() {
         }
         if matches!(
             me.get(),
-            Some(crate::account::Me {
+            Some(dfl_types::account::Me {
                 signed_in: true,
                 ..
             })

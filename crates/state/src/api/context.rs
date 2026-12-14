@@ -1,5 +1,5 @@
-use super::gallery::{GalleryPage, GalleryQuery};
 use crate::outfit::{Payload, SharedOutfit};
+use dfl_types::gallery::{GalleryPage, GalleryQuery};
 use std::{future::Future, pin::Pin, sync::Arc};
 
 /// Boxed future of the server's outfit loader.

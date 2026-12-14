@@ -263,7 +263,8 @@ impl WeaponPick {
 
 /// What can be picked: for an armor slot, armor, ornament and shader; for
 /// the weapon, weapon and shader.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Kind {
     Armor,
     Ornament,
@@ -311,4 +312,23 @@ pub struct Label {
     /// Whether one of its dyes is animated in game.
     #[serde(default)]
     pub animated: bool,
+}
+
+/// An outfit to save: what `POST /api/outfits` takes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NewOutfit {
+    pub name: String,
+    pub payload: Payload,
+    /// Whether the gallery shows it.
+    pub listed: bool,
+    /// The base64 WebP preview, if the browser made one.
+    #[serde(default)]
+    pub image: Option<String>,
+}
+
+/// What saving an outfit answers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CreatedOutfit {
+    /// The outfit's page is `/o/{code}`.
+    pub code: String,
 }

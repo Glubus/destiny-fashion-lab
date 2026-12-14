@@ -1,15 +1,13 @@
 //! `/saved`, the list of what the visitor saved, and the bookmark on a card.
 
 use crate::gallery::Listing;
+use dfl_types::{account::Me, gallery::GalleryPage};
 use glubus_ui::{ButtonKind, EmptyState, LinkButton, Loading, Page, PageHead, SaveToggle};
 use leptos::prelude::*;
 use leptos_meta::{Meta, Title};
 use leptos_router::hooks::use_query_map;
+use state::account::Session;
 use state::saved::Saved;
-use state::{
-    account::{Me, Session},
-    api::GalleryPage,
-};
 
 /// The bookmark of an outfit card: filled while the outfit is saved, and
 /// nothing for a visitor who is not signed in.

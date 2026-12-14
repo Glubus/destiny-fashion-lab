@@ -1,12 +1,18 @@
 use super::{get_json, me_json, url};
 use crate::outfit::Payload;
+use dfl_types::{
+    account::{Imported, Me},
+    loadouts::{LoadoutsStatus, Overview},
+    owned::Inventory,
+    wear::Event,
+};
 use serde_json::json;
 
 /// Who is signed in, and whether signing in is offered.
 ///
 /// # Errors
 /// Network or HTTP failure, unexpected body.
-pub async fn me() -> Result<crate::account::Me, String> {
+pub async fn me() -> Result<Me, String> {
     get_json("/api/me").await
 }
 
@@ -14,7 +20,7 @@ pub async fn me() -> Result<crate::account::Me, String> {
 ///
 /// # Errors
 /// A message for the user: signed out, unknown character, Bungie down.
-pub async fn character_outfit(id: &str) -> Result<crate::account::Imported, String> {
+pub async fn character_outfit(id: &str) -> Result<Imported, String> {
     me_json(&format!("/api/me/characters/{id}/outfit")).await
 }
 
@@ -24,7 +30,7 @@ pub async fn character_outfit(id: &str) -> Result<crate::account::Imported, Stri
 /// # Errors
 /// A message for the user: signed out, Bungie down. Bungie withholding
 /// the loadouts is not an error: the answer says so.
-pub async fn loadouts_overview() -> Result<crate::loadouts::Overview, String> {
+pub async fn loadouts_overview() -> Result<Overview, String> {
     me_json("/api/me/loadouts").await
 }
 
@@ -32,9 +38,9 @@ pub async fn loadouts_overview() -> Result<crate::loadouts::Overview, String> {
 ///
 /// # Errors
 /// A message for the user: signed out, Bungie down, the loadout gone.
-pub async fn read_loadout(id: &str, index: usize) -> Result<crate::account::Imported, String> {
+pub async fn read_loadout(id: &str, index: usize) -> Result<Imported, String> {
     let found = loadouts_overview().await?;
-    if found.status != crate::loadouts::LoadoutsStatus::Ready {
+    if found.status != LoadoutsStatus::Ready {
         return Err(found.status.explanation().to_owned());
     }
     found
@@ -47,7 +53,7 @@ pub async fn read_loadout(id: &str, index: usize) -> Result<crate::account::Impo
                 .into_iter()
                 .find(|loadout| loadout.index == index)
         })
-        .map(|loadout| crate::account::Imported {
+        .map(|loadout| Imported {
             payload: loadout.payload,
             skipped: loadout.skipped,
         })
@@ -74,7 +80,7 @@ pub async fn sign_out() -> Result<(), String> {
 /// # Errors
 /// Network or HTTP failure (401 signed out, 404 no such route),
 /// unexpected body.
-pub async fn owned() -> Result<crate::owned::Inventory, String> {
+pub async fn owned() -> Result<Inventory, String> {
     get_json("/api/me/owned").await
 }
 
@@ -91,7 +97,7 @@ pub async fn wear_outfit(
     id: &str,
     payload: &Payload,
     code: Option<&str>,
-    mut on_event: impl FnMut(crate::wear::Event),
+    mut on_event: impl FnMut(Event),
 ) -> Result<(), String> {
     use futures_util::StreamExt;
 

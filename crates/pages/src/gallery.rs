@@ -11,8 +11,9 @@ use leptos::prelude::*;
 use leptos_meta::{Meta, Title};
 use leptos_router::hooks::use_query_map;
 
+use dfl_types::gallery::{GalleryEntry, GalleryPage, GalleryQuery, GallerySort};
 use state::{
-    api::{self, GalleryEntry, GalleryPage, GalleryQuery, GallerySort},
+    api,
     outfit::Class,
     owned::{self, Owned},
 };

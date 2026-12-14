@@ -1,11 +1,11 @@
 //! `GET /api/me/loadouts`: the characters of the account, what each wears
 //! now and its in-game loadouts.
 
-use crate::{account::Character, api::Piece, outfit::Payload};
-use serde::Deserialize;
+use crate::{account::Character, gallery::Piece, outfit::Payload};
+use serde::{Deserialize, Serialize};
 
 /// `GET /api/me/loadouts`.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Overview {
     pub status: LoadoutsStatus,
     /// Most recently played first.
@@ -13,7 +13,7 @@ pub struct Overview {
 }
 
 /// Whether Bungie let the loadouts be read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LoadoutsStatus {
     Ready,
@@ -39,7 +39,7 @@ impl LoadoutsStatus {
 }
 
 /// A character with what it wears and its loadouts.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Owner {
     #[serde(flatten)]
     pub character: Character,
@@ -48,7 +48,7 @@ pub struct Owner {
 }
 
 /// What a character wears now.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Equipped {
     pub payload: Payload,
     pub skipped: Vec<String>,
@@ -56,7 +56,7 @@ pub struct Equipped {
 }
 
 /// One in-game loadout, as an outfit.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Loadout {
     /// Slot among the character's loadouts, from 0.
     pub index: usize,

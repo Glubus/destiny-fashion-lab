@@ -1,6 +1,7 @@
 use super::{get, url};
-use crate::api::{CatalogPage, CatalogQuery};
+use crate::api::query;
 use crate::outfit::Label;
+use dfl_types::catalog::{CatalogPage, CatalogQuery};
 
 /// What [`catalog`] fails with when the server cannot filter by
 /// ownership (signed out, or Bungie cannot say): the caller falls back
@@ -11,7 +12,7 @@ pub const OWNED_REFUSED: &str = "owned filter refused";
 /// Network or HTTP failure, unexpected body; [`OWNED_REFUSED`] when an
 /// `owned` search is answered 401 or 409.
 pub async fn catalog(query: CatalogQuery) -> Result<CatalogPage, String> {
-    let response = reqwest::get(url(&format!("/api/catalog?{}", query.query_string())))
+    let response = reqwest::get(url(&format!("/api/catalog?{}", query::catalog(&query))))
         .await
         .map_err(|e| e.to_string())?;
     if query.owned && matches!(response.status().as_u16(), 401 | 409) {

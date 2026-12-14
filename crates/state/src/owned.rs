@@ -11,37 +11,14 @@ use std::{collections::HashSet, sync::Arc};
 
 use glubus_ui::LookIcon;
 use leptos::prelude::*;
-use serde::Deserialize;
 
+use crate::{account::Session, api::icon_url, outfit::Label};
 #[cfg(feature = "hydrate")]
-use crate::account::Me;
-use crate::{
-    account::Session,
-    api::{Piece, icon_url},
-    outfit::Label,
+use dfl_types::account::Me;
+use dfl_types::{
+    gallery::Piece,
+    owned::{Inventory, Status},
 };
-
-/// `GET /api/me/owned`.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[cfg_attr(not(feature = "hydrate"), allow(dead_code))]
-pub struct Inventory {
-    pub status: Status,
-    /// Catalog hashes the account can use, every hash sharing a look
-    /// included.
-    #[serde(default)]
-    pub hashes: Vec<u32>,
-}
-
-/// Whether Bungie let the inventory be read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
-#[cfg_attr(not(feature = "hydrate"), allow(dead_code))]
-pub enum Status {
-    Ready,
-    /// The Bungie application lacks the scope to read the inventories.
-    NeedsInventoryScope,
-    Unavailable,
-}
 
 /// The hashes the visitor owns; `None` until they are known (signed out,
 /// not yet read, or the inventory is withheld). Provided by `App`.
@@ -203,7 +180,7 @@ pub fn icons(look: &[Piece], owned: Option<&HashSet<u32>>) -> Vec<LookIcon> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::api::Swatch;
+    use dfl_types::gallery::Swatch;
 
     fn label(name: &str, source: Option<&str>) -> Label {
         Label {
@@ -300,16 +277,5 @@ mod tests {
             known[0].icon.as_deref(),
             Some("https://www.bungie.net/p.jpg")
         );
-    }
-
-    #[test]
-    fn only_a_ready_inventory_counts() {
-        let ready: Inventory =
-            serde_json::from_str(r#"{"status":"ready","hashes":[1,2]}"#).expect("ready");
-        assert_eq!((ready.status, ready.hashes.len()), (Status::Ready, 2));
-        let withheld: Inventory =
-            serde_json::from_str(r#"{"status":"needs_inventory_scope","hashes":[]}"#)
-                .expect("withheld");
-        assert_eq!(withheld.status, Status::NeedsInventoryScope);
     }
 }

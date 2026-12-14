@@ -1,6 +1,6 @@
 //! `GET /api/me/outfits`: the outfits of the signed-in visitor.
 
-use crate::api::GalleryEntry;
+use crate::gallery::GalleryEntry;
 use serde::{Deserialize, Serialize};
 
 /// An outfit of `GET /api/me/outfits`: a gallery entry that says whether the

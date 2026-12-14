@@ -6,7 +6,8 @@ use leptos_router::hooks::use_location;
 
 use super::account::AccountTools;
 
-use state::account::{Me, Session};
+use dfl_types::account::Me;
+use state::account::Session;
 
 use crate::SITE_NAME;
 

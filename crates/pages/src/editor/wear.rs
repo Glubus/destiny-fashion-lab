@@ -4,16 +4,16 @@
 //! it is made: what goes where, the one being made, and how each went.
 
 use crate::CharacterBanner;
+use dfl_types::{
+    account::{Character, Me},
+    wear::{Event, Outcome, PartKind, PlanPart, Status},
+};
 use glubus_ui::{
     ActionButton, ActionKind, Dropdown, EmblemList, NoteKind, PageNote, StatusItem, StatusList,
     StatusState,
 };
 use leptos::prelude::*;
-use state::wear::{Event, Outcome, PartKind, PlanPart, Status};
-use state::{
-    account::{Character, Me, Session},
-    outfit::Editor,
-};
+use state::{account::Session, outfit::Editor};
 
 /// One ornament or shader of the run.
 #[derive(Debug, Clone, PartialEq)]

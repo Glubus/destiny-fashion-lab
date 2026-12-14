@@ -7,9 +7,10 @@ use glubus_ui::{
 use leptos::prelude::*;
 use leptos_meta::Meta;
 
+use dfl_types::{account::Me, gallery::GalleryQuery};
 use state::{
-    account::{LikelySignedIn, Me, Session},
-    api::{self, GalleryQuery},
+    account::{LikelySignedIn, Session},
+    api,
 };
 
 use crate::{CharacterBanner, SITE_NAME, gallery::Card};

@@ -1,10 +1,11 @@
+use dfl_types::catalog::CatalogQuery;
 use glubus_ui::{
     Flyout, ItemResults, ItemTile, NoteKind, PageNote, Placeholder, SearchBox, Segmented, SlotNote,
     TileSize, Toggle,
 };
 use leptos::prelude::*;
 use state::{
-    api::{CatalogQuery, icon_url},
+    api::icon_url,
     outfit::{DEFAULT_WEAPON, Editor, Kind, PickerTarget, Slot},
     owned::{self, Owned},
 };
@@ -244,7 +245,9 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
     #[cfg(not(feature = "hydrate"))]
     let results = {
         let _ = (query, refused);
-        LocalResource::new(|| async { Err::<state::api::CatalogPage, String>(String::new()) })
+        LocalResource::new(|| async {
+            Err::<dfl_types::catalog::CatalogPage, String>(String::new())
+        })
     };
 
     let list = move || {

@@ -1,10 +1,10 @@
 //! What `POST /api/me/characters/{id}/apply` reports while it runs: the plan,
 //! each change as it is made, how the run ended.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// How the run ended, as the server reports it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Status {
     Done,
@@ -16,7 +16,7 @@ pub enum Status {
 }
 
 /// Where one ornament or shader stands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Outcome {
     /// Waits for its turn with Bungie.
@@ -26,14 +26,13 @@ pub enum Outcome {
     Skipped,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PartKind {
     Ornament,
     Shader,
 }
 
-#[cfg_attr(not(feature = "hydrate"), allow(dead_code))]
 impl PartKind {
     pub const fn word(self) -> &'static str {
         match self {
@@ -44,8 +43,7 @@ impl PartKind {
 }
 
 /// An ornament or a shader of a slot in the plan: what goes in.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[cfg_attr(not(feature = "hydrate"), allow(dead_code))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanPart {
     pub name: String,
     pub outcome: Outcome,
@@ -53,8 +51,7 @@ pub struct PlanPart {
     pub reason: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[cfg_attr(not(feature = "hydrate"), allow(dead_code))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanSlot {
     pub slot: String,
     pub label: String,
@@ -65,9 +62,8 @@ pub struct PlanSlot {
 }
 
 /// One line of the server's answer.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
-#[cfg_attr(not(feature = "hydrate"), allow(dead_code))]
 pub enum Event {
     /// Every change, in the order they are made.
     Plan {

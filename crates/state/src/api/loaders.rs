@@ -3,7 +3,7 @@ use super::client;
 use super::context::{GalleryFuture, LookFuture, OutfitFuture};
 #[cfg(feature = "ssr")]
 use super::context::{GallerySource, LookSource, OutfitSource, PublicUrl};
-use super::gallery::GalleryQuery;
+use dfl_types::gallery::GalleryQuery;
 use std::{future::Future, pin::Pin};
 
 /// The loader of `/o/{code}`: the server's [`OutfitSource`] during server

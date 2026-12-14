@@ -7,7 +7,8 @@ use leptos::prelude::*;
 use leptos_meta::{Meta, Title};
 use leptos_router::hooks::{use_params_map, use_query_map};
 
-use state::api::{self, GalleryQuery};
+use dfl_types::gallery::GalleryQuery;
+use state::api;
 
 use crate::{
     SITE_NAME,

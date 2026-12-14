@@ -1,8 +1,15 @@
-//! Plain data shared by the server crates, with no behaviour that needs a
+//! Plain data shared by the server and the app: the outfit and the pose, what the API answers, the error body. No behaviour that needs a
 //! database, a network or a framework.
 
+pub mod account;
+pub mod catalog;
 pub mod cdn;
 pub mod error;
+pub mod gallery;
 pub mod guardian;
+pub mod loadouts;
+pub mod my_outfits;
 pub mod outfit;
+pub mod owned;
 pub mod pose;
+pub mod wear;

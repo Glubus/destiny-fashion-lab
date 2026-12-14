@@ -7,6 +7,10 @@ use crate::{
     look::{ClassGlyph, hue},
     thumbnails,
 };
+use dfl_types::{
+    account::{Character, Me},
+    loadouts::{LoadoutsStatus, Overview, Owner},
+};
 use glubus_ui::{
     BannerTarget, ButtonKind, EmblemBanner, EmblemSolo, EmblemTabs, EmptyState, FlowAlign, FlowGap,
     FlowGrid, LinkButton, Loading, LoadoutCard, NoteKind, Page, PageHero, PageNote, PageSection,
@@ -17,9 +21,8 @@ use leptos_router::{
     NavigateOptions,
     hooks::{use_navigate, use_query_map},
 };
-use state::loadouts::{LoadoutsStatus, Overview, Owner};
 use state::{
-    account::{Character, Me, Session},
+    account::{Session, played},
     api::icon_url,
 };
 use std::sync::Arc;
@@ -176,7 +179,7 @@ fn Characters(overview: Overview) -> impl IntoView {
 /// A character's banner among the others, a button that chooses it.
 #[component]
 fn CharacterTab(character: Character, selected: Signal<bool>, pick: Callback<()>) -> impl IntoView {
-    let detail = character.played();
+    let detail = played(&character);
     let detail = if detail.is_empty() {
         String::new()
     } else {
