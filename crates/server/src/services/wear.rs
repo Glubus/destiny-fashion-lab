@@ -88,13 +88,15 @@ pub async fn start(
     Ok(received)
 }
 
-/// The events of a run, as they come, until its end.
+/// The events of a run, as they come, until its end. Past its end it stays
+/// ended: a body may be polled once more.
 pub fn events(received: UnboundedReceiver<Event>) -> BoxStream<'static, Event> {
-    Box::pin(futures_util::stream::unfold(
-        received,
-        |mut received| async move {
-            let event = received.recv().await?;
-            Some((event, received))
-        },
-    ))
+    use futures_util::StreamExt as _;
+
+    futures_util::stream::unfold(received, |mut received| async move {
+        let event = received.recv().await?;
+        Some((event, received))
+    })
+    .fuse()
+    .boxed()
 }

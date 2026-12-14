@@ -459,6 +459,8 @@ async fn profile(
 
 pub(super) struct Site {
     pub(super) server: TestServer,
+    /// The app behind `server`, to serve on a real port.
+    pub(super) router: Router,
     pub(super) ctx: AppContext,
     pub(super) fake: Arc<Fake>,
 }
@@ -521,7 +523,9 @@ pub(super) async fn site(configured: bool) -> Site {
         .expect("app boots");
     let router = boot.router.expect("router");
     let server = TestServer::new_with_config(
-        router.into_make_service_with_connect_info::<SocketAddr>(),
+        router
+            .clone()
+            .into_make_service_with_connect_info::<SocketAddr>(),
         TestServerConfig {
             save_cookies: true,
             ..Default::default()
@@ -530,6 +534,7 @@ pub(super) async fn site(configured: bool) -> Site {
     .expect("test server");
     Site {
         server,
+        router,
         ctx: boot.app_context,
         fake,
     }

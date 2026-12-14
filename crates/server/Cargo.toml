@@ -48,6 +48,9 @@ loco-rs = { workspace = true, features = ["testing-core"] }
 tgx = { path = "../tgx" }
 serial_test = "3.1.1"
 serde_qs = "0.15"
+# The wear answer, read as it streams: chunk by chunk, compressed or not.
+reqwest = { version = "0.13", default-features = false, features = ["stream", "gzip", "json"] }
+flate2 = "1"
 tempfile = "3"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 axum-test = "17"

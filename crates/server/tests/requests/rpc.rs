@@ -1,7 +1,7 @@
 //! The server functions at `/rpc/<name>` against the REST routes they twin:
 //! the same data, the same refusals, one shared budget of creations.
 
-use std::sync::atomic::Ordering;
+use std::{io::Read as _, net::SocketAddr, sync::atomic::Ordering, time::Duration};
 
 use axum::http::{HeaderName, HeaderValue};
 use axum_test::TestResponse;
@@ -13,6 +13,7 @@ use dfl_types::{
     my_outfits::MyOutfitsPage,
     outfit::SharedOutfit,
 };
+use futures_util::StreamExt as _;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use serial_test::serial;
@@ -810,4 +811,118 @@ async fn the_page_of_an_outfit_counts_a_view_and_the_function_does_not() {
     let page = site.server.get(&format!("/o/{code}")).await;
     assert_eq!(page.status_code(), 200);
     assert_eq!(views().await, 1);
+}
+
+/// Serves the app of `site` on a real port; where it is.
+async fn serve(site: &Site) -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let base = format!("http://{}", listener.local_addr().expect("address"));
+    let app = site
+        .router
+        .clone()
+        .into_make_service_with_connect_info::<SocketAddr>();
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    base
+}
+
+/// The complete lines of `received`, which is a gzip stream when `gzip`, as
+/// far as it has come: a cut stream gives what it holds so far.
+fn lines_so_far(received: &[u8], gzip: bool) -> Vec<Value> {
+    let mut text = Vec::new();
+    if gzip {
+        let _ = flate2::read::GzDecoder::new(received).read_to_end(&mut text);
+    } else {
+        text.extend_from_slice(received);
+    }
+    let complete = text
+        .iter()
+        .rposition(|byte| *byte == b'\n')
+        .map_or(0, |end| end + 1);
+    text[..complete]
+        .split(|byte| *byte == b'\n')
+        .filter(|line| !line.is_empty())
+        .map(|line| serde_json::from_slice(line).expect("a JSON line"))
+        .collect()
+}
+
+/// A run held at Bungie: the plan must reach the browser while the run is
+/// still going, as the browser asks for it (`gzip`) or not.
+async fn the_plan_arrives_before_the_run_ends(accept_encoding: Option<&str>) {
+    let site = site(true).await;
+    seed_catalog(&site.ctx.db).await;
+    let session = sign_in(&site).await;
+    let base = serve(&site).await;
+    let payload = wear_payload()["payload"].clone();
+
+    site.fake.hold_inserts.store(true, Ordering::SeqCst);
+    // Undecoded: the test reads what the server sends.
+    let mut request = reqwest::Client::builder()
+        .no_gzip()
+        .build()
+        .expect("client")
+        .post(format!("{base}/rpc/wear"))
+        .header("cookie", format!("dfl_session={session}"))
+        .json(&json!({ "id": FEMALE_TITAN, "payload": payload, "code": null }));
+    if let Some(encoding) = accept_encoding {
+        request = request.header("accept-encoding", encoding);
+    }
+    let response = request.send().await.expect("the server answers");
+    assert_eq!(response.status(), 200);
+    let gzip = response
+        .headers()
+        .get("content-encoding")
+        .is_some_and(|encoding| encoding == "gzip");
+    assert_eq!(gzip, accept_encoding.is_some(), "{:?}", response.headers());
+    let mut chunks = response.bytes_stream();
+    let mut received = Vec::new();
+
+    let plan = tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            let chunk = chunks
+                .next()
+                .await
+                .expect("the answer is not over")
+                .expect("a chunk");
+            received.extend_from_slice(&chunk);
+            if let Some(first) = lines_so_far(&received, gzip).into_iter().next() {
+                return first;
+            }
+        }
+    })
+    .await
+    .expect("the plan came while the run was held at Bungie");
+    assert_eq!(plan["event"], "plan");
+    // Held: Bungie has the first change, the run is not over.
+    first_change_sent(&site).await;
+    assert!(
+        lines_so_far(&received, gzip)
+            .iter()
+            .all(|line| line["event"] != "end")
+    );
+
+    site.fake.hold_inserts.store(false, Ordering::SeqCst);
+    while let Some(chunk) = chunks.next().await {
+        received.extend_from_slice(&chunk.expect("a chunk"));
+    }
+    let lines = lines_so_far(&received, gzip);
+    assert_eq!(lines.first().expect("a plan"), &plan);
+    let end = lines.last().expect("an end");
+    assert_eq!(
+        (end["event"].as_str(), end["status"].as_str()),
+        (Some("end"), Some("done"))
+    );
+}
+
+#[tokio::test]
+#[serial]
+async fn the_plan_of_a_run_comes_while_it_runs() {
+    the_plan_arrives_before_the_run_ends(None).await;
+}
+
+#[tokio::test]
+#[serial]
+async fn the_plan_of_a_run_comes_while_it_runs_to_a_browser_that_takes_gzip() {
+    the_plan_arrives_before_the_run_ends(Some("gzip")).await;
 }
