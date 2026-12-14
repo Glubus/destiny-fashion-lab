@@ -27,7 +27,8 @@
   color: var(--pv-text);
 }
 
-.gu-choice button[aria-pressed="true"] {
+.gu-choice button[aria-pressed="true"],
+.gu-choice button[aria-selected="true"] {
   background: var(--pv-thumb);
   color: #fff;
 }
@@ -60,12 +61,14 @@
   font-size: 14px;
 }
 
-.gu-choice.underline button[aria-pressed="true"] {
+.gu-choice.underline button[aria-pressed="true"],
+.gu-choice.underline button[aria-selected="true"] {
   background: none;
   color: var(--pv-text);
 }
 
-.gu-choice.underline button[aria-pressed="true"]::after {
+.gu-choice.underline button[aria-pressed="true"]::after,
+.gu-choice.underline button[aria-selected="true"]::after {
   content: "";
   position: absolute;
   left: 14px;

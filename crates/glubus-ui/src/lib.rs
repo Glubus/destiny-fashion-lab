@@ -104,7 +104,7 @@ pub use navigation::pager::Pager;
 pub use navigation::range_field::{RangeField, TextField};
 pub use navigation::result_count::ResultCount;
 pub use navigation::search_box::SearchBox;
-pub use navigation::segmented::Segmented;
+pub use navigation::segmented::{Segmented, SegmentedRole, TabIds};
 pub use navigation::sort_control::SortControl;
 pub use navigation::tabs::{Tab, Tabs};
 pub use navigation::toggle::Toggle;
