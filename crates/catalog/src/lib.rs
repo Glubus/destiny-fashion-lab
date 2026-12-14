@@ -3,9 +3,8 @@
 //! replaces them.
 
 mod error;
-pub mod import;
 pub mod items;
-pub mod manifest_definitions;
-pub mod manifest_imports;
+pub mod manifest;
 
 pub use error::Error;
+pub use manifest::{definitions as manifest_definitions, import, imports as manifest_imports};

@@ -11,7 +11,8 @@ use serde::Deserialize;
 
 use crate::{
     Error,
-    items::{Definition, Entry, Kind, Placement, clean_source},
+    items::{Entry, Kind},
+    manifest::{definition::Definition, placement::Placement},
     manifest_definitions::{self, Kind as Extra, ModelExt as _},
     manifest_imports::{self, ModelExt as _},
 };
@@ -340,5 +341,39 @@ impl Bungie {
             }
         }
         Ok((entries, buckets))
+    }
+}
+/// What a collectible's `sourceString` says about where the item comes from,
+/// without the "Source: " prefix the game puts on it (the site writes its own
+/// label). `None` when nothing is left.
+#[must_use]
+pub fn clean_source(raw: &str) -> Option<String> {
+    let raw = raw.trim();
+    let text = raw.strip_prefix("Source:").unwrap_or(raw).trim();
+    (!text.is_empty()).then(|| text.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn source_loses_its_prefix_and_padding() {
+        assert_eq!(
+            clean_source("Source: Raid: Vault of Glass").as_deref(),
+            Some("Raid: Vault of Glass")
+        );
+        assert_eq!(
+            clean_source("  Source:   Eververse \n").as_deref(),
+            Some("Eververse")
+        );
+        assert_eq!(
+            clean_source("Complete the quest").as_deref(),
+            Some("Complete the quest")
+        );
+        assert_eq!(clean_source("Source:"), None);
+        assert_eq!(clean_source("Source:  "), None);
+        assert_eq!(clean_source("  "), None);
+        assert_eq!(clean_source(""), None);
     }
 }
