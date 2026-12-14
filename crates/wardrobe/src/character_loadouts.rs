@@ -218,7 +218,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::models::outfits::Payload;
+    use crate::outfits::Payload;
 
     const HELMET_BUCKET: u32 = 3_448_274_439;
     const VAULT: u32 = 138_197_802;

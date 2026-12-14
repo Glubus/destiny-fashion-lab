@@ -20,13 +20,13 @@ use bungie::{self, Character, Item, ItemDefinition, Profile, Socket, SocketEntry
 use dfl_types::guardian::Class;
 use loco_rs::prelude::*;
 
-use super::{
-    character_outfit::{DEFAULT_SHADER, KINETIC_BUCKET},
-    outfits::Payload,
-};
 use crate::settings::WearPacing;
 use catalog::items::ModelExt as _;
 use catalog::items::{self, Kind, Slot};
+use wardrobe::{
+    character_outfit::{DEFAULT_SHADER, KINETIC_BUCKET},
+    outfits::Payload,
+};
 
 /// The "Default Ornament" plugs of armor and weapons: what an ornament
 /// socket holds when no ornament is applied.

@@ -9,6 +9,7 @@ members = [
     "crates/cdn",
     "crates/accounts",
     "crates/catalog",
+    "crates/wardrobe",
     # app: the Leptos pages and the wasm bundle
     "crates/app",
     "crates/state",
@@ -38,6 +39,7 @@ bungie = { path = "crates/bungie" }
 catalog = { path = "crates/catalog" }
 cdn = { path = "crates/cdn" }
 entities = { path = "crates/entities" }
+wardrobe = { path = "crates/wardrobe" }
 sea-orm = { version = "2.0", features = ["sqlx-sqlite", "runtime-tokio-rustls", "macros"] }
 
 # Dependencies build without debug info; our crates keep it.

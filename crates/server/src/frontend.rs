@@ -21,15 +21,14 @@ use state::api::{
 };
 use tower_http::{services::ServeDir, set_header::SetResponseHeader};
 
-use crate::models::outfits::ModelExt as _;
 use crate::{
     client_ip::ClientIp,
     controllers::auth::{SESSION_COOKIE, cookie_value},
-    dtos::outfits::{OutfitSummary, shared_outfit},
-    models::outfits,
+    dtos::outfits::{OutfitSummary, gallery_filter, shared_outfit},
     settings::Settings,
 };
 use accounts::sessions::{self, ModelExt as _};
+use wardrobe::outfits::{self, ModelExt as _};
 
 /// Name of the wasm, js and css files (set in `.cargo/config.toml`).
 const OUTPUT_NAME: &str = env!("LEPTOS_OUTPUT_NAME");
@@ -120,7 +119,7 @@ fn gallery_source(db: DatabaseConnection) -> GallerySource {
                 page: query.page,
                 page_size: GalleryQuery::PAGE_SIZE,
             };
-            let filter = outfits::Filter::from(query);
+            let filter = gallery_filter(query);
             let listed = match outfits::Model::list(&db, &filter, &pagination).await {
                 Ok(page) => outfits::Model::details(&db, &page.page)
                     .await

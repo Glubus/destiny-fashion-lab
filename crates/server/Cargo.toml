@@ -24,6 +24,7 @@ tower_governor = { version = "0.8", features = ["axum"] }
 tower-http = { version = "0.6", features = ["fs", "cors", "compression-br", "compression-gzip", "set-header"] }
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 accounts.workspace = true
+wardrobe = { workspace = true, features = ["openapi"] }
 catalog = { workspace = true, features = ["openapi"] }
 cdn.workspace = true
 dfl-types = { workspace = true, features = ["openapi"] }

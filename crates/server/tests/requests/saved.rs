@@ -12,7 +12,8 @@ use loco_rs::{TestServer, app::AppContext, testing::prelude::*};
 use sea_orm::{ActiveModelTrait, ActiveValue};
 use serde_json::{Value, json};
 use serial_test::serial;
-use server::{app::App, models::outfits};
+use server::app::App;
+use wardrobe::outfits;
 
 use crate::fixtures::webp;
 use accounts::ModelExt as _;

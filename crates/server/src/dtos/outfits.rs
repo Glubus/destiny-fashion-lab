@@ -1,7 +1,7 @@
 use sea_orm::prelude::DateTimeWithTimeZone;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{loadouts_overview::LookPiece, outfits};
+use wardrobe::{loadouts_overview::LookPiece, outfits};
 
 /// Answer to a successful creation: the share code.
 #[derive(Debug, Serialize, Deserialize, utoipa::ToSchema)]
@@ -33,7 +33,7 @@ pub struct OutfitResponse {
     pub code: String,
     #[schema(example = "Frost")]
     pub name: String,
-    #[schema(value_type = crate::models::outfits::Payload)]
+    #[schema(value_type = wardrobe::outfits::Payload)]
     pub payload: serde_json::Value,
     pub views: i64,
     /// Accounts that saved it to their favorites.
@@ -141,23 +141,22 @@ impl From<OutfitSummary> for state::api::GalleryEntry {
 }
 
 /// The gallery view the server-rendered page asks for, as a listing filter.
-impl From<state::api::GalleryQuery> for outfits::Filter {
-    fn from(query: state::api::GalleryQuery) -> Self {
-        use dfl_types::guardian::Class as Stored;
-        use state::{api::GallerySort, outfit::Class};
+#[must_use]
+pub fn gallery_filter(query: state::api::GalleryQuery) -> outfits::Filter {
+    use dfl_types::guardian::Class as Stored;
+    use state::{api::GallerySort, outfit::Class};
 
-        Self {
-            sort: match query.sort {
-                GallerySort::Recent => outfits::Sort::Recent,
-                GallerySort::Popular => outfits::Sort::Popular,
-            },
-            class: query.class.map(|class| match class {
-                Class::Titan => Stored::Titan,
-                Class::Hunter => Stored::Hunter,
-                Class::Warlock => Stored::Warlock,
-            }),
-            author: query.author,
-        }
+    outfits::Filter {
+        sort: match query.sort {
+            GallerySort::Recent => outfits::Sort::Recent,
+            GallerySort::Popular => outfits::Sort::Popular,
+        },
+        class: query.class.map(|class| match class {
+            Class::Titan => Stored::Titan,
+            Class::Hunter => Stored::Hunter,
+            Class::Warlock => Stored::Warlock,
+        }),
+        author: query.author,
     }
 }
 
@@ -229,7 +228,7 @@ impl OutfitResponse {
 mod tests {
     use serde_json::json;
 
-    use crate::models::outfits::Payload;
+    use wardrobe::outfits::Payload;
 
     #[test]
     fn editor_and_server_read_each_others_payloads() {

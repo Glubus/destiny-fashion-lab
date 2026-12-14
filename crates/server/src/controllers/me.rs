@@ -13,7 +13,6 @@ use futures_util::future::try_join;
 use loco_rs::{controller::ErrorDetail, prelude::*};
 
 use super::auth::{SESSION_COOKIE, bungie_client, cookie_value, expired_session_cookie};
-use crate::models::outfit_wear_counts::ModelExt as _;
 use crate::{
     api_error::ApiError,
     dtos::me::{
@@ -21,17 +20,16 @@ use crate::{
         WearRequest,
     },
     limiter,
-    models::{
-        apply_outfit::{Outcome, Wear},
-        character_outfit::CharacterOutfit,
-        loadouts_overview::Overview,
-        outfit_wear_counts,
-        owned::Owned,
-    },
+    models::apply_outfit::{Outcome, Wear},
     settings::Settings,
 };
 use accounts::ModelExt as _;
 use accounts::sessions::{self, ModelExt as _, SignedIn};
+use wardrobe::outfit_wear_counts::ModelExt as _;
+use wardrobe::{
+    character_outfit::CharacterOutfit, loadouts_overview::Overview, outfit_wear_counts,
+    owned::Owned,
+};
 
 /// The answer is about one visitor's session: no cache keeps it.
 fn no_store(mut response: Response) -> Response {

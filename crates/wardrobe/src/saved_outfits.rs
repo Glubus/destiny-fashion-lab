@@ -4,7 +4,7 @@ use loco_rs::prelude::*;
 use sea_orm::{JoinType, QuerySelect, RelationTrait, SqlErr};
 
 use super::outfits;
-use crate::models::outfits::ModelExt as _;
+use crate::outfits::ModelExt as _;
 pub use entities::saved_outfits::{ActiveModel, Column, Entity, Model, Relation};
 pub type SavedOutfits = Entity;
 

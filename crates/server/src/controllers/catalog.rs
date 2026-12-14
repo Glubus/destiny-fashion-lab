@@ -11,11 +11,11 @@ use crate::{
         items::{CatalogItem, ItemResponse},
     },
     limiter,
-    models::owned::{Owned, Status},
 };
 use accounts::ModelExt as _;
 use catalog::items;
 use catalog::items::ModelExt as _;
+use wardrobe::owned::{Owned, Status};
 
 /// Largest page a client may ask for.
 const MAX_PAGE_SIZE: u64 = 100;

@@ -1,0 +1,29 @@
+[package]
+name = "wardrobe"
+version = "0.1.0"
+description = "Shared outfits, saved outfits, owned gear, and the in-game loadouts and look of a character."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+accounts.workspace = true
+bungie.workspace = true
+catalog.workspace = true
+dfl-types.workspace = true
+entities.workspace = true
+loco-rs = { workspace = true, features = ["with-db"] }
+sea-orm.workspace = true
+axum = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+imagesize = "0.15"
+rand = "0.9"
+chrono = "0.4"
+tracing = "0.1"
+utoipa = { version = "6", optional = true }
+
+[features]
+# `ToSchema` and `IntoParams` for the OpenAPI document of the public API.
+openapi = ["dep:utoipa", "catalog/openapi", "dfl-types/openapi"]

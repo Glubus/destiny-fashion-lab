@@ -6,7 +6,8 @@ use loco_rs::{TestServer, app::AppContext, testing::prelude::*};
 use sea_orm::{EntityTrait, PaginatorTrait};
 use serde_json::{Value, json};
 use serial_test::serial;
-use server::{app::App, models::outfits};
+use server::app::App;
+use wardrobe::outfits;
 
 use super::saved::{Visitor, cookie, create_as, legacy_outfit, sign_in};
 use crate::fixtures::{SHADER, TITAN_HELMET, WEAPON, seed_catalog, webp};

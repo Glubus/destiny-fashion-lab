@@ -4,14 +4,12 @@ use loco_rs::testing::prelude::*;
 use sea_orm::{EntityTrait, PaginatorTrait};
 use serde_json::{Value, json};
 use serial_test::serial;
-use server::{
-    app::App,
-    models::{outfits, saved_outfits},
-};
+use server::app::App;
 use state::{
     link,
     outfit::{Body, Class, Payload, Piece, Slot},
 };
+use wardrobe::{outfits, saved_outfits};
 
 use super::saved::{cookie, create_as, sign_in};
 use crate::fixtures::{HUNTER_HELMET, SHADER, TITAN_HELMET, seed_catalog};

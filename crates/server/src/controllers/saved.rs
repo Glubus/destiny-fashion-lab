@@ -11,16 +11,13 @@ use super::{
     auth::{SESSION_COOKIE, cookie_value},
     outfits::MAX_PAGE_SIZE,
 };
-use crate::models::outfits::ModelExt as _;
-use crate::models::saved_outfits::ModelExt as _;
-use crate::{
-    dtos::{
-        common::Page,
-        outfits::{MyOutfitSummary, OutfitSummary},
-    },
-    models::{outfits, saved_outfits},
+use crate::dtos::{
+    common::Page,
+    outfits::{MyOutfitSummary, OutfitSummary},
 };
 use accounts::sessions::{self, ModelExt as _};
+use wardrobe::outfits::{self, ModelExt as _};
+use wardrobe::saved_outfits::{self, ModelExt as _};
 
 /// The account of the request, or a 401. Needs no call to Bungie.
 pub(super) async fn account_id(ctx: &AppContext, headers: &HeaderMap) -> Result<i64> {

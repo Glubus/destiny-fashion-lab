@@ -18,7 +18,8 @@ use catalog::items::ModelExt as _;
 use catalog::items::{Slot, Summary};
 
 /// The place of a visible piece: an armor slot, or the weapon.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum LookSlot {
     Helmet,
@@ -43,7 +44,8 @@ impl From<Slot> for LookSlot {
 
 /// What one piece of an outfit looks like: the ornament when one is
 /// applied, else the piece itself, and its shader.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct LookPiece {
     pub slot: LookSlot,
     /// Catalog hash of what is shown: the ornament when one is applied;
@@ -60,7 +62,8 @@ pub struct LookPiece {
 }
 
 /// A shader, by its name and icon.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct Swatch {
     /// Catalog hash of the shader.
     pub hash: u32,
@@ -161,7 +164,7 @@ impl Overview {
 /// The armor the editor shows in an empty slot of `class` (never saved):
 /// the editor's own table, so both always agree.
 fn default_armor(class: Class, slot: Slot) -> u32 {
-    use state::outfit::{Class as Shown, Slot as Place};
+    use dfl_types::outfit::{Class as Shown, Slot as Place};
     let class = match class {
         Class::Titan => Shown::Titan,
         Class::Hunter => Shown::Hunter,
@@ -196,7 +199,7 @@ fn weapon_shown(payload: &Payload) -> (u32, Option<u32>) {
     payload
         .weapon
         .as_ref()
-        .map_or((state::outfit::DEFAULT_WEAPON, None), |weapon| {
+        .map_or((dfl_types::outfit::DEFAULT_WEAPON, None), |weapon| {
             (weapon.item, weapon.shader)
         })
 }
@@ -442,7 +445,7 @@ mod tests {
         let catalog: HashMap<u32, Summary> = defaults
             .iter()
             .flatten()
-            .chain([&state::outfit::DEFAULT_WEAPON])
+            .chain([&dfl_types::outfit::DEFAULT_WEAPON])
             .map(|&hash| summary(i64::from(hash), "Default", None))
             .collect();
         let empty = payload(json!({ "v": 1, "class": "warlock", "body": "female" }));
@@ -455,7 +458,7 @@ mod tests {
         // A card leaves the weapon out; a loadout ends with the default one.
         assert_eq!(hashes(Weapon::Left), defaults);
         let mut held = defaults.clone();
-        held.push(Some(state::outfit::DEFAULT_WEAPON));
+        held.push(Some(dfl_types::outfit::DEFAULT_WEAPON));
         assert_eq!(hashes(Weapon::Shown), held);
     }
 }

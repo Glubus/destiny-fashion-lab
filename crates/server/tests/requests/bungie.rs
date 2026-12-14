@@ -27,7 +27,8 @@ use loco_rs::{
 use sea_orm::EntityTrait;
 use serde_json::{Value, json};
 use serial_test::serial;
-use server::{app::App, models::outfit_wear_counts};
+use server::app::App;
+use wardrobe::outfit_wear_counts;
 
 use crate::fixtures::{
     HUNTER_HELMET_ORNAMENT, REISSUED_ARMS, SHADER, SHARED_HELMET_ORNAMENT, TITAN_ARMS,

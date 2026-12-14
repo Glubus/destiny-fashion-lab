@@ -193,7 +193,8 @@ impl PreviewImage {
 }
 
 /// Gallery order.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, utoipa::ToSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum Sort {
     /// Newest first.
@@ -204,8 +205,9 @@ pub enum Sort {
 }
 
 /// Gallery filters.
-#[derive(Debug, Default, Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in = Query)]
+#[derive(Debug, Default, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::IntoParams))]
+#[cfg_attr(feature = "openapi", into_params(parameter_in = Query))]
 pub struct Filter {
     /// Gallery order, newest first by default.
     #[serde(default)]
@@ -241,31 +243,33 @@ impl From<V1> for u8 {
 
 /// What a slot wears: the armor piece, and optionally an ornament over it
 /// and a shader.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Piece {
     /// Hash of an armor piece of the outfit's class and of this slot.
-    #[schema(format = Int64)]
+    #[cfg_attr(feature = "openapi", schema(format = Int64))]
     pub item: u32,
     /// Hash of an ornament that fits this slot and class (or is shared).
-    #[schema(format = Int64)]
+    #[cfg_attr(feature = "openapi", schema(format = Int64))]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ornament: Option<u32>,
     /// Hash of a shader.
-    #[schema(format = Int64)]
+    #[cfg_attr(feature = "openapi", schema(format = Int64))]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shader: Option<u32>,
 }
 
 /// The weapon in the guardian's hand, and optionally its shader.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(deny_unknown_fields)]
 pub struct WeaponPiece {
     /// Hash of a weapon.
-    #[schema(format = Int64)]
+    #[cfg_attr(feature = "openapi", schema(format = Int64))]
     pub item: u32,
     /// Hash of a shader.
-    #[schema(format = Int64)]
+    #[cfg_attr(feature = "openapi", schema(format = Int64))]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shader: Option<u32>,
 }
@@ -278,11 +282,12 @@ pub type PoseAngles = BTreeMap<String, [f64; 3]>;
 /// The stored outfit, format v1. Every slot is optional; without a
 /// weapon the guardian holds the editor's default one, without a pose it
 /// stands in its class's pose (an empty pose is the skeleton's rest pose).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Payload {
     /// Format version: always `1`.
-    #[schema(value_type = u8, minimum = 1, maximum = 1, example = 1)]
+    #[cfg_attr(feature = "openapi", schema(value_type = u8, minimum = 1, maximum = 1, example = 1))]
     pub v: V1,
     pub class: Class,
     /// Body morphology.
@@ -296,12 +301,12 @@ pub struct Payload {
     /// Joint angles in degrees `[x, y, z]` (at most 360 either way, at most
     /// 128 bones) by skeleton bone name (`b_head`, `b_r_forearm`, …).
     /// Without it the guardian stands in the class's pose.
-    #[schema(value_type = Option<BTreeMap<String, [f64; 3]>>)]
+    #[cfg_attr(feature = "openapi", schema(value_type = Option<BTreeMap<String, [f64; 3]>>))]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pose: Option<PoseAngles>,
     /// An animation the guardian plays instead of `pose`, by id: one of the
-    /// editor's (`state::motion::Animation`). The API document lists them.
-    #[schema(example = "wave")]
+    /// editor's (`dfl_types::motion::Animation`). The API document lists them.
+    #[cfg_attr(feature = "openapi", schema(example = "wave"))]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub animation: Option<String>,
 }
@@ -311,11 +316,12 @@ pub struct Payload {
 pub type Problems = BTreeMap<String, String>;
 
 /// An outfit to save, as posted by the editor.
-#[derive(Debug, Clone, Deserialize, utoipa::ToSchema)]
+#[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(deny_unknown_fields)]
 pub struct NewOutfit {
     /// 1 to 64 characters.
-    #[schema(example = "Frost")]
+    #[cfg_attr(feature = "openapi", schema(example = "Frost"))]
     pub name: String,
     pub payload: Payload,
     /// Shows the outfit in the gallery. Defaults to `false`.
@@ -323,7 +329,7 @@ pub struct NewOutfit {
     pub listed: bool,
     /// Preview image: base64 (standard alphabet, no `data:` prefix) of a
     /// WebP file of exactly 1200×630 pixels, at most 512 KiB.
-    #[schema(format = Byte)]
+    #[cfg_attr(feature = "openapi", schema(format = Byte))]
     #[serde(default)]
     pub image: Option<String>,
 }
@@ -397,7 +403,7 @@ impl Payload {
             problems.insert("pose".to_owned(), problem);
         }
         if let Some(animation) = &self.animation
-            && state::motion::Animation::find(animation).is_none()
+            && dfl_types::motion::Animation::find(animation).is_none()
         {
             // The id is not echoed: it may be any length.
             problems.insert("animation".to_owned(), "unknown animation".to_owned());

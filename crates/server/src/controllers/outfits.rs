@@ -17,16 +17,15 @@ use axum::{
 use loco_rs::{controller::ErrorDetail, prelude::*};
 use serde::Deserialize;
 
-use crate::models::outfits::ModelExt as _;
 use crate::{
     controllers::{public, saved},
     dtos::{
         common::{ErrorResponse, Page},
         outfits::{CreatedOutfit, OutfitResponse, OutfitSummary, PreviewWebp},
     },
-    models::outfits::{self, NewOutfit},
     settings::{OutfitRate, Settings},
 };
+use wardrobe::outfits::{self, ModelExt as _, NewOutfit};
 
 /// Largest gallery page a client may ask for.
 pub(crate) const MAX_PAGE_SIZE: u64 = 50;
