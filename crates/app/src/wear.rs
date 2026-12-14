@@ -3,7 +3,10 @@
 //! server (`POST /api/me/characters/{id}/apply`), and shows each change as
 //! it is made: what goes where, the one being made, and how each went.
 
-use glubus_ui::{ActionButton, ActionKind, Dropdown, StatusItem, StatusList, StatusState};
+use glubus_ui::{
+    ActionButton, ActionKind, Dropdown, EmblemList, NoteKind, PageNote, StatusItem, StatusList,
+    StatusState,
+};
 use leptos::prelude::*;
 use serde::Deserialize;
 
@@ -325,17 +328,17 @@ pub fn WearInGame(editor: Editor, saved: Option<String>, open: RwSignal<bool>) -
         Step::Choose => {
             let list = fitting.get();
             if list.is_empty() {
-                view! { <p class="fit-note">"None of your characters is of this class."</p> }
+                view! { <PageNote kind=NoteKind::Small>"None of your characters is of this class."</PageNote> }
                     .into_any()
             } else {
                 view! {
-                    <p class="fit-note">"Which character wears this outfit?"</p>
-                    <ul class="menu-characters">
+                    <PageNote kind=NoteKind::Small>"Which character wears this outfit?"</PageNote>
+                    <EmblemList>
                         {list
                             .into_iter()
                             .map(|character| view! { <li><CharacterBanner character pick=choose/></li> })
                             .collect_view()}
-                    </ul>
+                    </EmblemList>
                 }
                 .into_any()
             }
@@ -343,10 +346,10 @@ pub fn WearInGame(editor: Editor, saved: Option<String>, open: RwSignal<bool>) -
         Step::Confirm(character) => {
             let title = character.title();
             view! {
-                <p class="fit-note">
+                <PageNote kind=NoteKind::Small>
                     "Put the looks and shaders of this outfit on the armor and the kinetic weapon " {title}
                     " wears now? The armor itself does not change: a legendary piece of the outfit goes on as its transmog, an exotic one has to be equipped. The character has to be in orbit or a social space."
-                </p>
+                </PageNote>
                 <ActionButton kind=ActionKind::Primary on_press=Callback::new(move |()| start.run(character.clone()))>
                     "Wear it"
                 </ActionButton>
@@ -359,14 +362,14 @@ pub fn WearInGame(editor: Editor, saved: Option<String>, open: RwSignal<bool>) -
             let over = run.status.is_some();
             let items = (run.status != Some(Status::NeedsMoveEquipScope)).then(|| run.items());
             view! {
-                <p class="fit-note">{headline}</p>
+                <PageNote kind=NoteKind::Small>{headline}</PageNote>
                 {items.map(|items| view! { <StatusList items/> })}
                 {over.then(|| view! { <ActionButton on_press=back>"Done"</ActionButton> })}
             }
             .into_any()
         }
         Step::Failed(message) => view! {
-            <p class="fit-note">{message}</p>
+            <PageNote kind=NoteKind::Small>{message}</PageNote>
             <ActionButton on_press=back>"Back"</ActionButton>
         }
         .into_any(),

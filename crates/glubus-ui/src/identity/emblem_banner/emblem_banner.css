@@ -60,6 +60,20 @@ button.gu-emblem {
   padding: 2px;
 }
 
+.gu-emblem-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gu-emblem-list > li {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
 .gu-emblem-solo {
   max-width: 460px;
   margin-bottom: 18px;

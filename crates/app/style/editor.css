@@ -175,12 +175,6 @@
   accent-color: var(--pv-accent);
 }
 
-.fit-note {
-  margin: 0;
-  font-size: 12.5px;
-  color: var(--pv-text-3);
-}
-
 .problems {
   margin: 0;
   padding-left: 1.1rem;

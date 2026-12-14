@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use glubus_ui::{
     BannerTarget, ButtonKind, EmblemBanner, EmblemSolo, EmblemTabs, EmptyState, FlowAlign, FlowGap,
-    FlowGrid, LinkButton, Loading, LoadoutCard, Page, PageHero, PageNote, PageSection,
+    FlowGrid, LinkButton, Loading, LoadoutCard, NoteKind, Page, PageHero, PageNote, PageSection,
 };
 use leptos::prelude::*;
 use leptos_meta::{Meta, Title};
@@ -310,7 +310,7 @@ fn CharacterGrid(owner: Owner, status: LoadoutsStatus) -> impl IntoView {
     } = owner;
     let id = character.id.clone();
     let empty = (status == LoadoutsStatus::Ready && loadouts.is_empty())
-        .then(|| view! { <p class="loadout-none">"No loadout is saved in the game for this character."</p> });
+        .then(|| view! { <PageNote kind=NoteKind::Hint>"No loadout is saved in the game for this character."</PageNote> });
     let now = thumbnails::sharing(&character.title(), &equipped.payload);
     view! {
         <FlowGrid min=260 gap=FlowGap::Tight align=FlowAlign::Start>

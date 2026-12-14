@@ -3,15 +3,6 @@
 :root {
   /* The navigation bar's height (its row and its hairline): the editor fills what is under it. */
   --nav-h: 57px;
-  /* Names the editor's and pose's sheets still read; they map onto Slate. */
-  --bg: var(--pv-bg);
-  --panel: var(--pv-plate);
-  --line: var(--pv-line);
-  --text: var(--pv-text);
-  --muted: var(--pv-text-2);
-  --accent: var(--pv-accent);
-  --exotic: var(--pv-gold);
-  --error: var(--pv-danger);
 }
 
 /* ---- the route area ---- */
@@ -29,52 +20,6 @@ body {
 /* The editor (`.fit`) fills the window under the bar and never scrolls the page: no footer under it. */
 .route:has(> .fit) ~ footer.site {
   display: none;
-}
-
-/* ---- the navigation bar ---- */
-header.site {
-  z-index: 30;
-}
-
-header.site .brand {
-  margin-right: 20px;
-  white-space: nowrap;
-}
-
-header.site .tools {
-  gap: 10px;
-}
-
-header.site .gu-pill {
-  padding: 8px 16px;
-  white-space: nowrap;
-}
-
-/* ---- the account menu ---- */
-.menu-title {
-  margin: 0 0 10px;
-  color: var(--pv-text-2);
-  font: 600 13px/1.2 var(--pv-font-ui);
-}
-
-.menu-characters {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.menu-characters li {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-}
-
-.menu-hint {
-  margin: 0;
-  color: var(--pv-text-3);
-  font-size: 14px;
 }
 
 /* ---- form controls the editor's sheets build on ---- */
@@ -112,16 +57,4 @@ input {
 input[type="checkbox"] {
   width: auto;
   margin: 0;
-}
-
-.check {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--pv-text-2);
-  font-size: 0.9rem;
-}
-
-.error {
-  color: var(--pv-danger);
 }

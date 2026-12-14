@@ -4,7 +4,10 @@
 //! asks the server who is signed in, after hydration (server rendering is
 //! the same for everyone).
 
-use glubus_ui::{BannerTarget, ButtonKind, EmblemBanner, LinkButton, Toast, ToastKind, UserMenu};
+use glubus_ui::{
+    BannerTarget, ButtonKind, EmblemBanner, EmblemList, LinkButton, NoteKind, PageNote, Toast,
+    ToastKind, UserMenu,
+};
 use leptos::prelude::*;
 use leptos_router::hooks::{use_location, use_navigate};
 use serde::Deserialize;
@@ -192,7 +195,7 @@ pub fn AccountTools() -> impl IntoView {
             signed_in: false,
             ..
         }) => view! {
-            <LinkButton href="/auth/bungie" kind=ButtonKind::Pill external=true>
+            <LinkButton href="/auth/bungie" kind=ButtonKind::PillCompact external=true>
                 "Sign in with Bungie"
             </LinkButton>
         }
@@ -243,12 +246,12 @@ fn AccountMenu(name: String, characters: Option<Vec<Character>>) -> impl IntoVie
     });
 
     let list = match characters {
-        None => view! { <p class="menu-hint">"Bungie did not answer."</p> }.into_any(),
-        Some(list) if list.is_empty() => view! { <p class="menu-hint">"No character on this account."</p> }.into_any(),
+        None => view! { <PageNote kind=NoteKind::Hint>"Bungie did not answer."</PageNote> }.into_any(),
+        Some(list) if list.is_empty() => view! { <PageNote kind=NoteKind::Hint>"No character on this account."</PageNote> }.into_any(),
         Some(list) => view! {
-            <ul class="menu-characters">
+            <EmblemList>
                 {list.into_iter().map(|character| view! { <li><CharacterBanner character pick/></li> }).collect_view()}
-            </ul>
+            </EmblemList>
         }
         .into_any(),
     };
@@ -257,8 +260,14 @@ fn AccountMenu(name: String, characters: Option<Vec<Character>>) -> impl IntoVie
         ("Your outfits".to_owned(), "/me/outfits".to_owned()),
     ];
     view! {
-        <UserMenu name open links action_label="Sign out" on_action=sign_out>
-            <h2 class="menu-title">"Import a character"</h2>
+        <UserMenu
+            name
+            open
+            links
+            action_label="Sign out"
+            on_action=sign_out
+            heading="Import a character"
+        >
             {list}
         </UserMenu>
     }

@@ -148,3 +148,9 @@
     box-shadow: none;
   }
 }
+
+.gu-user-heading {
+  margin: 0 0 10px;
+  color: var(--pv-text-2);
+  font: 600 13px/1.2 var(--pv-font-ui);
+}

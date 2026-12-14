@@ -138,6 +138,12 @@ pub fn EmblemTabs(#[prop(into)] label: String, children: Children) -> impl IntoV
     }
 }
 
+/// Banners one under the other, each in an `<li>` the caller writes: the account menu's list of characters to pick from.
+#[component]
+pub fn EmblemList(children: Children) -> impl IntoView {
+    view! { <ul class="gu-emblem-list">{children()}</ul> }
+}
+
 /// One banner on its own where `EmblemTabs` would be: the same room under it, at most 460 px wide.
 #[component]
 pub fn EmblemSolo(children: Children) -> impl IntoView {

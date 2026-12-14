@@ -30,6 +30,7 @@ pub const SHEETS: &[Sheet] = &[
     crate::layout::hero_stage::SHEET,
     crate::layout::page_pill::SHEET,
     crate::layout::page_note::SHEET,
+    crate::layout::loading::SHEET,
     crate::layout::page_foot::SHEET,
     crate::navigation::menu::SHEET,
     crate::data::difficulty::SHEET,

@@ -3,3 +3,23 @@
   color: var(--pv-text-2);
   text-align: center;
 }
+
+.page-note.page-note-hint,
+.page-note.page-note-small {
+  margin: 0;
+  color: var(--pv-text-3);
+  text-align: start;
+}
+
+.page-note.page-note-alert {
+  color: var(--pv-danger);
+  text-align: start;
+}
+
+.page-note.page-note-hint {
+  font-size: 14px;
+}
+
+.page-note.page-note-small {
+  font-size: 12.5px;
+}

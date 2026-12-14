@@ -1,0 +1,6 @@
+/* Loading */
+.gu-loading {
+  padding: 32px 0;
+  color: var(--pv-text-3);
+  text-align: center;
+}

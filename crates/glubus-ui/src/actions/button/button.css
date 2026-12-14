@@ -10,6 +10,11 @@
   text-decoration: none;
 }
 
+.gu-pill.gu-pill-compact {
+  padding: 8px 16px;
+  white-space: nowrap;
+}
+
 .gu-pill:hover {
   filter: brightness(1.1);
 }

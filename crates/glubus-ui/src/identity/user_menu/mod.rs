@@ -15,6 +15,9 @@ pub fn UserMenu(
     action_label: Option<String>,
     #[prop(optional, into)] on_action: Option<Callback<()>>,
     #[prop(optional)] links: Vec<(String, String)>,
+    /// A line above the children, in the panel's own type.
+    #[prop(optional, into)]
+    heading: Option<String>,
     children: Children,
 ) -> impl IntoView {
     let root = NodeRef::<leptos::html::Div>::new();
@@ -41,6 +44,7 @@ pub fn UserMenu(
                 <svg class="gu-user-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg>
             </button>
             <div class="gu-user-panel" hidden=move || !open.get()>
+                {heading.map(|heading| view! { <h2 class="gu-user-heading">{heading}</h2> })}
                 {children()}
                 {(!links.is_empty()).then(|| view! {
                     <nav class="gu-user-links">

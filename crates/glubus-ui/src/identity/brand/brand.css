@@ -2,7 +2,8 @@ header.site .brand {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-right: 28px;
+  margin-right: 20px;
+  white-space: nowrap;
   padding: 6px 4px;
   border-radius: 8px;
   font: 600 19px/1 var(--pv-font-display);
@@ -18,13 +19,3 @@ header.site .brand .brand-mark {
   color: var(--pv-accent);
 }
 
-@media (min-width: 760px) and (max-width: 1099px) {
-  header.site .brand {
-    margin-right: 12px;
-  }
-}
-@media (max-width: 759px) {
-  header.site .brand {
-    margin-right: auto;
-  }
-}

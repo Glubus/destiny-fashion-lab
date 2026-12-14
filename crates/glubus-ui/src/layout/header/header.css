@@ -5,6 +5,7 @@ you are on marked (NN/g, menu-design checklist); words in their own case, not ca
 at least 34 px, 48 px rows on a phone (Apple HIG 44 pt, Fluent 40 px); the one filled button is Download, a pill; hover is a faint wash, the
 chosen link a short accent bar under it (Fluent's selection indicator); every control shows a focus ring. Replaces app.css's cabinet chips. ---- */
 header.site {
+  z-index: 30;
   background: color-mix(in srgb, var(--pv-bg) 72%, transparent);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   backdrop-filter: saturate(180%) blur(20px);
@@ -31,7 +32,7 @@ header.site :is(a, button):focus-visible {
 }
 
 .tools {
-  gap: 6px;
+  gap: 10px;
 }
 
 /* The site's own tools sit in the bar from 760px; below, they are in the menu (see `NavMenu`). */

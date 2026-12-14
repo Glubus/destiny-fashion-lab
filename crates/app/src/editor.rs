@@ -6,8 +6,8 @@ use std::cell::Cell;
 
 use glubus_ui::{
     ActionButton, ActionKind, ActionMenu, ButtonKind, Chip, ChipRow, CollapsibleColumn, Dropdown,
-    Flyout, ItemTile, LinkButton, MenuAction, Pager, Placeholder, SearchBox, Segmented,
-    SegmentedRole, SlotCard, SlotLine, SlotNote, TabIds, TileSize, Toggle,
+    Flyout, ItemTile, LinkButton, MenuAction, NoteKind, PageNote, Pager, Placeholder, SearchBox,
+    Segmented, SegmentedRole, SlotCard, SlotLine, SlotNote, TabIds, TileSize, Toggle,
 };
 use leptos::prelude::*;
 
@@ -766,9 +766,9 @@ fn StageBar(editor: Editor, saved: Option<String>, title: Option<String>) -> imp
                     {move || {
                         if signed_out.get() {
                             view! {
-                                <p class="fit-note">
+                                <PageNote kind=NoteKind::Small>
                                     "Saving an outfit to your account, and listing it in the gallery, needs a Bungie sign-in. Share gives a link that holds this look without saving it."
-                                </p>
+                                </PageNote>
                                 {move || {
                                     sign_in_offered
                                         .get()
@@ -823,7 +823,7 @@ fn StageBar(editor: Editor, saved: Option<String>, title: Option<String>) -> imp
                                     {move || if saving.get() { "Saving…" } else { "Save outfit" }}
                                 </ActionButton>
                                 <Show when=move || name.get().trim().is_empty()>
-                                    <p class="fit-note">"Name the outfit first."</p>
+                                    <PageNote kind=NoteKind::Small>"Name the outfit first."</PageNote>
                                 </Show>
                                 <ul class="problems">
                                     {move || {
@@ -926,7 +926,7 @@ fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
 
     let list = move || {
         results.get().map(|result| match result {
-            Err(error) => view! { <p class="error">{error}</p> }.into_any(),
+            Err(error) => view! { <PageNote kind=NoteKind::Alert>{error}</PageNote> }.into_any(),
             Ok(found) => {
                 let pick = move |hash: Option<u32>| {
                     Callback::new(move |()| editor.choose(target.get_untracked(), hash))
@@ -1062,7 +1062,7 @@ fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
                         }
                     })
             }}
-            <Transition fallback=|| view! { <p class="fit-note">"Loading…"</p> }>{list}</Transition>
+            <Transition fallback=|| view! { <PageNote kind=NoteKind::Small>"Loading…"</PageNote> }>{list}</Transition>
         </Flyout>
     }
 }
