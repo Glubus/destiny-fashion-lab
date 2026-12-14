@@ -1,8 +1,8 @@
 use super::pose::apply_pose;
 use super::state::{CDN_CLIENT, CLIPS, PLAYBACK, RIGGING};
 use crate::stage::StageStatus;
+use dfl_types::motion::Animation;
 use leptos::{prelude::*, task::spawn_local};
-use state::motion::Animation;
 use std::rc::Rc;
 use viewer::Clip;
 

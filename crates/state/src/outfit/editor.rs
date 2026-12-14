@@ -1,5 +1,5 @@
 use super::panel::{PanelTab, PickerTarget};
-use crate::motion::Animation;
+use dfl_types::motion::Animation;
 use dfl_types::outfit::{
     Body, Class, Kind, Label, Payload, Piece, Slot, SlotPick, WeaponPick, WeaponPiece,
 };

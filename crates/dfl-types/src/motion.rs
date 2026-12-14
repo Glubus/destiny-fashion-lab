@@ -161,7 +161,7 @@ mod tests {
     use std::collections::HashSet;
 
     use super::*;
-    use dfl_types::pose::Preset;
+    use crate::pose::Preset;
 
     #[test]
     fn every_animation_and_pose_has_a_figure() {

@@ -1,6 +1,6 @@
 """Draws the stick figures of the Pose tab's tiles and prints `src/glyphs.rs`.
 
-    python crates/state/tools/glyphs.py > crates/state/src/glyphs.rs
+    python crates/dfl-types/tools/glyphs.py > crates/dfl-types/src/glyphs.rs
 
 Needs numpy and the network (Bungie's D1 skeleton and animations, cached in
 `target/d1`). Poses are read from `src/pose.rs` (`ReadyPose` tables) and

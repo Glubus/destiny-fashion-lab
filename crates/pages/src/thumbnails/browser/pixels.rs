@@ -2,16 +2,14 @@ use super::session::{ITEM_BUDGET, SESSION};
 use super::share::PREVIEW_SIZE;
 use crate::stage::browser::{Learn, Want, cdn, evict, is_cached, load, pose_of};
 use crate::thumbnails::stance::{Stance, stance_of};
+use dfl_types::motion::Animation;
 use dfl_types::pose::PoseAngles;
 use js_sys::Promise;
 use leptos::{
     prelude::*,
     wasm_bindgen::{Clamped, JsCast, JsValue},
 };
-use state::{
-    motion::Animation,
-    outfit::{Payload, Slot, SlotPick, WeaponPick},
-};
+use state::outfit::{Payload, Slot, SlotPick, WeaponPick};
 use std::rc::Rc;
 use viewer::{Clip, Rig, Scene, Skeleton};
 use wasm_bindgen_futures::JsFuture;
