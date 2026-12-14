@@ -17,7 +17,7 @@ use loco_rs::prelude::*;
 use sea_orm::QuerySelect;
 
 use super::items::{Column, Entity};
-use crate::bungie::{Client, Holdings, Withheld};
+use bungie::{Client, Holdings, Withheld};
 
 /// How long an account's answer is reused.
 pub const CACHE_LIFETIME: Duration = Duration::from_secs(5 * 60);

@@ -6,6 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+use bungie::{Character, Item, Profile, Socket};
 use dfl_types::guardian::{Body, Class};
 use loco_rs::prelude::*;
 
@@ -13,7 +14,6 @@ use super::{
     items::{self, Kind, Slot},
     outfits::{Payload, Piece, V1, WeaponPiece},
 };
-use crate::bungie::{Character, Item, Profile, Socket};
 use crate::models::items::ModelExt as _;
 
 /// Bucket of the kinetic weapon, the one the guardian holds in the viewer.

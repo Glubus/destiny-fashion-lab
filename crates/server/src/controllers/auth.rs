@@ -20,7 +20,7 @@ use serde::Deserialize;
 use crate::models::accounts::ModelExt as _;
 use crate::models::sessions::ModelExt as _;
 use crate::{
-    bungie,
+    api_error::ApiError,
     models::{accounts, sessions},
     settings::Settings,
 };
@@ -64,7 +64,7 @@ pub fn cookie_name(base: &'static str, secure: bool) -> Cow<'static, str> {
 /// configured.
 pub fn bungie_client(ctx: &AppContext) -> Result<(bungie::Client, bool)> {
     let settings: Settings = ctx.config.settings()?;
-    let client = bungie::Client::new(&settings).ok_or_else(|| {
+    let client = bungie::Client::new(&settings.bungie).ok_or_else(|| {
         Error::CustomError(
             StatusCode::SERVICE_UNAVAILABLE,
             ErrorDetail::new(
@@ -146,7 +146,7 @@ fn found(location: &str, cookies: &[Cookie<'_>]) -> Result<Response> {
 async fn login(State(ctx): State<AppContext>) -> Result<Response> {
     let (client, secure) = bungie_client(&ctx)?;
     let state = sessions::random_token(STATE_BYTES);
-    let url = client.authorize_url(&state)?;
+    let url = client.authorize_url(&state).map_err(ApiError::from)?;
     let cookie = build_cookie(STATE_COOKIE, state, STATE_LIFETIME, secure);
     found(&url, &[cookie])
 }
@@ -180,8 +180,11 @@ async fn callback(
     let code = query
         .code
         .ok_or_else(|| Error::BadRequest("missing code".to_owned()))?;
-    let tokens = client.exchange_code(&code).await?;
-    let memberships = client.memberships(&tokens.access_token).await?;
+    let tokens = client.exchange_code(&code).await.map_err(ApiError::from)?;
+    let memberships = client
+        .memberships(&tokens.access_token)
+        .await
+        .map_err(ApiError::from)?;
     let account = accounts::Model::sign_in(&ctx.db, &tokens.membership_id, &memberships).await?;
     let (_, token) = sessions::Model::open(&ctx.db, account.id, &tokens).await?;
     let session = build_cookie(

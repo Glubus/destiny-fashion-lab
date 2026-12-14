@@ -4,6 +4,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
+use bungie::{Character, Profile, Withheld};
 use dfl_types::guardian::Class;
 use loco_rs::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -14,7 +15,6 @@ use super::{
     items::{Slot, Summary},
     outfits::Payload,
 };
-use crate::bungie::{Character, Profile, Withheld};
 use crate::models::items::ModelExt as _;
 
 /// The place of a visible piece: an armor slot, or the weapon.

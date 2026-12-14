@@ -8,8 +8,10 @@ pub struct Settings {
     /// Key the Bungie tokens of the sessions are encrypted with at rest
     /// (`TOKEN_KEY`). Required: a server without a valid one does not start.
     pub token_key: TokenKey,
-    /// Origin of the Bungie API and CDN, without a trailing slash.
-    pub bungie_base_url: String,
+    /// The Bungie API: its origin (`bungie_base_url`) and the OAuth
+    /// application (`bungie`); sign-in is off while that is empty.
+    #[serde(flatten)]
+    pub bungie: bungie::Config,
     pub outfit_rate: OutfitRate,
     pub site: Site,
     pub cdn_cache: CdnCache,
@@ -21,9 +23,6 @@ pub struct Settings {
     /// to forge. Used by the `/cdn` rate limit and the view count.
     #[serde(default)]
     pub trusted_proxies: Vec<String>,
-    /// Bungie.net OAuth application; sign-in is off while it is empty.
-    #[serde(default)]
-    pub bungie: Bungie,
     /// Marks cookies `Secure`: on wherever the site is served over HTTPS.
     #[serde(default)]
     pub secure_cookies: bool,
@@ -109,36 +108,6 @@ impl Default for WearPacing {
             throttle_retries: 3,
             throttle_wait_cap_ms: 5_000,
         }
-    }
-}
-
-/// Credentials of the application registered at bungie.net/en/Application
-/// (confidential OAuth client).
-#[derive(Clone, Default, Deserialize)]
-#[serde(default)]
-pub struct Bungie {
-    pub api_key: String,
-    pub client_id: String,
-    pub client_secret: String,
-}
-
-impl Bungie {
-    /// Whether every credential is set.
-    #[must_use]
-    pub fn configured(&self) -> bool {
-        [&self.api_key, &self.client_id, &self.client_secret]
-            .iter()
-            .all(|value| !value.trim().is_empty())
-    }
-}
-
-/// Keeps the secrets out of logs.
-impl std::fmt::Debug for Bungie {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Bungie")
-            .field("client_id", &self.client_id)
-            .field("configured", &self.configured())
-            .finish_non_exhaustive()
     }
 }
 

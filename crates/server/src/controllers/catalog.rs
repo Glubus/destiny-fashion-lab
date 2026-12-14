@@ -4,7 +4,6 @@ use loco_rs::{controller::ErrorDetail, prelude::*};
 use crate::models::accounts::ModelExt as _;
 use crate::models::items::ModelExt as _;
 use crate::{
-    bungie::limiter::Limiter,
     controllers::{
         me::{refused, signed_in},
         public,
@@ -13,6 +12,7 @@ use crate::{
         common::{ErrorResponse, Page},
         items::{CatalogItem, ItemResponse},
     },
+    limiter,
     models::{
         animated_dyes::AnimatedDyes,
         items,
@@ -55,7 +55,7 @@ pub(crate) async fn list(
     let pagination = super::bounded(pagination, MAX_PAGE_SIZE);
     let owned = if filter.owned == Some(true) {
         let (client, signed) = signed_in(&ctx, &headers).await?;
-        Limiter::of(&ctx).hit(signed.account.id).map_err(refused)?;
+        limiter::of(&ctx).hit(signed.account.id).map_err(refused)?;
         let owned = Owned::of_account(
             &ctx,
             &client,

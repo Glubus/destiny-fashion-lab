@@ -18,6 +18,7 @@ use axum::{
     routing::{get, post},
 };
 use axum_test::{TestServer, TestServerConfig};
+use bungie::limiter::Limiter;
 use loco_rs::{
     app::{AppContext, Hooks},
     boot::StartMode,
@@ -28,7 +29,6 @@ use serde_json::{Value, json};
 use serial_test::serial;
 use server::{
     app::App,
-    bungie::limiter::Limiter,
     models::{
         accounts,
         manifest_definitions::{self, Kind},

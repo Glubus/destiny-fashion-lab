@@ -8,6 +8,7 @@ use axum::{
         header::{CACHE_CONTROL, CONTENT_TYPE},
     },
 };
+use bungie::limiter::Refusal;
 use futures_util::future::try_join;
 use loco_rs::{controller::ErrorDetail, prelude::*};
 
@@ -16,14 +17,12 @@ use crate::models::accounts::ModelExt as _;
 use crate::models::outfit_wear_counts::ModelExt as _;
 use crate::models::sessions::ModelExt as _;
 use crate::{
-    bungie::{
-        self,
-        limiter::{Limiter, Refusal},
-    },
+    api_error::ApiError,
     dtos::me::{
         CharacterSummary, ImportedOutfit, LoadoutsOverview, MeResponse, OwnedResponse, WearEvent,
         WearRequest,
     },
+    limiter,
     models::{
         apply_outfit::{Outcome, Wear},
         character_outfit::CharacterOutfit,
@@ -73,18 +72,21 @@ async fn show(State(ctx): State<AppContext>, headers: HeaderMap) -> Result<Respo
 
 async fn show_state(ctx: &AppContext, headers: &HeaderMap) -> Result<Response> {
     let settings: Settings = ctx.config.settings()?;
-    let Some(client) = bungie::Client::new(&settings) else {
+    let Some(client) = bungie::Client::new(&settings.bungie) else {
         return format::json(MeResponse::unavailable());
     };
     let Some(token) = cookie_value(headers, SESSION_COOKIE) else {
         return format::json(MeResponse::signed_out());
     };
-    let Some(signed) = sessions::Model::authenticate(&ctx.db, &client, &token).await? else {
+    let Some(signed) = sessions::Model::authenticate(&ctx.db, &client, &token)
+        .await
+        .map_err(ApiError::from)?
+    else {
         return format::render()
             .cookies(&[expired_session_cookie(settings.secure_cookies)])?
             .json(MeResponse::signed_out());
     };
-    Limiter::of(ctx).hit(signed.account.id).map_err(refused)?;
+    limiter::of(ctx).hit(signed.account.id).map_err(refused)?;
     let characters = match signed.account.destiny_membership() {
         None => Some(Vec::new()),
         Some(membership) => match client
@@ -122,7 +124,8 @@ pub(crate) async fn signed_in(
     let not_signed_in = || Error::Unauthorized("not signed in".to_owned());
     let token = cookie_value(headers, SESSION_COOKIE).ok_or_else(not_signed_in)?;
     let signed = sessions::Model::authenticate(&ctx.db, &client, &token)
-        .await?
+        .await
+        .map_err(ApiError::from)?
         .ok_or_else(not_signed_in)?;
     Ok((client, signed))
 }
@@ -132,7 +135,7 @@ pub(crate) async fn signed_in(
 /// is spent.
 async fn limited(ctx: &AppContext, headers: &HeaderMap) -> Result<(bungie::Client, SignedIn)> {
     let (client, signed) = signed_in(ctx, headers).await?;
-    Limiter::of(ctx).hit(signed.account.id).map_err(refused)?;
+    limiter::of(ctx).hit(signed.account.id).map_err(refused)?;
     Ok((client, signed))
 }
 
@@ -147,7 +150,8 @@ async fn outfit(
     let membership = signed.account.destiny_membership().ok_or(Error::NotFound)?;
     let profile = client
         .profile(&signed.access_token, membership, "200,205,305")
-        .await?;
+        .await
+        .map_err(ApiError::from)?;
     let character = profile.character(&character_id).ok_or(Error::NotFound)?;
     let class = character.class().ok_or(Error::NotFound)?;
     let outfit = CharacterOutfit::build(&ctx.db, &profile, character, class).await?;
@@ -175,7 +179,8 @@ async fn loadouts(State(ctx): State<AppContext>, headers: HeaderMap) -> Result<R
         client.profile(token, membership, "200,205,305"),
         client.profile(token, membership, "102,200,201,205,206"),
     )
-    .await?;
+    .await
+    .map_err(ApiError::from)?;
     let overview = Overview::build(&ctx.db, &worn, &stored).await?;
     format::json(LoadoutsOverview::from(overview)).map(no_store)
 }
@@ -229,7 +234,7 @@ async fn wear(
     let membership_id = membership_id.to_owned();
     // One run per account: held until the spawned run ends, whatever the
     // visitor does meanwhile.
-    let run = Limiter::of(&ctx).begin_apply(account_id).map_err(refused)?;
+    let run = limiter::of(&ctx).begin_apply(account_id).map_err(refused)?;
     let wear = Wear::plan(
         &ctx.db,
         &client,
@@ -238,7 +243,8 @@ async fn wear(
         &character_id,
         &request.payload,
     )
-    .await?;
+    .await
+    .map_err(ApiError::from)?;
     let (events, received) = tokio::sync::mpsc::unbounded_channel();
     let _ = events.send(WearEvent::Plan {
         slots: wear.preview().into_iter().map(Into::into).collect(),

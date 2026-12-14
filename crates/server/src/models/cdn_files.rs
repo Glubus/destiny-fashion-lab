@@ -277,7 +277,7 @@ impl Upstream {
     /// When the TLS backend cannot start, as `reqwest::Client::new` does.
     #[must_use]
     pub fn new(settings: &crate::settings::Settings) -> Self {
-        Self::with_cache(&settings.bungie_base_url, &settings.cdn_cache)
+        Self::with_cache(&settings.bungie.base_url, &settings.cdn_cache)
     }
 
     /// An upstream at `base_url` (Bungie's origin) that downloads and stores

@@ -1,16 +1,14 @@
+use bungie::{Character, Withheld};
 use dfl_types::guardian::{Body, Class};
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    bungie::{Character, Withheld},
-    models::{
-        apply_outfit::{self, Outcome, Part, PartPreview, Target, TargetPreview},
-        character_loadouts::Loadout,
-        character_outfit::CharacterOutfit,
-        loadouts_overview::{LookPiece, Overview, Shown},
-        outfits::Payload,
-        owned::{self, Owned},
-    },
+use crate::models::{
+    apply_outfit::{self, Outcome, Part, PartPreview, Target, TargetPreview},
+    character_loadouts::Loadout,
+    character_outfit::CharacterOutfit,
+    loadouts_overview::{LookPiece, Overview, Shown},
+    outfits::Payload,
+    owned::{self, Owned},
 };
 
 /// `GET /api/me`: whether sign-in is offered, and who is signed in.

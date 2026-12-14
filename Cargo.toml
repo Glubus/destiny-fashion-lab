@@ -5,6 +5,7 @@ members = [
     "crates/server",
     "crates/server/migration",
     "crates/entities",
+    "crates/bungie",
     # app: the Leptos pages and the wasm bundle
     "crates/app",
     "crates/state",
@@ -29,6 +30,7 @@ leptos_meta = "0.8"
 leptos_router = "0.8"
 leptos_axum = "0.8"
 dfl-types = { path = "crates/dfl-types" }
+bungie = { path = "crates/bungie" }
 entities = { path = "crates/entities" }
 sea-orm = { version = "2.0", features = ["sqlx-sqlite", "runtime-tokio-rustls", "macros"] }
 

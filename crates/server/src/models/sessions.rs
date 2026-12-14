@@ -8,6 +8,7 @@ mod seal;
 
 use std::sync::OnceLock;
 
+use bungie::{self, Tokens};
 use chrono::{Duration, Utc};
 use loco_rs::prelude::*;
 use rand::Rng;
@@ -17,12 +18,21 @@ use tokio::sync::Mutex;
 use self::seal::Sealer;
 use super::accounts;
 use crate::models::accounts::ModelExt as _;
-use crate::{
-    bungie::{self, Tokens},
-    settings::TokenKey,
-};
+use crate::settings::TokenKey;
 pub use entities::sessions::{ActiveModel, Column, Entity, Model};
 pub type Sessions = Entity;
+
+/// Why a session could not be authenticated.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// Bungie failed to renew the access token.
+    #[error(transparent)]
+    Bungie(#[from] bungie::Error),
+    #[error(transparent)]
+    Model(#[from] ModelError),
+    #[error(transparent)]
+    Db(#[from] DbErr),
+}
 
 /// Entropy of the session cookie, in bytes.
 const TOKEN_BYTES: usize = 32;
@@ -121,13 +131,13 @@ pub trait ModelExt: Sized {
     /// unknown or expired session; a refresh Bungie refuses ends it.
     ///
     /// # Errors
-    /// Database errors, or a 502 when Bungie cannot be reached to renew the
-    /// token (the session stays).
+    /// Database errors, or [`Error::Bungie`] when Bungie cannot be reached
+    /// to renew the token (the session stays).
     async fn authenticate(
         db: &DatabaseConnection,
         client: &bungie::Client,
         token: &str,
-    ) -> Result<Option<SignedIn>>;
+    ) -> Result<Option<SignedIn>, Error>;
 
     /// The Bungie access token of the session. `None` when the stored value
     /// does not decrypt (another key, or modified).
@@ -194,7 +204,7 @@ impl ModelExt for Model {
         db: &DatabaseConnection,
         client: &bungie::Client,
         token: &str,
-    ) -> Result<Option<SignedIn>> {
+    ) -> Result<Option<SignedIn>, Error> {
         let found = Entity::find()
             .filter(Column::TokenHash.eq(hash(token)))
             .one(db)
@@ -260,7 +270,7 @@ async fn renewed(
     session: &Model,
     db: &DatabaseConnection,
     client: &bungie::Client,
-) -> Result<Option<Model>> {
+) -> Result<Option<Model>, Error> {
     let _turn = REFRESH.lock().await;
     let Some(current) = Entity::find_by_id(session.id).one(db).await? else {
         return Ok(None);

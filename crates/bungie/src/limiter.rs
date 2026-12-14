@@ -11,12 +11,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use loco_rs::app::AppContext;
-
-/// Requests an account may send at once, from a rested state.
-const BURST: u32 = 20;
-/// One more request per account is allowed every so often.
-const REPLENISH: Duration = Duration::from_secs(1);
 /// Sweeps the idle accounts at most this often.
 const SWEEP_EVERY: Duration = Duration::from_secs(30);
 
@@ -41,7 +35,7 @@ struct State {
     swept_at: Instant,
 }
 
-/// The limits of every account; one per app, see [`Limiter::of`].
+/// The limits of every account; one per app.
 pub struct Limiter {
     burst: u32,
     replenish: Duration,
@@ -61,20 +55,6 @@ impl Limiter {
                 swept_at: Instant::now(),
             }),
         }
-    }
-
-    /// The limiter of the app, made on first use in its shared store.
-    /// Tests may put their own in the store beforehand.
-    #[must_use]
-    pub fn of(ctx: &AppContext) -> Arc<Self> {
-        static INSTALL: Mutex<()> = Mutex::new(());
-        let _one_at_a_time = INSTALL.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(limiter) = ctx.shared_store.get::<Arc<Self>>() {
-            return limiter;
-        }
-        let limiter = Arc::new(Self::new(BURST, REPLENISH));
-        ctx.shared_store.insert(limiter.clone());
-        limiter
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {

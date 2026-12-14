@@ -54,7 +54,7 @@ impl Task for ImportManifest {
 
     async fn run(&self, ctx: &AppContext, vars: &task::Vars) -> Result<()> {
         let settings: Settings = ctx.config.settings()?;
-        let bungie = Bungie::new(&settings.bungie_base_url)?;
+        let bungie = Bungie::new(&settings.bungie.base_url)?;
         let force = vars.cli_arg("force").is_ok_and(|v| v == "true");
 
         let manifest = bungie.manifest().await?;

@@ -13,6 +13,7 @@
 
 use std::collections::HashMap;
 
+use bungie::{self, Character, NO_PLUG, Profile, Withheld};
 use dfl_types::guardian::{Body, Class};
 use loco_rs::prelude::*;
 
@@ -21,7 +22,6 @@ use super::{
     items::{self, Kind, Slot},
     manifest_definitions::{self, Kind as Definition},
 };
-use crate::bungie::{self, Character, NO_PLUG, Profile, Withheld};
 use crate::models::items::ModelExt as _;
 use crate::models::manifest_definitions::ModelExt as _;
 

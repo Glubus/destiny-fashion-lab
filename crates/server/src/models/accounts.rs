@@ -3,7 +3,7 @@
 use loco_rs::prelude::*;
 use sea_orm::sea_query::OnConflict;
 
-use crate::bungie::{DestinyMembership, Memberships};
+use bungie::{DestinyMembership, Memberships};
 pub use entities::accounts::{ActiveModel, Column, Entity, Model};
 pub type Accounts = Entity;
 

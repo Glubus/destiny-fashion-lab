@@ -16,6 +16,7 @@
 
 use std::{collections::HashMap, time::Duration};
 
+use bungie::{self, Character, Item, ItemDefinition, Profile, Socket, SocketEntry};
 use dfl_types::guardian::Class;
 use loco_rs::prelude::*;
 
@@ -25,14 +26,26 @@ use super::{
     outfits::Payload,
 };
 use crate::models::items::ModelExt as _;
-use crate::{
-    bungie::{self, Character, Item, ItemDefinition, Profile, Socket, SocketEntry},
-    settings::WearPacing,
-};
+use crate::settings::WearPacing;
 
 /// The "Default Ornament" plugs of armor and weapons: what an ornament
 /// socket holds when no ornament is applied.
 pub const DEFAULT_ORNAMENTS: [u32; 4] = [2_931_483_505, 1_959_648_454, 702_981_643, 3_854_296_178];
+
+/// Why a wear could not be planned.
+#[derive(Debug, thiserror::Error)]
+pub enum PlanError {
+    /// The character is not on the account.
+    #[error("no such character on the account")]
+    NoCharacter,
+    /// The outfit is for another class than the character's.
+    #[error("this outfit is for {}, not for this character", .0.as_str())]
+    WrongClass(Class),
+    #[error(transparent)]
+    Bungie(#[from] bungie::Error),
+    #[error(transparent)]
+    Model(#[from] ModelError),
+}
 
 /// Where a plug goes: an armor slot, or the kinetic weapon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -123,9 +136,9 @@ impl Wear {
     /// `character_id` wears now.
     ///
     /// # Errors
-    /// `NotFound` for a character that is not on the account, `BadRequest`
-    /// for an outfit of another class, and Bungie failures while reading the
-    /// gear and database errors.
+    /// [`PlanError::NoCharacter`] for a character that is not on the
+    /// account, [`PlanError::WrongClass`] for an outfit of another class,
+    /// and Bungie failures while reading the gear and database errors.
     pub async fn plan(
         db: &DatabaseConnection,
         client: &bungie::Client,
@@ -133,16 +146,15 @@ impl Wear {
         membership: (i32, &str),
         character_id: &str,
         payload: &Payload,
-    ) -> Result<Self> {
+    ) -> Result<Self, PlanError> {
         let profile = client
             .profile(access_token, membership, "200,205,305")
             .await?;
-        let character = profile.character(character_id).ok_or(Error::NotFound)?;
+        let character = profile
+            .character(character_id)
+            .ok_or(PlanError::NoCharacter)?;
         if character.class() != Some(payload.class) {
-            return Err(Error::BadRequest(format!(
-                "this outfit is for {}, not for this character",
-                payload.class.as_str()
-            )));
+            return Err(PlanError::WrongClass(payload.class));
         }
         let hashes: Vec<u32> = payload
             .slots

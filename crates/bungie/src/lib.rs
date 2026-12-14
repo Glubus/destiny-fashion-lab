@@ -2,16 +2,12 @@
 //! import and wearing an outfit in game use: the OAuth token endpoint, the
 //! user's Destiny memberships, the Destiny 2 profile, item definitions and
 //! the free socket plug insertion. Every call goes to
-//! `settings.bungie_base_url`, so tests point it at a local stand-in.
+//! [`Config::base_url`], so tests point it at a local stand-in.
 
 use std::{collections::HashMap, sync::LazyLock, time::Duration};
 
-use axum::http::StatusCode;
 use dfl_types::guardian::{Body, Class};
-use loco_rs::controller::ErrorDetail;
 use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
-
-use crate::settings::Settings;
 
 pub mod limiter;
 
@@ -118,21 +114,6 @@ impl std::fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
-
-/// A Bungie failure is a bad gateway for our clients; the details stay in
-/// the logs.
-impl From<Error> for loco_rs::Error {
-    fn from(err: Error) -> Self {
-        tracing::warn!(%err, "Bungie call failed");
-        Self::CustomError(
-            StatusCode::BAD_GATEWAY,
-            ErrorDetail::new(
-                "bungie_unavailable",
-                "Bungie.net did not answer as expected",
-            ),
-        )
-    }
-}
 
 /// What the token endpoint hands out.
 #[derive(Clone, Deserialize)]
@@ -703,6 +684,48 @@ impl Profile {
     }
 }
 
+/// Credentials of the application registered at bungie.net/en/Application
+/// (confidential OAuth client).
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct Credentials {
+    pub api_key: String,
+    pub client_id: String,
+    pub client_secret: String,
+}
+
+impl Credentials {
+    /// Whether every credential is set.
+    #[must_use]
+    pub fn configured(&self) -> bool {
+        [&self.api_key, &self.client_id, &self.client_secret]
+            .iter()
+            .all(|value| !value.trim().is_empty())
+    }
+}
+
+/// Keeps the secrets out of logs.
+impl std::fmt::Debug for Credentials {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Credentials")
+            .field("client_id", &self.client_id)
+            .field("configured", &self.configured())
+            .finish_non_exhaustive()
+    }
+}
+
+/// What the client needs from the app's `settings:` block. It reads two of
+/// the block's keys, so the app's settings flatten it into themselves.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Config {
+    /// Origin of the Bungie API and CDN, without a trailing slash.
+    #[serde(rename = "bungie_base_url")]
+    pub base_url: String,
+    /// Bungie.net OAuth application; sign-in is off while it is empty.
+    #[serde(default, rename = "bungie")]
+    pub credentials: Credentials,
+}
+
 /// The application's credentials plus the origin to talk to.
 #[derive(Clone)]
 pub struct Client {
@@ -725,13 +748,13 @@ impl std::fmt::Debug for Client {
 impl Client {
     /// `None` while the Bungie credentials are not all set.
     #[must_use]
-    pub fn new(settings: &Settings) -> Option<Self> {
-        let bungie = &settings.bungie;
-        bungie.configured().then(|| Self {
-            base_url: settings.bungie_base_url.trim_end_matches('/').to_owned(),
-            api_key: bungie.api_key.clone(),
-            client_id: bungie.client_id.clone(),
-            client_secret: bungie.client_secret.clone(),
+    pub fn new(config: &Config) -> Option<Self> {
+        let credentials = &config.credentials;
+        credentials.configured().then(|| Self {
+            base_url: config.base_url.trim_end_matches('/').to_owned(),
+            api_key: credentials.api_key.clone(),
+            client_id: credentials.client_id.clone(),
+            client_secret: credentials.client_secret.clone(),
         })
     }
 

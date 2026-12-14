@@ -6,6 +6,7 @@ use std::net::SocketAddr;
 
 use axum::http::{HeaderName, HeaderValue};
 use axum_test::TestServer;
+use bungie::{Client, Credentials, Memberships, Tokens};
 use chrono::{Duration, Utc};
 use loco_rs::{
     app::{AppContext, Hooks},
@@ -20,9 +21,8 @@ use server::models::accounts::ModelExt as _;
 use server::models::sessions::ModelExt as _;
 use server::{
     app::App,
-    bungie::{Client, Memberships, Tokens},
     models::{accounts, sessions},
-    settings::{Bungie, Settings},
+    settings::Settings,
 };
 
 /// `public_url` of `config/test.yaml`.
@@ -56,12 +56,12 @@ async fn open_session(ctx: &AppContext) -> (sessions::Model, String) {
 /// into a refresh that could succeed.
 fn client(ctx: &AppContext) -> Client {
     let mut settings: Settings = ctx.config.settings().expect("settings");
-    settings.bungie = Bungie {
+    settings.bungie.credentials = Credentials {
         api_key: "key".to_owned(),
         client_id: "client".to_owned(),
         client_secret: "secret".to_owned(),
     };
-    Client::new(&settings).expect("configured client")
+    Client::new(&settings.bungie).expect("configured client")
 }
 
 async fn rows(ctx: &AppContext) -> Vec<sessions::Model> {
