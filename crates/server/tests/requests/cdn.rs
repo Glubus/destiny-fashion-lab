@@ -26,11 +26,12 @@ use loco_rs::{
     storage::Storage,
     testing::prelude::*,
 };
+use dfl_types::cdn::CdnPath;
 use serde_json::{Value, json};
 use serial_test::serial;
 use server::{
     app::App,
-    models::cdn_files::{self, CdnPath, Upstream},
+    models::cdn_files::{self, Upstream},
     settings::CdnCache,
 };
 

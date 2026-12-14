@@ -143,9 +143,8 @@ impl From<OutfitSummary> for state::api::GalleryEntry {
 /// The gallery view the server-rendered page asks for, as a listing filter.
 impl From<state::api::GalleryQuery> for outfits::Filter {
     fn from(query: state::api::GalleryQuery) -> Self {
+        use dfl_types::guardian::Class as Stored;
         use state::{api::GallerySort, outfit::Class};
-
-        use crate::models::items;
 
         Self {
             sort: match query.sort {
@@ -153,9 +152,9 @@ impl From<state::api::GalleryQuery> for outfits::Filter {
                 GallerySort::Popular => outfits::Sort::Popular,
             },
             class: query.class.map(|class| match class {
-                Class::Titan => items::Class::Titan,
-                Class::Hunter => items::Class::Hunter,
-                Class::Warlock => items::Class::Warlock,
+                Class::Titan => Stored::Titan,
+                Class::Hunter => Stored::Hunter,
+                Class::Warlock => Stored::Warlock,
             }),
             author: query.author,
         }

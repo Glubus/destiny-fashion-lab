@@ -1,3 +1,4 @@
+use dfl_types::guardian::{Body, Class};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -6,9 +7,8 @@ use crate::{
         apply_outfit::{self, Outcome, Part, PartPreview, Target, TargetPreview},
         character_loadouts::Loadout,
         character_outfit::CharacterOutfit,
-        items::Class,
         loadouts_overview::{LookPiece, Overview, Shown},
-        outfits::{Body, Payload},
+        outfits::Payload,
         owned::{self, Owned},
     },
 };

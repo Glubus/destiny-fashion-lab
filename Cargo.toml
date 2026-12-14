@@ -1,15 +1,19 @@
 [workspace]
 resolver = "3"
 members = [
+    # server: the binary and the crates of its domain
     "crates/server",
     "crates/server/migration",
-    "crates/tgx",
-    "crates/viewer",
+    # app: the Leptos pages and the wasm bundle
     "crates/app",
     "crates/state",
     "crates/pages",
     "crates/frontend",
+    # libraries
+    "crates/tgx",
+    "crates/viewer",
     "crates/glubus-ui",
+    "crates/dfl-types",
 ]
 
 [workspace.package]
@@ -23,6 +27,7 @@ leptos = "0.8"
 leptos_meta = "0.8"
 leptos_router = "0.8"
 leptos_axum = "0.8"
+dfl-types = { path = "crates/dfl-types" }
 
 # Dependencies build without debug info; our crates keep it.
 [profile.dev.package."*"]

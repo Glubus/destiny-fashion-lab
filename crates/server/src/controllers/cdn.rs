@@ -7,6 +7,7 @@ use axum::{
         header::{CACHE_CONTROL, CONTENT_TYPE},
     },
 };
+use dfl_types::cdn::CdnPath;
 use futures_util::future::try_join_all;
 use loco_rs::{controller::ErrorDetail, prelude::*};
 use serde::Deserialize;
@@ -14,7 +15,7 @@ use tower_governor::{GovernorLayer, governor::GovernorConfigBuilder};
 
 use crate::{
     client_ip::ClientIp,
-    models::cdn_files::{self, CdnPath, Upstream},
+    models::cdn_files::{self, Upstream},
     settings::Settings,
 };
 

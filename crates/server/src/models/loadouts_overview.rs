@@ -4,13 +4,14 @@
 
 use std::collections::{BTreeSet, HashMap};
 
+use dfl_types::guardian::Class;
 use loco_rs::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use super::{
     character_loadouts::{CharacterLoadouts, Loadout},
     character_outfit::CharacterOutfit,
-    items::{Class, Slot, Summary},
+    items::{Slot, Summary},
     outfits::Payload,
 };
 use crate::bungie::{Character, Profile, Withheld};

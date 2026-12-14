@@ -5,6 +5,7 @@ use sea_orm::{
     DerivePartialModel, QueryOrder, QuerySelect,
     sea_query::{Expr, LikeExpr},
 };
+use dfl_types::guardian::Class;
 use serde::{Deserialize, Serialize};
 
 pub use super::_entities::items::{ActiveModel, Column, Entity, Model};
@@ -28,58 +29,6 @@ impl Kind {
             Self::Ornament => "ornament",
             Self::Shader => "shader",
             Self::Weapon => "weapon",
-        }
-    }
-}
-
-/// A guardian class. Bungie's `classType` is 0, 1, 2 in this order.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-    utoipa::ToSchema,
-)]
-#[serde(rename_all = "snake_case")]
-pub enum Class {
-    Titan,
-    Hunter,
-    Warlock,
-}
-
-impl Class {
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Titan => "titan",
-            Self::Hunter => "hunter",
-            Self::Warlock => "warlock",
-        }
-    }
-
-    /// Class of a Bungie `classType`.
-    #[must_use]
-    pub const fn from_class_type(class_type: i32) -> Option<Self> {
-        match class_type {
-            0 => Some(Self::Titan),
-            1 => Some(Self::Hunter),
-            2 => Some(Self::Warlock),
-            _ => None,
-        }
-    }
-
-    fn from_token(token: &str) -> Option<Self> {
-        match token {
-            "titan" => Some(Self::Titan),
-            "hunter" => Some(Self::Hunter),
-            "warlock" => Some(Self::Warlock),
-            _ => None,
         }
     }
 }
@@ -407,7 +356,7 @@ fn ornament_placement(category: &str) -> Option<Placement> {
 /// CDN paths of the gear files, meshes and texture containers of a gear
 /// asset (`{gear: [..], content: [{geometry: [..], textures: [..]}]}`).
 fn asset_files(asset: &serde_json::Value) -> impl Iterator<Item = String> + '_ {
-    use super::cdn_files::{GEAR, GEOMETRY, TEXTURES};
+    use dfl_types::cdn::{GEAR, GEOMETRY, TEXTURES};
 
     fn names(value: Option<&serde_json::Value>) -> impl Iterator<Item = &str> {
         value

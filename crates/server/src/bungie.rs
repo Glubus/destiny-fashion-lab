@@ -7,13 +7,11 @@
 use std::{collections::HashMap, sync::LazyLock, time::Duration};
 
 use axum::http::StatusCode;
+use dfl_types::guardian::{Body, Class};
 use loco_rs::controller::ErrorDetail;
 use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
 
-use crate::{
-    models::{items::Class, outfits::Body},
-    settings::Settings,
-};
+use crate::settings::Settings;
 
 pub mod limiter;
 

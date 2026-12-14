@@ -16,11 +16,12 @@
 
 use std::{collections::HashMap, time::Duration};
 
+use dfl_types::guardian::Class;
 use loco_rs::prelude::*;
 
 use super::{
     character_outfit::{DEFAULT_SHADER, KINETIC_BUCKET},
-    items::{self, Class, Kind, Slot},
+    items::{self, Kind, Slot},
     outfits::Payload,
 };
 use crate::{

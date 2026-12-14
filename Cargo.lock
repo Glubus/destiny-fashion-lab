@@ -1581,6 +1581,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "dfl-types"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "utoipa",
+]
+
+[[package]]
 name = "diff"
 version = "0.1.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5334,6 +5342,7 @@ dependencies = [
  "chacha20poly1305",
  "chrono",
  "cookie",
+ "dfl-types",
  "dotenvy",
  "futures-util",
  "hex",

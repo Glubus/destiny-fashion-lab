@@ -13,13 +13,13 @@
 
 use std::collections::HashMap;
 
+use dfl_types::guardian::{Body, Class};
 use loco_rs::prelude::*;
 
 use super::{
     character_outfit::{Assembly, CharacterOutfit, KINETIC_BUCKET, known_plugs},
-    items::{self, Class, Kind, Slot},
+    items::{self, Kind, Slot},
     manifest_definitions::{self, Kind as Definition},
-    outfits::Body,
 };
 use crate::bungie::{self, Character, NO_PLUG, Profile, Withheld};
 

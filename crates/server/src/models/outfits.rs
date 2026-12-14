@@ -8,6 +8,7 @@ use std::{
 
 use axum::body::Bytes;
 use base64::{Engine, engine::general_purpose::STANDARD};
+use dfl_types::guardian::{Body, Class};
 use loco_rs::{prelude::*, storage::Storage};
 use rand::{Rng, distr::Alphanumeric};
 use sea_orm::{
@@ -19,7 +20,7 @@ use serde::{Deserialize, Serialize};
 pub use super::_entities::outfits::{ActiveModel, Column, Entity, Model};
 use super::{
     accounts,
-    items::{self, Class, Kind, Slot},
+    items::{self, Kind, Slot},
     loadouts_overview::{LookPiece, Weapon, hashes_of, look},
     saved_outfits,
 };
@@ -138,24 +139,6 @@ pub const IMAGE_SIZE: (usize, usize) = (1200, 630);
 pub const IMAGE_MAX_BYTES: usize = 512 * 1024;
 /// Storage folder of the preview images.
 const IMAGE_FOLDER: &str = "outfit-images";
-
-/// Body morphology: every armor piece has a male and a female geometry.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Body {
-    Male,
-    Female,
-}
-
-impl Body {
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Male => "male",
-            Self::Female => "female",
-        }
-    }
-}
 
 /// A WebP preview of an outfit, checked: a complete WebP file of exactly
 /// [`IMAGE_SIZE`], at most [`IMAGE_MAX_BYTES`].

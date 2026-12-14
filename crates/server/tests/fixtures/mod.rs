@@ -1,9 +1,10 @@
 //! A small catalog for request tests.
 
+use dfl_types::guardian::Class;
 use sea_orm::DatabaseConnection;
 use serde_json::json;
 use server::models::{
-    items::{Class, Entry, Kind, Placement, Slot},
+    items::{Entry, Kind, Placement, Slot},
     manifest_imports,
 };
 

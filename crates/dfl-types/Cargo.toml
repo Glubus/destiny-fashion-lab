@@ -1,0 +1,15 @@
+[package]
+name = "dfl-types"
+version = "0.1.0"
+description = "Plain data the server crates share: guardian class and body, and the CDN paths the viewer may fetch."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+utoipa = { version = "6", optional = true }
+
+[features]
+# `ToSchema` for the OpenAPI document of the public API.
+openapi = ["dep:utoipa"]

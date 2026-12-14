@@ -27,6 +27,7 @@ tower_governor = { version = "0.8", features = ["axum"] }
 tower-http = { version = "0.6", features = ["fs", "cors", "compression-br", "compression-gzip", "set-header"] }
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 tgx = { path = "../tgx" }
+dfl-types = { workspace = true, features = ["openapi"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 webp = { version = "0.3", default-features = false }
 thiserror = "2"

@@ -1,11 +1,12 @@
 use std::time::Instant;
 
+use dfl_types::cdn::CdnPath;
 use futures_util::{StreamExt, stream};
 use loco_rs::prelude::*;
 
 use crate::{
     models::{
-        cdn_files::{self, CdnPath, Upstream},
+        cdn_files::{self, Upstream},
         items,
     },
     settings::Settings,

@@ -6,11 +6,12 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+use dfl_types::guardian::{Body, Class};
 use loco_rs::prelude::*;
 
 use super::{
-    items::{self, Class, Kind, Slot},
-    outfits::{Body, Payload, Piece, V1, WeaponPiece},
+    items::{self, Kind, Slot},
+    outfits::{Payload, Piece, V1, WeaponPiece},
 };
 use crate::bungie::{Character, Item, Profile, Socket};
 

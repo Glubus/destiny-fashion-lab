@@ -13,34 +13,11 @@ use std::{
 };
 
 use axum::{body::Bytes, http::StatusCode};
+use dfl_types::cdn::{CdnPath, ICONS, TEXTURES};
 use loco_rs::{controller::ErrorDetail, prelude::*, storage::Storage};
 use tokio::sync::{OnceCell, Semaphore};
 
 use crate::settings::CdnCache;
-
-/// The CDN folders the site reads: gear files, geometry, textures, the
-/// Destiny 1 animations holding the guardian skeleton, and the icons of
-/// items and emblems.
-const FOLDERS: [&str; 5] = [
-    GEAR,
-    GEOMETRY,
-    TEXTURES,
-    "common/destiny_content/animations/",
-    ICONS,
-];
-
-/// Gear files: an item's dyes and the parts of its model.
-pub const GEAR: &str = "common/destiny2_content/geometry/gear/";
-
-/// Meshes.
-pub const GEOMETRY: &str = "common/destiny2_content/geometry/platform/mobile/geometry/";
-
-/// The texture folder: containers of PNG and JPEG images, served with
-/// them as WebP.
-pub const TEXTURES: &str = "common/destiny2_content/geometry/platform/mobile/textures/";
-
-/// Icons of items and emblems, one JPEG or PNG each, served as WebP.
-pub const ICONS: &str = "common/destiny2_content/icons/";
 
 /// Storage folder for downloads in progress, renamed once complete.
 const PARTIAL: &str = "partial";
@@ -52,68 +29,17 @@ const COMPACT: &str = "webp-v2/";
 /// Suffix that keeps concurrent downloads of one file apart.
 static NEXT_PARTIAL: AtomicU64 = AtomicU64::new(0);
 
-/// A file of one of the viewer's CDN folders: anything else is refused,
-/// so the cache is no open proxy to Bungie.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct CdnPath {
-    folder: &'static str,
-    file: String,
+/// Whether [`serve`] re-encodes the files of `path`'s folder.
+fn compacted(path: &CdnPath) -> bool {
+    matches!(path.folder(), TEXTURES | ICONS)
 }
 
-impl CdnPath {
-    /// Parses `path`, relative to the CDN origin.
-    #[must_use]
-    pub fn parse(path: &str) -> Option<Self> {
-        let (folder, file) = FOLDERS
-            .iter()
-            .find_map(|folder| Some((*folder, path.strip_prefix(folder)?)))?;
-        let plain = !file.is_empty()
-            && !file.starts_with('.')
-            && file
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'));
-        plain.then(|| Self {
-            folder,
-            file: file.to_owned(),
-        })
-    }
-
-    /// Storage keys use `/` on every platform: the local store refuses
-    /// the `\` that `Path::join` puts on Windows.
-    fn key(&self) -> String {
-        format!("{}{}", self.folder, self.file)
-    }
-
-    /// Whether [`serve`] re-encodes it.
-    fn compacted(&self) -> bool {
-        matches!(self.folder, TEXTURES | ICONS)
-    }
-
-    /// The storage key of the file as [`serve`] gives it.
-    fn served_key(&self) -> String {
-        if self.compacted() {
-            format!("{COMPACT}{}", self.key())
-        } else {
-            self.key()
-        }
-    }
-
-    /// Media type of the file as [`serve`] gives it.
-    #[must_use]
-    pub fn content_type(&self) -> &'static str {
-        if self.folder == ICONS {
-            return "image/webp";
-        }
-        match self.file.rsplit_once('.').map(|(_, ext)| ext) {
-            Some("js") => "application/json",
-            _ => "application/octet-stream",
-        }
-    }
-}
-
-impl std::fmt::Display for CdnPath {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}{}", self.folder, self.file)
+/// The storage key of the file as [`serve`] gives it.
+fn served_key(path: &CdnPath) -> String {
+    if compacted(path) {
+        format!("{COMPACT}{}", path.key())
+    } else {
+        path.key()
     }
 }
 
@@ -419,7 +345,7 @@ pub async fn fetch(storage: &Storage, upstream: &Upstream, path: &CdnPath) -> Re
             return Ok(bytes);
         }
         let bytes = download(upstream, path).await?;
-        store(storage, upstream, &path.file, &key, &bytes).await?;
+        store(storage, upstream, path.file(), &key, &bytes).await?;
         Ok(bytes)
     };
     Ok(upstream.single_flight(key.clone(), produce).await?)
@@ -435,12 +361,12 @@ pub async fn fetch(storage: &Storage, upstream: &Upstream, path: &CdnPath) -> Re
 /// Those of [`fetch`], or an internal error when an image cannot be
 /// re-encoded.
 pub async fn serve(storage: &Storage, upstream: &Upstream, path: &CdnPath) -> Result<Bytes> {
-    let convert: fn(&[u8]) -> std::result::Result<Vec<u8>, CompactError> = match path.folder {
+    let convert: fn(&[u8]) -> std::result::Result<Vec<u8>, CompactError> = match path.folder() {
         TEXTURES => compact_textures,
         ICONS => webp,
         _ => return fetch(storage, upstream, path).await,
     };
-    let key = path.served_key();
+    let key = served_key(path);
     if let Some(bytes) = stored(storage, &key).await? {
         return Ok(bytes);
     }
@@ -456,11 +382,11 @@ pub async fn serve(storage: &Storage, upstream: &Upstream, path: &CdnPath) -> Re
             .await
             .map_err(|e| Fail::Internal(e.to_string()))?
             .map_err(|err| {
-                tracing::error!(file = %path.file, error = %err, "WebP re-encoding failed");
-                Fail::Internal(format!("{}: {err}", path.file))
+                tracing::error!(file = %path.file(), error = %err, "WebP re-encoding failed");
+                Fail::Internal(format!("{}: {err}", path.file()))
             })?;
         let bytes = Bytes::from(converted);
-        store(storage, upstream, &path.file, &key, &bytes).await?;
+        store(storage, upstream, path.file(), &key, &bytes).await?;
         Ok(bytes)
     };
     Ok(upstream.single_flight(key.clone(), produce).await?)
@@ -472,7 +398,7 @@ pub async fn serve(storage: &Storage, upstream: &Upstream, path: &CdnPath) -> Re
 /// # Errors
 /// Those of [`serve`].
 pub async fn warm(storage: &Storage, upstream: &Upstream, path: &CdnPath) -> Result<bool> {
-    if storage.exists(Path::new(&path.served_key())).await? {
+    if storage.exists(Path::new(&served_key(path))).await? {
         return Ok(false);
     }
     serve(storage, upstream, path).await?;
@@ -665,30 +591,5 @@ mod tests {
         assert!(missing.contains("c", start + Duration::from_secs(11)));
         assert!(!missing.contains("c", start + Duration::from_secs(12)));
         assert!(missing.keys.is_empty() && missing.order.is_empty());
-    }
-
-    #[test]
-    fn accepts_files_of_the_viewer_folders_only() {
-        let texture = "common/destiny2_content/geometry/platform/mobile/textures/ab12_3.tgxm.bin";
-        let parsed = CdnPath::parse(texture).expect("texture path");
-        assert_eq!(parsed.content_type(), "application/octet-stream");
-        let icon = CdnPath::parse("common/destiny2_content/icons/ab12.jpg").expect("icon path");
-        assert_eq!(icon.content_type(), "image/webp");
-        assert!(CdnPath::parse("common/destiny2_content/geometry/gear/x.js").is_some());
-        assert!(
-            CdnPath::parse("common/destiny_content/animations/destiny_player_skeleton.js")
-                .is_some()
-        );
-
-        for refused in [
-            "common/destiny2_content/geometry/gear/",
-            "common/destiny2_content/geometry/gear/../../../Platform/User",
-            "common/destiny2_content/geometry/gear/sub/x.js",
-            "common/destiny2_content/geometry/gear/.hidden",
-            "common/destiny2_content/sandbox/x.js",
-            "Platform/Destiny2/Manifest/",
-        ] {
-            assert_eq!(CdnPath::parse(refused), None, "{refused}");
-        }
     }
 }
