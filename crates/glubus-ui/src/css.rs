@@ -1,10 +1,19 @@
 //! The styles of the components: one `.css` file in each component's folder, taken into the binary at compile time with `include_str!` (by the component's own `SHEET`).
 //!
 //! A page never carries a component's rules: it asks `stylesheet()` and puts the answer, after the site's base styles, in its sheet. `build.rs` minifies them
-//! (Lightning CSS); with the `css` feature, `scan` reads the sources as CSS to tell what they style.
+//! (Lightning CSS); the tests read the sources as CSS to tell what they style.
+
+/// Declares a component's `SHEET` from its folder's name: `sheet!("item_tile")` takes in `item_tile.css` and its minified copy from `build.rs`.
+macro_rules! sheet {
+    ($name:literal) => {
+        /// This component's styles.
+        pub(crate) const SHEET: $crate::css::Sheet = $crate::css::Sheet { name: $name, css: include_str!(concat!($name, ".css")), min: include_str!(concat!(env!("OUT_DIR"), "/", $name, ".min.css")) };
+    };
+}
+pub(crate) use sheet;
 
 /// One component's styles.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct Sheet {
     /// The component's file name, without its extension.
     pub name: &'static str,
@@ -101,62 +110,60 @@ pub fn stylesheet() -> String {
     SHEETS.iter().map(|sheet| sheet.min).collect()
 }
 
-/// What a sheet says, read as CSS.
-#[cfg(feature = "css")]
-#[derive(Debug, Default, PartialEq, Eq)]
-pub struct Scan {
-    /// The classes the rules style, once, in the order they come: those of the last compound of each selector (`.a .b` styles `b`, where it sits in `a`).
-    pub classes: Vec<String>,
-    /// Every custom property the sheet reads with `var(--name)`.
-    pub variables: Vec<String>,
-}
-
-/// Reads `css` as CSS: its error if it is not, else the classes it styles and the custom properties it uses.
-#[cfg(feature = "css")]
-pub fn scan(css: &str) -> Result<Scan, String> {
-    use lightningcss::stylesheet::{ParserOptions, StyleSheet};
-    use lightningcss::visitor::{Visit, VisitTypes, Visitor};
-    use lightningcss::{selector::Component, visit_types};
-
-    struct Reader(Scan);
-    impl<'i> Visitor<'i> for Reader {
-        type Error = std::convert::Infallible;
-        fn visit_types(&self) -> VisitTypes {
-            visit_types!(SELECTORS | VARIABLES)
-        }
-        fn visit_selector(&mut self, selector: &mut lightningcss::selector::Selector<'i>) -> Result<(), Self::Error> {
-            // Right to left: the classes of the last compound are what the rule styles; what comes after a combinator is only where it applies.
-            for part in selector.iter_raw_match_order() {
-                match part {
-                    Component::Class(name) => {
-                        let name = name.to_string();
-                        if !self.0.classes.contains(&name) {
-                            self.0.classes.push(name);
-                        }
-                    }
-                    Component::Combinator(_) => break,
-                    _ => {}
-                }
-            }
-            Ok(())
-        }
-        fn visit_variable(&mut self, variable: &mut lightningcss::properties::custom::Variable<'i>) -> Result<(), Self::Error> {
-            let name = variable.name.ident.to_string();
-            if !self.0.variables.contains(&name) {
-                self.0.variables.push(name);
-            }
-            Ok(())
-        }
-    }
-    let mut sheet = StyleSheet::parse(css, ParserOptions::default()).map_err(|error| error.to_string())?;
-    let mut reader = Reader(Scan::default());
-    let Ok(()) = sheet.visit(&mut reader);
-    Ok(reader.0)
-}
-
-#[cfg(all(test, feature = "css"))]
+#[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What a sheet says, read as CSS.
+    #[derive(Debug, Default, PartialEq, Eq)]
+    struct Scan {
+        /// The classes the rules style, once, in the order they come: those of the last compound of each selector (`.a .b` styles `b`, where it sits in `a`).
+        classes: Vec<String>,
+        /// Every custom property the sheet reads with `var(--name)`.
+        variables: Vec<String>,
+    }
+
+    /// Reads `css` as CSS: its error if it is not, else the classes it styles and the custom properties it uses.
+    fn scan(css: &str) -> Result<Scan, String> {
+        use lightningcss::stylesheet::{ParserOptions, StyleSheet};
+        use lightningcss::visitor::{Visit, VisitTypes, Visitor};
+        use lightningcss::{selector::Component, visit_types};
+
+        struct Reader(Scan);
+        impl<'i> Visitor<'i> for Reader {
+            type Error = std::convert::Infallible;
+            fn visit_types(&self) -> VisitTypes {
+                visit_types!(SELECTORS | VARIABLES)
+            }
+            fn visit_selector(&mut self, selector: &mut lightningcss::selector::Selector<'i>) -> Result<(), Self::Error> {
+                // Right to left: the classes of the last compound are what the rule styles; what comes after a combinator is only where it applies.
+                for part in selector.iter_raw_match_order() {
+                    match part {
+                        Component::Class(name) => {
+                            let name = name.to_string();
+                            if !self.0.classes.contains(&name) {
+                                self.0.classes.push(name);
+                            }
+                        }
+                        Component::Combinator(_) => break,
+                        _ => {}
+                    }
+                }
+                Ok(())
+            }
+            fn visit_variable(&mut self, variable: &mut lightningcss::properties::custom::Variable<'i>) -> Result<(), Self::Error> {
+                let name = variable.name.ident.to_string();
+                if !self.0.variables.contains(&name) {
+                    self.0.variables.push(name);
+                }
+                Ok(())
+            }
+        }
+        let mut sheet = StyleSheet::parse(css, ParserOptions::default()).map_err(|error| error.to_string())?;
+        let mut reader = Reader(Scan::default());
+        let Ok(()) = sheet.visit(&mut reader);
+        Ok(reader.0)
+    }
 
     /// Every file is CSS, and a class is styled by one component only (a second copy of a rule is a defect).
     #[test]
