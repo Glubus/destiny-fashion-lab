@@ -95,6 +95,7 @@ pub const SHEETS: &[Sheet] = &[
     crate::cards::look_row::SHEET,
     crate::cards::loadout_card::SHEET,
     crate::navigation::segmented::SHEET,
+    crate::navigation::action_menu::SHEET,
     crate::layout::flyout::SHEET,
     crate::layout::collapsible_column::SHEET,
     crate::layout::dropdown::SHEET,

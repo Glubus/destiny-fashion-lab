@@ -91,6 +91,7 @@ pub use layout::page_section::PageSection;
 pub use layout::panel::Panel;
 pub use layout::prose::Prose;
 pub use layout::sidebar_layout::{ResultsColumn, SidebarLayout};
+pub use navigation::action_menu::{ActionMenu, MenuAction};
 pub use navigation::chip::{Chip, ChipRow};
 pub use navigation::dev_link::DevLink;
 pub use navigation::facet_group::{FacetField, FacetGroup};

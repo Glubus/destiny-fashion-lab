@@ -1,3 +1,4 @@
+pub mod action_menu;
 pub mod chip;
 pub mod dev_link;
 pub mod facet_group;

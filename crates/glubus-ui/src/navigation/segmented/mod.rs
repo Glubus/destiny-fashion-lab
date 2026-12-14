@@ -46,8 +46,8 @@ impl SegmentedRole {
     }
 }
 
-/// The tab a key moves to from tab `index` of `count`, wrapping at the ends; `None` for a key that moves nowhere.
-fn tab_after_key(key: &str, index: usize, count: usize) -> Option<usize> {
+/// The entry a key moves to from entry `index` of `count` (a tab list, a menu), wrapping at the ends; `None` for a key that moves nowhere.
+pub(crate) fn index_after_key(key: &str, index: usize, count: usize) -> Option<usize> {
     match key {
         "ArrowRight" | "ArrowDown" => Some((index + 1) % count),
         "ArrowLeft" | "ArrowUp" => Some((index + count - 1) % count),
@@ -107,7 +107,7 @@ pub fn Segmented(
                                 if ids.is_none() {
                                     return;
                                 }
-                                if let Some(to) = tab_after_key(&event.key(), index, count) {
+                                if let Some(to) = index_after_key(&event.key(), index, count) {
                                     event.prevent_default();
                                     on_select.run(to);
                                     focus_tab(&event, to);
@@ -127,23 +127,23 @@ crate::css::sheet!("segmented");
 
 #[cfg(test)]
 mod tests {
-    use super::tab_after_key;
+    use super::index_after_key;
 
     #[test]
     fn arrows_wrap_around_the_ends() {
-        assert_eq!(tab_after_key("ArrowRight", 2, 3), Some(0));
-        assert_eq!(tab_after_key("ArrowLeft", 0, 3), Some(2));
-        assert_eq!(tab_after_key("ArrowDown", 0, 3), Some(1));
+        assert_eq!(index_after_key("ArrowRight", 2, 3), Some(0));
+        assert_eq!(index_after_key("ArrowLeft", 0, 3), Some(2));
+        assert_eq!(index_after_key("ArrowDown", 0, 3), Some(1));
     }
 
     #[test]
     fn home_and_end_go_to_the_ends() {
-        assert_eq!(tab_after_key("Home", 2, 3), Some(0));
-        assert_eq!(tab_after_key("End", 0, 3), Some(2));
+        assert_eq!(index_after_key("Home", 2, 3), Some(0));
+        assert_eq!(index_after_key("End", 0, 3), Some(2));
     }
 
     #[test]
     fn other_keys_stay_put() {
-        assert_eq!(tab_after_key("Enter", 1, 3), None);
+        assert_eq!(index_after_key("Enter", 1, 3), None);
     }
 }
