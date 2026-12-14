@@ -5,7 +5,7 @@ use crate::{AccountLink, Brand, DevLink, DownloadButton, MenuToggle, NavItem, Na
 use leptos::prelude::*;
 
 /// The skip link, the brand, the navigation (a menu on a phone), then the tools: the site's own (`tools`), and the download button, the account link and the
-/// developers' link when it has them. Once the page moves under it, its hairline and shadow show; at the top it melts into the page.
+/// developers' link when it has them. On a phone the bar keeps the brand and the menu button, and `tools` moves to the foot of the menu. Once the page moves under it, its hairline and shadow show; at the top it melts into the page.
 #[component]
 pub fn SiteHeader(
     links: Vec<NavItem>,
@@ -32,9 +32,9 @@ pub fn SiteHeader(
             <div class="wrap bar chrome">
                 <Brand name=brand/>
                 <MenuToggle open/>
-                <NavMenu links download_href=download_href.clone() dev_href=dev_href.clone() current open/>
+                <NavMenu links download_href=download_href.clone() dev_href=dev_href.clone() current open tools=tools.clone()/>
                 <div class="tools">
-                    {tools.run()}
+                    <div class="site-tools">{tools.run()}</div>
                     {download_href.map(|href| view! { <DownloadButton href class="dl-desktop"/> })}
                     {account_href.map(|href| view! { <AccountLink href/> })}
                     {dev_href.map(|href| view! { <DevLink href/> })}

@@ -33,3 +33,19 @@ header.site :is(a, button):focus-visible {
 .tools {
   gap: 6px;
 }
+
+/* The site's own tools sit in the bar from 760px; below, they are in the menu (see `NavMenu`). */
+header.site .site-tools {
+  display: contents;
+}
+
+@media (max-width: 759px) {
+  /* The brand and the menu button share the one row. */
+  header.site .bar {
+    flex-wrap: nowrap;
+  }
+
+  header.site .site-tools {
+    display: none;
+  }
+}

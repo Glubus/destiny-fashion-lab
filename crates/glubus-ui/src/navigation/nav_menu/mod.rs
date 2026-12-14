@@ -24,6 +24,9 @@ pub fn NavMenu(
     current: Signal<String>,
     /// Whether the phone's menu is open.
     open: RwSignal<bool>,
+    /// The site's tools (account, sign-in), as the last row of the phone's menu: the header's own bar has no room for them there.
+    #[prop(optional, into)]
+    tools: Option<ViewFn>,
 ) -> impl IntoView {
     view! {
         <nav id="site-menu" class="site-nav" class:open=move || open.get() aria-label="Main navigation">
@@ -35,6 +38,7 @@ pub fn NavMenu(
                 }).collect_view()}
                 {download_href.map(|href| view! { <li class="menu-only"><DownloadButton href=href/></li> })}
                 {dev_href.map(|href| view! { <li class="menu-only"><a href=href>"Developers"</a></li> })}
+                {tools.map(|tools| view! { <li class="menu-only nav-tools">{tools.run()}</li> })}
             </ul>
         </nav>
     }

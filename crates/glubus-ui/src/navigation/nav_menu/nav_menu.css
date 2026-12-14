@@ -68,6 +68,30 @@
     font-size: 17px;
     color: var(--pv-text);
   }
+  /* The page you are on: a bar at the row's left edge and a faint wash, not the desktop's underline. */
+  .site-nav.open a[aria-current="page"] {
+    background: color-mix(in srgb, var(--pv-accent) 10%, transparent);
+  }
+  .site-nav.open a[aria-current="page"]::after {
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    height: auto;
+    transform: none;
+  }
+  /* The site's tools, the last row of the menu. */
+  .site-nav.open .nav-tools {
+    padding: 14px 0 6px;
+  }
+  /* A button of the tools keeps its own shape (the rows above are square). */
+  .site-nav.open .nav-tools a {
+    border-radius: 999px;
+    justify-content: center;
+  }
+  .site-nav.open .nav-tools:empty {
+    display: none;
+  }
   .site-nav.open a:not(.nav-download):hover {
     background: none;
     color: var(--pv-accent);
