@@ -6,8 +6,8 @@ use std::cell::Cell;
 
 use glubus_ui::{
     ActionButton, ActionKind, ButtonKind, Chip, ChipRow, CollapsibleColumn, Dropdown, Flyout,
-    ItemTile, LinkButton, Pager, SearchBox, Segmented, SlotCard, SlotLine, SlotNote, TileSize,
-    Toggle,
+    ItemTile, LinkButton, Pager, Placeholder, SearchBox, Segmented, SlotCard, SlotLine, SlotNote,
+    TileSize, Toggle,
 };
 use leptos::prelude::*;
 
@@ -233,7 +233,7 @@ fn PickTile(
                 selected
                 missing
                 note
-                empty=hash.is_none()
+                placeholder=hash.is_none().then_some(Placeholder::Pick)
                 on_press=Callback::new(move |()| editor.picker.set(Some(opens)))
             />
         }
@@ -820,7 +820,7 @@ fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
                         <ItemTile
                             name=caption
                             caption=caption
-                            none=true
+                            placeholder=Some(Placeholder::Clear)
                             selected=current.get().is_none()
                             on_press=pick(None)
                         />

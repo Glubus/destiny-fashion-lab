@@ -1,9 +1,33 @@
 //! `EmblemBanner`: a character as the game shows it, a banner with its emblem, a glyph, a name, a line of detail and a number.
 
 use leptos::prelude::*;
+use std::fmt;
 
-/// A link when it has an `href`, a button when it has `on_click`, else a plain banner. `image` is the emblem's wide picture, behind the words;
-/// without it the banner is a gradient of `hue` (0 to 360). The children are the glyph, drawn in its square.
+/// What pressing a banner does.
+#[derive(Clone)]
+pub enum BannerTarget {
+    /// The banner is a link to the address.
+    Link(String),
+    /// The banner is a button.
+    Button {
+        on_click: Callback<()>,
+        /// For a banner among others that switch between things (`EmblemTabs`): whether this one is the chosen. The chosen is lit, the others dimmed.
+        selected: Option<Signal<bool>>,
+        disabled: Signal<bool>,
+    },
+}
+
+impl fmt::Debug for BannerTarget {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Link(href) => f.debug_tuple("Link").field(href).finish(),
+            Self::Button { .. } => f.debug_struct("Button").finish_non_exhaustive(),
+        }
+    }
+}
+
+/// A banner that goes to `target` when pressed. `image` is the emblem's wide picture, behind the words; without it the banner is a gradient of `hue` (0 to
+/// 360). The children are the glyph, drawn in its square.
 #[component]
 pub fn EmblemBanner(
     #[prop(into)] title: String,
@@ -15,15 +39,10 @@ pub fn EmblemBanner(
     value: Option<String>,
     #[prop(optional_no_strip)] image: Option<String>,
     #[prop(default = 208)] hue: u16,
-    #[prop(optional, into)] href: Option<String>,
-    #[prop(optional, into)] on_click: Option<Callback<()>>,
-    /// For a banner among others that switch between things (`EmblemTabs`): whether this one is the chosen. The chosen is lit, the others dimmed.
-    #[prop(optional, into)]
-    selected: Option<Signal<bool>>,
+    target: BannerTarget,
     /// The taller banner, for a landing page.
     #[prop(optional)]
     tall: bool,
-    #[prop(optional, into)] disabled: Signal<bool>,
     children: Children,
 ) -> impl IntoView {
     let class = if tall { "gu-emblem tall" } else { "gu-emblem" };
@@ -37,9 +56,9 @@ pub fn EmblemBanner(
         </span>
         {value.map(|value| view! { <span class="gu-emblem-value">{value}</span> })}
     };
-    match (href, on_click) {
-        (Some(href), _) => view! { <a class=class style=style href=href>{body}</a> }.into_any(),
-        (None, Some(click)) => view! {
+    match target {
+        BannerTarget::Link(href) => view! { <a class=class style=style href=href>{body}</a> }.into_any(),
+        BannerTarget::Button { on_click, selected, disabled } => view! {
             <button
                 type="button"
                 class=class
@@ -48,13 +67,53 @@ pub fn EmblemBanner(
                 aria-current=move || selected.is_some_and(|chosen| chosen.get()).then_some("true")
                 style=style
                 disabled=move || disabled.get()
-                on:click=move |_| click.run(())
+                on:click=move |_| on_click.run(())
             >
                 {body}
             </button>
         }
         .into_any(),
-        (None, None) => view! { <div class=class style=style>{body}</div> }.into_any(),
+    }
+}
+
+#[cfg(all(test, feature = "ssr"))]
+mod render_tests {
+    use super::*;
+    use crate::test_support::html;
+
+    fn button(selected: Option<bool>) -> BannerTarget {
+        BannerTarget::Button { on_click: Callback::new(|()| {}), selected: selected.map(Signal::stored), disabled: Signal::stored(false) }
+    }
+
+    #[test]
+    fn a_link_banner_is_an_anchor_that_goes_to_its_address() {
+        let page = html(|| view! { <EmblemBanner title="Warlock" target=BannerTarget::Link("/editor?import=1".to_owned())>"W"</EmblemBanner> });
+        assert!(page.contains("<a ") && page.contains(r#"href="/editor?import=1""#), "{page}");
+        assert!(!page.contains("<button"), "{page}");
+    }
+
+    #[test]
+    fn a_button_banner_is_a_typed_button() {
+        let page = html(|| view! { <EmblemBanner title="Warlock" target=button(None)>"W"</EmblemBanner> });
+        assert!(page.contains("<button") && page.contains(r#"type="button""#), "{page}");
+        assert!(!page.contains("aria-current") && !page.contains("unchosen") && !page.contains("disabled"), "{page}");
+    }
+
+    #[test]
+    fn the_chosen_banner_is_current_and_the_others_are_dimmed() {
+        let chosen = html(|| view! { <EmblemBanner title="Warlock" target=button(Some(true))>"W"</EmblemBanner> });
+        assert!(chosen.contains(r#"aria-current="true""#) && chosen.contains("selected"), "{chosen}");
+        let other = html(|| view! { <EmblemBanner title="Hunter" target=button(Some(false))>"H"</EmblemBanner> });
+        assert!(!other.contains("aria-current") && other.contains("unchosen"), "{other}");
+    }
+
+    #[test]
+    fn a_disabled_button_banner_is_disabled() {
+        let page = html(|| {
+            let target = BannerTarget::Button { on_click: Callback::new(|()| {}), selected: None, disabled: Signal::stored(true) };
+            view! { <EmblemBanner title="Warlock" target>"W"</EmblemBanner> }
+        });
+        assert!(page.contains("disabled"), "{page}");
     }
 }
 
@@ -69,7 +128,7 @@ pub fn EmblemBannerPlaceholder(
     view! { <div class=class aria-hidden="true"></div> }
 }
 
-/// A row of banners that switch between things, one `selected` among them; each banner is a button (`on_click`), the chosen carries `aria-current`.
+/// A row of banners that switch between things, one `selected` among them; each banner is a `BannerTarget::Button`, the chosen carries `aria-current`.
 #[component]
 pub fn EmblemTabs(#[prop(into)] label: String, children: Children) -> impl IntoView {
     view! {
@@ -79,5 +138,4 @@ pub fn EmblemTabs(#[prop(into)] label: String, children: Children) -> impl IntoV
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "emblem_banner", css: include_str!("emblem_banner.css"), min: include_str!(concat!(env!("OUT_DIR"), "/emblem_banner.min.css")) };
+crate::css::sheet!("emblem_banner");

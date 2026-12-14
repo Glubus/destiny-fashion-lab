@@ -4,7 +4,7 @@
 //! asks the server who is signed in, after hydration (server rendering is
 //! the same for everyone).
 
-use glubus_ui::{ButtonKind, EmblemBanner, LinkButton, UserMenu};
+use glubus_ui::{BannerTarget, ButtonKind, EmblemBanner, LinkButton, UserMenu};
 use leptos::prelude::*;
 use leptos_router::hooks::{use_location, use_navigate};
 use serde::Deserialize;
@@ -292,7 +292,11 @@ pub fn CharacterBanner(
                 image
                 hue=hue(class)
                 tall
-                on_click=Callback::new(move |()| pick.run(id.clone()))
+                target=BannerTarget::Button {
+                    on_click: Callback::new(move |()| pick.run(id.clone())),
+                    selected: None,
+                    disabled: Signal::stored(false),
+                }
             >
                 {glyph}
             </EmblemBanner>
@@ -306,7 +310,7 @@ pub fn CharacterBanner(
                 image
                 hue=hue(class)
                 tall
-                href=format!("/editor?import={id}")
+                target=BannerTarget::Link(format!("/editor?import={id}"))
             >
                 {glyph}
             </EmblemBanner>

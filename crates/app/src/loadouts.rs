@@ -5,8 +5,8 @@
 use std::sync::Arc;
 
 use glubus_ui::{
-    ButtonKind, EmblemBanner, EmblemTabs, EmptyState, LinkButton, Loading, LoadoutCard, Page,
-    PageHero, PageNote, PageSection,
+    BannerTarget, ButtonKind, EmblemBanner, EmblemTabs, EmptyState, LinkButton, Loading,
+    LoadoutCard, Page, PageHero, PageNote, PageSection,
 };
 use leptos::prelude::*;
 use leptos_meta::{Meta, Title};
@@ -276,8 +276,11 @@ fn CharacterTab(character: Character, selected: Signal<bool>, pick: Callback<()>
             value=character.light.to_string()
             image=character.emblem_background_path.as_deref().map(icon_url)
             hue=hue(class)
-            selected
-            on_click=pick
+            target=BannerTarget::Button {
+                on_click: pick,
+                selected: Some(selected),
+                disabled: Signal::stored(false),
+            }
         >
             <ClassGlyph class/>
         </EmblemBanner>

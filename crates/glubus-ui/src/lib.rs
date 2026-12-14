@@ -1,13 +1,14 @@
-//! GlubusUI: the Leptos components of Prism's sites.
+//! GlubusUI: the Leptos components of Destiny Fashion Lab.
 //!
 //! The rule (owner, 2026-12-08): a page never draws a component of its own. It calls the one that is here; when it needs more, the component here
 //! gets the option, so every page gets the improvement.
 //!
 //! A component is a folder, `<kind>/<component>/`, with its code (`mod.rs`) and, when it has rules of its own, its styles (`<component>.css`) that the code takes
-//! in at compile time (`SHEET`, `include_str!`). `css::SHEETS` lists them in the order they apply; the site puts `css::stylesheet()` into its sheet. They are
-//! written on the tokens of the Slate theme. The rules of `Tip` and of the page lines still come from the main repository's shared sheets.
+//! in at compile time (`css::sheet!`). `css::SHEETS` lists them in the order they apply; the site puts `css::stylesheet()` into its sheet. They are
+//! written on the tokens of the Slate theme; the rules of `Tip` and of the shared primitives are in `style/base.css` (`css::BASE`).
 //!
-//! New component: its folder in the right kind, its `pub mod` in the kind's `mod.rs`, its `pub use` below, and its `SHEET` in `css::SHEETS`.
+//! New component: its folder in the right kind (its name is unique across kinds), its `pub mod` in the kind's `mod.rs`, its `pub use` below, a
+//! `css::sheet!("<folder>")` in its `mod.rs` and that `SHEET` in `css::SHEETS`.
 
 pub mod css;
 mod dom;
@@ -33,7 +34,7 @@ pub use cards::badge::{Badge, BadgeKind};
 pub use cards::card_actions::{CardAction, CardActions};
 pub use cards::card_title::CardTitle;
 pub use cards::catalog_card::CatalogCard;
-pub use cards::item_tile::{ItemTile, TileSize};
+pub use cards::item_tile::{ItemTile, Placeholder, TileSize};
 pub use cards::key_badges::KeyBadges;
 pub use cards::loadout_card::{LoadoutCard, Portrait, ShareState};
 pub use cards::look_row::{LookIcon, LookRow, LookSize};
@@ -67,7 +68,7 @@ pub use identity::account_link::AccountLink;
 pub use identity::avatar::Avatar;
 pub use identity::brand::Brand;
 pub use identity::clan_tag::ClanTag;
-pub use identity::emblem_banner::{EmblemBanner, EmblemBannerPlaceholder, EmblemTabs};
+pub use identity::emblem_banner::{BannerTarget, EmblemBanner, EmblemBannerPlaceholder, EmblemTabs};
 pub use identity::flag::Flag;
 pub use identity::icon::{Icon, icon};
 pub use identity::prism_mark::PrismMark;
