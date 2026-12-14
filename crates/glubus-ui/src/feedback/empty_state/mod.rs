@@ -13,5 +13,4 @@ pub fn EmptyState(#[prop(into)] title: String, #[prop(optional)] children: Optio
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "empty_state", css: include_str!("empty_state.css"), min: include_str!(concat!(env!("OUT_DIR"), "/empty_state.min.css")) };
+crate::css::sheet!("empty_state");

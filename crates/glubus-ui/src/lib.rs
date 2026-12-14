@@ -11,6 +11,8 @@
 
 pub mod css;
 mod dom;
+#[cfg(all(test, feature = "ssr"))]
+mod test_support;
 
 mod actions;
 mod cards;
@@ -54,12 +56,12 @@ pub use data::rank_row::RankRow;
 pub use data::rank_table::RankTable;
 pub use data::segment_bar::{Segment, SegmentBar};
 pub use data::sort_head::SortHead;
-pub use dom::{after, call, clear_timer, listen, popover_open, window};
+pub use dom::{Listener, after, call, clear_timer, listen, popover_open, window};
 pub use feedback::confirm_dialog::ConfirmDialog;
 pub use feedback::empty_state::EmptyState;
 pub use feedback::popover::ChartPopover;
 pub use feedback::status_list::{StatusItem, StatusList, StatusState};
-pub use feedback::tip::{InfoTip, Tip};
+pub use feedback::tip::{Align, InfoTip, Tip};
 pub use feedback::tooltip::tooltip;
 pub use identity::account_link::AccountLink;
 pub use identity::avatar::Avatar;

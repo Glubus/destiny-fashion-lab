@@ -1,9 +1,9 @@
 //! `SegmentBar`: one bar cut in parts as wide as their counts (the judgements of a play, a player's best plays).
 
-use crate::Tip;
+use crate::{Align, Tip};
 use leptos::prelude::*;
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Segment {
     pub count: u64,
     /// Any CSS colour.
@@ -27,7 +27,7 @@ pub fn SegmentBar(
     let class = format!("tierbar {class}");
     match tip {
         Some((id, text)) => view! {
-            <Tip text=text id=id align="end" float=true>
+            <Tip text=text id=id align=Align::End float=true>
                 <span class=class role="img" aria-label=label tabindex="0">{parts}</span>
             </Tip>
         }
@@ -36,5 +36,4 @@ pub fn SegmentBar(
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "segment_bar", css: include_str!("segment_bar.css"), min: include_str!(concat!(env!("OUT_DIR"), "/segment_bar.min.css")) };
+crate::css::sheet!("segment_bar");

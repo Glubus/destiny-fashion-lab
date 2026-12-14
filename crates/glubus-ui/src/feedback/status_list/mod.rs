@@ -69,5 +69,4 @@ pub fn StatusList(#[prop(into)] items: Vec<StatusItem>) -> impl IntoView {
     }
 }
 
-/// This component's styles.
-pub(crate) const SHEET: crate::css::Sheet = crate::css::Sheet { name: "status_list", css: include_str!("status_list.css"), min: include_str!(concat!(env!("OUT_DIR"), "/status_list.min.css")) };
+crate::css::sheet!("status_list");

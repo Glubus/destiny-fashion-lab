@@ -1,6 +1,6 @@
 //! `ChartPopover`: a bubble in the top layer beside a point.
 
-use crate::dom::{call, while_mounted, window};
+use crate::dom::{call, clamp_x, viewport, while_mounted, window};
 use leptos::ev;
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
@@ -50,8 +50,7 @@ pub fn ChartPopover(
     Effect::new(move |_| {
         let (x, y) = anchor.get();
         let Some(panel) = panel.get() else { return };
-        let view_width = window().inner_width().ok().and_then(|width| width.as_f64()).unwrap_or(0.0);
-        let view_height = window().inner_height().ok().and_then(|height| height.as_f64()).unwrap_or(0.0);
+        let (view_width, view_height) = viewport();
         let size = width.min(view_width - 24.0);
         let (min_y, max_y) = (12.0, view_height - 12.0);
         let style = web_sys::HtmlElement::style(&panel);
@@ -60,7 +59,7 @@ pub fn ChartPopover(
         let height = panel.get_bounding_client_rect().height();
         let left = if x + size + 14.0 <= view_width - 12.0 { x + 14.0 } else { x - size - 14.0 };
         let top = if y - height - 14.0 >= min_y { y - height - 14.0 } else { y + 14.0 };
-        let _ = style.set_property("left", &format!("{}px", left.min(view_width - size - 12.0).max(12.0)));
+        let _ = style.set_property("left", &format!("{}px", clamp_x(left, size, view_width, 12.0)));
         let _ = style.set_property("top", &format!("{}px", top.min(max_y - height).max(min_y)));
     });
     view! {
