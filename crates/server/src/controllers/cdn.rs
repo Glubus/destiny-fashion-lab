@@ -14,7 +14,7 @@ use loco_rs::{controller::ErrorDetail, prelude::*};
 use serde::Deserialize;
 use tower_governor::{GovernorLayer, governor::GovernorConfigBuilder};
 
-use crate::{client_ip::ClientIp, settings::Settings};
+use crate::{api_error::ApiError, client_ip::ClientIp, settings::Settings};
 
 /// Bungie CDN files, served from the server's copy; they never change.
 #[debug_handler]
@@ -26,7 +26,9 @@ async fn file(
     let Some(path) = CdnPath::parse(&path) else {
         return not_found();
     };
-    let bytes = cdn::serve(&ctx.storage, &upstream, &path).await?;
+    let bytes = cdn::serve(&ctx.storage, &upstream, &path)
+        .await
+        .map_err(ApiError::from)?;
     format::render()
         .header(CONTENT_TYPE, path.content_type())
         .header(CACHE_CONTROL, "public, max-age=31536000, immutable")
@@ -117,7 +119,8 @@ async fn bundle(
                 .iter()
                 .map(|path| cdn::serve(&ctx.storage, &upstream, path)),
         )
-        .await?;
+        .await
+        .map_err(ApiError::from)?;
         for file in loaded {
             let size = 4 + u64::try_from(file.len()).unwrap_or(u64::MAX);
             total = total.saturating_add(size.saturating_mul(repeats[files.len()]));

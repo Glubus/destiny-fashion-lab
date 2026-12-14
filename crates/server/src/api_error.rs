@@ -17,7 +17,7 @@
 //! [`internal`]: ApiError::internal
 //! [`invalid_outfit`]: ApiError::invalid_outfit
 
-use std::{collections::BTreeMap, error::Error as StdError};
+use std::{collections::BTreeMap, error::Error as StdError, sync::Arc};
 
 use axum::{
     Json,
@@ -274,6 +274,37 @@ impl From<PlanError> for ApiError {
             PlanError::Bungie(err) => err.into(),
             PlanError::Model(err) => err.into(),
         }
+    }
+}
+
+/// What a CDN file request fails with: a missing file is a 404, Bungie
+/// failing or sending too much a 502, a full cache a 503, anything else an
+/// internal error.
+impl From<Arc<cdn::Error>> for ApiError {
+    fn from(err: Arc<cdn::Error>) -> Self {
+        match &*err {
+            cdn::Error::NotFound => Self::not_found(),
+            cdn::Error::Unavailable(_) | cdn::Error::TooLarge | cdn::Error::Closed => Self {
+                cause: Some(Box::new(err)),
+                ..Self::custom(
+                    StatusCode::BAD_GATEWAY,
+                    ErrorCode::CdnUnavailable,
+                    "Bungie's CDN did not answer",
+                )
+            },
+            cdn::Error::Full => Self::custom(
+                StatusCode::SERVICE_UNAVAILABLE,
+                ErrorCode::CdnCacheFull,
+                "The CDN cache is full",
+            ),
+            _ => Self::internal(err),
+        }
+    }
+}
+
+impl From<cdn::Error> for ApiError {
+    fn from(err: cdn::Error) -> Self {
+        Arc::new(err).into()
     }
 }
 

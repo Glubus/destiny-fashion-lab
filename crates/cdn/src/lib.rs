@@ -19,7 +19,7 @@ use std::{
 use axum::{body::Bytes, http::StatusCode};
 use dfl_types::cdn::{CdnPath, ICONS, TEXTURES};
 use futures_util::{StreamExt, stream};
-use loco_rs::{controller::ErrorDetail, prelude::*, storage::Storage};
+use loco_rs::storage::{Storage, StorageError};
 use tokio::sync::{OnceCell, Semaphore};
 
 mod animated_dyes;
@@ -52,44 +52,53 @@ fn served_key(path: &CdnPath) -> String {
     }
 }
 
-/// Why a file could not be produced. Cloneable, so that every request
-/// waiting on one download gets the outcome.
-#[derive(Debug, Clone, thiserror::Error)]
-enum Fail {
+/// Why a file could not be produced.
+///
+/// The requests waiting on one download all get its outcome, so the public
+/// functions answer with an `Arc<Error>`: the single-flight table hands the
+/// one error to every waiter instead of cloning it.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
     /// Bungie has no such file (now or, from its negative cache, lately).
-    #[error("not found")]
+    #[error("Bungie's CDN has no such file")]
     NotFound,
-    /// Bungie did not answer, failed, or sent a file past the size cap.
-    #[error("Bungie's CDN is unavailable")]
-    Unavailable,
+    /// Bungie did not answer or failed.
+    #[error("Bungie's CDN did not answer")]
+    Unavailable(#[source] Arc<reqwest::Error>),
+    /// Bungie sent a file past the size cap.
+    #[error("Bungie's CDN sent a file past the size cap")]
+    TooLarge,
+    /// The downloads were closed before this one could start.
+    #[error("the downloads are closed")]
+    Closed,
     /// The cache folder is at its quota.
     #[error("the CDN cache is full")]
     Full,
-    #[error("{0}")]
-    Internal(String),
-}
-
-impl From<Fail> for Error {
-    fn from(fail: Fail) -> Self {
-        match fail {
-            Fail::NotFound => Self::NotFound,
-            Fail::Unavailable => Self::CustomError(
-                StatusCode::BAD_GATEWAY,
-                ErrorDetail::new("cdn_unavailable", "Bungie's CDN did not answer"),
-            ),
-            Fail::Full => Self::CustomError(
-                StatusCode::SERVICE_UNAVAILABLE,
-                ErrorDetail::new("cdn_cache_full", "The CDN cache is full"),
-            ),
-            Fail::Internal(message) => Self::string(&message),
-        }
-    }
-}
-
-impl From<loco_rs::Error> for Fail {
-    fn from(err: loco_rs::Error) -> Self {
-        Self::Internal(err.to_string())
-    }
+    /// A texture container that does not parse or write.
+    #[error("the texture container is not valid")]
+    Container(#[from] tgx::Error),
+    /// An image that does not decode.
+    #[error("the image does not decode")]
+    Decode(#[from] image::ImageError),
+    /// An image that is neither PNG nor JPEG.
+    #[error("neither PNG nor JPEG")]
+    UnknownImageKind,
+    /// The WebP encoder refused the image.
+    #[error("WebP encoding failed: {0}")]
+    WebP(String),
+    /// A re-encoding that failed, with the file it was for.
+    #[error("{file} could not be re-encoded")]
+    Reencode {
+        file: String,
+        #[source]
+        source: Box<Error>,
+    },
+    /// A blocking task of the cache that did not finish.
+    #[error("a task of the CDN cache failed")]
+    Task(#[from] tokio::task::JoinError),
+    /// The storage the files are kept in failed.
+    #[error("the CDN storage failed")]
+    Storage(#[from] StorageError),
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -193,13 +202,11 @@ impl DiskUsage {
         total
     }
 
-    async fn ready(&self) -> Result<(), Fail> {
+    async fn ready(&self) -> Result<(), Error> {
         self.scanned
             .get_or_try_init(|| async {
                 let roots = self.roots.clone();
-                let bytes = tokio::task::spawn_blocking(move || Self::scan(&roots))
-                    .await
-                    .map_err(|err| Fail::Internal(err.to_string()))?;
+                let bytes = tokio::task::spawn_blocking(move || Self::scan(&roots)).await?;
                 self.used.fetch_add(bytes, Ordering::Relaxed);
                 Ok(())
             })
@@ -208,17 +215,17 @@ impl DiskUsage {
     }
 
     /// Refuses before a download when the folder has no room left at all.
-    async fn check_room(&self) -> Result<(), Fail> {
+    async fn check_room(&self) -> Result<(), Error> {
         self.ready().await?;
         if self.used.load(Ordering::Relaxed) >= self.max {
             tracing::warn!(max = self.max, "CDN cache full, download refused");
-            return Err(Fail::Full);
+            return Err(Error::Full);
         }
         Ok(())
     }
 
     /// Claims `bytes` of the quota, or refuses.
-    async fn reserve(&self, bytes: u64) -> Result<(), Fail> {
+    async fn reserve(&self, bytes: u64) -> Result<(), Error> {
         self.ready().await?;
         self.used
             .try_update(Ordering::Relaxed, Ordering::Relaxed, |used| {
@@ -227,7 +234,7 @@ impl DiskUsage {
             .map(|_| ())
             .map_err(|_| {
                 tracing::warn!(max = self.max, bytes, "CDN cache full, file not stored");
-                Fail::Full
+                Error::Full
             })
     }
 
@@ -236,7 +243,7 @@ impl DiskUsage {
     }
 }
 
-type Flight = Arc<OnceCell<Result<Bytes, Fail>>>;
+type Flight = Arc<OnceCell<Result<Bytes, Arc<Error>>>>;
 
 /// What every clone of an [`Upstream`] shares.
 #[derive(Debug)]
@@ -313,9 +320,9 @@ impl Upstream {
     /// The outcome of `produce`, run once for all the concurrent calls with
     /// the same `key`. A waiter whose request is dropped hands the work to
     /// another; the last one out clears the flight.
-    async fn single_flight<F>(&self, key: String, produce: F) -> Result<Bytes, Fail>
+    async fn single_flight<F>(&self, key: String, produce: F) -> Result<Bytes, Arc<Error>>
     where
-        F: Future<Output = Result<Bytes, Fail>>,
+        F: Future<Output = Result<Bytes, Error>>,
     {
         let flight = locked(&self.shared.flights)
             .entry(key.clone())
@@ -326,7 +333,11 @@ impl Upstream {
             key,
             flight,
         };
-        guard.flight.get_or_init(|| produce).await.clone()
+        guard
+            .flight
+            .get_or_init(|| async { produce.await.map_err(Arc::new) })
+            .await
+            .clone()
     }
 }
 
@@ -334,9 +345,14 @@ impl Upstream {
 /// for one missing file share a single download.
 ///
 /// # Errors
-/// `NotFound` when Bungie has no such file, a 502 when Bungie fails, a 503
-/// when the cache is full, or a storage error.
-pub async fn fetch(storage: &Storage, upstream: &Upstream, path: &CdnPath) -> Result<Bytes> {
+/// [`Error::NotFound`] when Bungie has no such file, [`Error::Unavailable`]
+/// when Bungie fails, [`Error::Full`] when the cache is full, or a storage
+/// error.
+pub async fn fetch(
+    storage: &Storage,
+    upstream: &Upstream,
+    path: &CdnPath,
+) -> Result<Bytes, Arc<Error>> {
     let key = path.key();
     if let Some(bytes) = stored(storage, &key).await? {
         return Ok(bytes);
@@ -350,7 +366,7 @@ pub async fn fetch(storage: &Storage, upstream: &Upstream, path: &CdnPath) -> Re
         store(storage, upstream, path.file(), &key, &bytes).await?;
         Ok(bytes)
     };
-    Ok(upstream.single_flight(key.clone(), produce).await?)
+    upstream.single_flight(key.clone(), produce).await
 }
 
 /// The file at `path` as the site serves it: texture containers and icons
@@ -360,10 +376,14 @@ pub async fn fetch(storage: &Storage, upstream: &Upstream, path: &CdnPath) -> Re
 /// and not kept.
 ///
 /// # Errors
-/// Those of [`fetch`], or an internal error when an image cannot be
+/// Those of [`fetch`], or [`Error::Reencode`] when an image cannot be
 /// re-encoded.
-pub async fn serve(storage: &Storage, upstream: &Upstream, path: &CdnPath) -> Result<Bytes> {
-    let convert: fn(&[u8]) -> std::result::Result<Vec<u8>, CompactError> = match path.folder() {
+pub async fn serve(
+    storage: &Storage,
+    upstream: &Upstream,
+    path: &CdnPath,
+) -> Result<Bytes, Arc<Error>> {
+    let convert: fn(&[u8]) -> Result<Vec<u8>, Error> = match path.folder() {
         TEXTURES => compact_textures,
         ICONS => webp,
         _ => return fetch(storage, upstream, path).await,
@@ -381,17 +401,19 @@ pub async fn serve(storage: &Storage, upstream: &Upstream, path: &CdnPath) -> Re
             None => download(upstream, path).await?,
         };
         let converted = tokio::task::spawn_blocking(move || convert(&original))
-            .await
-            .map_err(|e| Fail::Internal(e.to_string()))?
+            .await?
             .map_err(|err| {
                 tracing::error!(file = %path.file(), error = %err, "WebP re-encoding failed");
-                Fail::Internal(format!("{}: {err}", path.file()))
+                Error::Reencode {
+                    file: path.file().to_owned(),
+                    source: Box::new(err),
+                }
             })?;
         let bytes = Bytes::from(converted);
         store(storage, upstream, path.file(), &key, &bytes).await?;
         Ok(bytes)
     };
-    Ok(upstream.single_flight(key.clone(), produce).await?)
+    upstream.single_flight(key.clone(), produce).await
 }
 
 /// Puts the file at `path` in storage as [`serve`] gives it, unless it is
@@ -399,8 +421,16 @@ pub async fn serve(storage: &Storage, upstream: &Upstream, path: &CdnPath) -> Re
 ///
 /// # Errors
 /// Those of [`serve`].
-pub async fn warm(storage: &Storage, upstream: &Upstream, path: &CdnPath) -> Result<bool> {
-    if storage.exists(Path::new(&served_key(path))).await? {
+pub async fn warm(
+    storage: &Storage,
+    upstream: &Upstream,
+    path: &CdnPath,
+) -> Result<bool, Arc<Error>> {
+    if storage
+        .exists(Path::new(&served_key(path)))
+        .await
+        .map_err(Error::from)?
+    {
         return Ok(false);
     }
     serve(storage, upstream, path).await?;
@@ -429,7 +459,12 @@ pub async fn warm_all(storage: &Storage, upstream: &Upstream, paths: Vec<CdnPath
             Ok(false) => {}
             Err(err) => {
                 failed += 1;
-                tracing::warn!(file = %path, %err, "could not cache");
+                tracing::warn!(
+                    file = %path,
+                    %err,
+                    cause = ?std::error::Error::source(&*err),
+                    "could not cache"
+                );
             }
         }
         if done % REPORT_EVERY == 0 || done == total {
@@ -446,7 +481,7 @@ pub async fn warm_all(storage: &Storage, upstream: &Upstream, paths: Vec<CdnPath
 }
 
 /// The stored file under `key`, if any.
-async fn stored(storage: &Storage, key: &str) -> Result<Option<Bytes>> {
+async fn stored(storage: &Storage, key: &str) -> Result<Option<Bytes>, Error> {
     let key = Path::new(key);
     if !storage.exists(key).await? {
         return Ok(None);
@@ -465,7 +500,7 @@ async fn store(
     file: &str,
     key: &str,
     bytes: &Bytes,
-) -> Result<(), Fail> {
+) -> Result<(), Error> {
     let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
     let usage = &upstream.shared.usage;
     usage.reserve(size).await?;
@@ -479,32 +514,19 @@ async fn store(
     .await;
     if let Err(err) = written {
         usage.release(size);
-        return Err(Fail::Internal(err.to_string()));
+        return Err(err.into());
     }
     Ok(())
 }
 
-/// Why an image could not be re-encoded.
-#[derive(Debug, thiserror::Error)]
-pub enum CompactError {
-    #[error(transparent)]
-    Container(#[from] tgx::Error),
-    #[error(transparent)]
-    Decode(#[from] image::ImageError),
-    #[error("neither PNG nor JPEG")]
-    Unknown,
-    #[error("WebP encoding failed: {0}")]
-    WebP(String),
-}
-
 /// The container with each of its images as WebP ([`webp`]).
-fn compact_textures(bytes: &[u8]) -> std::result::Result<Vec<u8>, CompactError> {
+fn compact_textures(bytes: &[u8]) -> Result<Vec<u8>, Error> {
     let container = tgx::Container::parse(bytes)?;
     let encoded = container
         .files()
         .iter()
         .map(|file| webp(file.data))
-        .collect::<std::result::Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<_>, Error>>()?;
     let files = container
         .files()
         .iter()
@@ -527,8 +549,8 @@ const JPEG_SIGNATURE: &[u8] = b"\xff\xd8\xff";
 ///
 /// # Errors
 /// An image that is neither PNG nor JPEG, or does not decode.
-pub fn webp(image: &[u8]) -> std::result::Result<Vec<u8>, CompactError> {
-    let mut config = webp::WebPConfig::new().map_err(|()| CompactError::WebP("config".into()))?;
+pub fn webp(image: &[u8]) -> Result<Vec<u8>, Error> {
+    let mut config = webp::WebPConfig::new().map_err(|()| Error::WebP("config".into()))?;
     let encoded = if image.starts_with(PNG_SIGNATURE) {
         let pixels =
             image::load_from_memory_with_format(image, image::ImageFormat::Png)?.into_rgba8();
@@ -549,32 +571,30 @@ pub fn webp(image: &[u8]) -> std::result::Result<Vec<u8>, CompactError> {
         webp::Encoder::from_rgb(pixels.as_raw(), pixels.width(), pixels.height())
             .encode_advanced(&config)
     } else {
-        return Err(CompactError::Unknown);
+        return Err(Error::UnknownImageKind);
     };
-    Ok(encoded
-        .map_err(|e| CompactError::WebP(format!("{e:?}")))?
-        .to_vec())
+    Ok(encoded.map_err(|e| Error::WebP(format!("{e:?}")))?.to_vec())
 }
 
 /// Downloads the file from Bungie, streamed and aborted past the size cap.
 /// A path Bungie answered 404 to lately is not asked for again.
-async fn download(upstream: &Upstream, path: &CdnPath) -> Result<Bytes, Fail> {
+async fn download(upstream: &Upstream, path: &CdnPath) -> Result<Bytes, Error> {
     let shared = &upstream.shared;
     let key = path.key();
     if locked(&shared.missing).contains(&key, Instant::now()) {
-        return Err(Fail::NotFound);
+        return Err(Error::NotFound);
     }
     shared.usage.check_room().await?;
     let _slot = shared
         .downloads
         .acquire()
         .await
-        .map_err(|_| Fail::Unavailable)?;
+        .map_err(|_| Error::Closed)?;
 
     let url = format!("{}/{key}", upstream.base_url);
     let unavailable = |err: reqwest::Error| {
         tracing::warn!(%url, error = %err, "CDN download failed");
-        Fail::Unavailable
+        Error::Unavailable(Arc::new(err))
     };
     let response = upstream
         .client
@@ -584,12 +604,12 @@ async fn download(upstream: &Upstream, path: &CdnPath) -> Result<Bytes, Fail> {
         .map_err(unavailable)?;
     if response.status() == StatusCode::NOT_FOUND {
         locked(&shared.missing).insert(key, Instant::now());
-        return Err(Fail::NotFound);
+        return Err(Error::NotFound);
     }
     let mut response = response.error_for_status().map_err(unavailable)?;
     let too_large = || {
         tracing::warn!(%url, max = shared.max_file_bytes, "CDN file too large, download aborted");
-        Fail::Unavailable
+        Error::TooLarge
     };
     if response
         .content_length()
@@ -631,5 +651,52 @@ mod tests {
         assert!(missing.contains("c", start + Duration::from_secs(11)));
         assert!(!missing.contains("c", start + Duration::from_secs(12)));
         assert!(missing.keys.is_empty() && missing.order.is_empty());
+    }
+
+    fn upstream() -> Upstream {
+        let cache: CdnCache =
+            serde_json::from_value(serde_json::json!({ "dir": "unused" })).expect("cache settings");
+        Upstream::new("http://bungie.test", &cache)
+    }
+
+    #[tokio::test]
+    async fn the_waiters_of_one_flight_share_one_error() {
+        let upstream = upstream();
+        let failing = || async {
+            // Lets the second waiter join before the outcome is there.
+            tokio::task::yield_now().await;
+            Err::<Bytes, _>(Error::Full)
+        };
+        let (first, second) = tokio::join!(
+            upstream.single_flight("file".to_owned(), failing()),
+            upstream.single_flight("file".to_owned(), failing()),
+        );
+        let (first, second) = (first.expect_err("full"), second.expect_err("full"));
+        assert!(matches!(*first, Error::Full));
+        assert!(Arc::ptr_eq(&first, &second));
+    }
+
+    #[test]
+    fn a_reencoding_names_its_file_and_keeps_the_cause() {
+        use std::error::Error as _;
+
+        let err = Error::Reencode {
+            file: "texture.png".to_owned(),
+            source: Box::new(Error::UnknownImageKind),
+        };
+        assert_eq!(err.to_string(), "texture.png could not be re-encoded");
+        assert_eq!(
+            err.source().map(ToString::to_string).as_deref(),
+            Some("neither PNG nor JPEG")
+        );
+    }
+
+    #[test]
+    fn webp_refuses_an_image_of_another_kind() {
+        assert!(matches!(webp(b"GIF89a"), Err(Error::UnknownImageKind)));
+        assert!(matches!(
+            webp(b"\x89PNG\r\n\x1a\nnot a png"),
+            Err(Error::Decode(_))
+        ));
     }
 }
