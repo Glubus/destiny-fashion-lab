@@ -1,9 +1,5 @@
 use std::collections::BTreeMap;
 
-use app_core::{
-    link,
-    outfit::{Body, Class, Payload, Piece, Slot},
-};
 use loco_rs::testing::prelude::*;
 use sea_orm::{EntityTrait, PaginatorTrait};
 use serde_json::{Value, json};
@@ -11,6 +7,10 @@ use serial_test::serial;
 use server::{
     app::App,
     models::{outfits, saved_outfits},
+};
+use state::{
+    link,
+    outfit::{Body, Class, Payload, Piece, Slot},
 };
 
 use super::saved::{cookie, create_as, sign_in};

@@ -108,7 +108,7 @@ impl MyOutfitSummary {
     }
 }
 
-impl From<OutfitSummary> for app_core::api::GalleryEntry {
+impl From<OutfitSummary> for state::api::GalleryEntry {
     fn from(outfit: OutfitSummary) -> Self {
         Self {
             code: outfit.code,
@@ -124,12 +124,12 @@ impl From<OutfitSummary> for app_core::api::GalleryEntry {
             look: outfit
                 .look
                 .into_iter()
-                .map(|piece| app_core::api::Piece {
+                .map(|piece| state::api::Piece {
                     name: piece.name,
                     icon: piece.icon,
                     hash: piece.hash,
                     gone: piece.gone,
-                    shader: piece.shader.map(|shader| app_core::api::Swatch {
+                    shader: piece.shader.map(|shader| state::api::Swatch {
                         name: shader.name,
                         icon: shader.icon,
                         hash: Some(shader.hash),
@@ -141,9 +141,9 @@ impl From<OutfitSummary> for app_core::api::GalleryEntry {
 }
 
 /// The gallery view the server-rendered page asks for, as a listing filter.
-impl From<app_core::api::GalleryQuery> for outfits::Filter {
-    fn from(query: app_core::api::GalleryQuery) -> Self {
-        use app_core::{api::GallerySort, outfit::Class};
+impl From<state::api::GalleryQuery> for outfits::Filter {
+    fn from(query: state::api::GalleryQuery) -> Self {
+        use state::{api::GallerySort, outfit::Class};
 
         use crate::models::items;
 
@@ -197,8 +197,8 @@ impl OutfitSummary {
 /// The outfit as the editor reads it during server rendering; `None` when
 /// the stored payload does not match the editor's format.
 #[must_use]
-pub fn shared_outfit(outfit: outfits::Model) -> Option<app_core::outfit::SharedOutfit> {
-    Some(app_core::outfit::SharedOutfit {
+pub fn shared_outfit(outfit: outfits::Model) -> Option<state::outfit::SharedOutfit> {
+    Some(state::outfit::SharedOutfit {
         image: image_path(&outfit),
         payload: serde_json::from_value(outfit.payload).ok()?,
         code: outfit.code,
@@ -247,7 +247,7 @@ mod tests {
             "animation": "wave",
         });
         let server: Payload = serde_json::from_value(stored.clone()).expect("server reads");
-        let editor: app_core::outfit::Payload =
+        let editor: state::outfit::Payload =
             serde_json::from_value(stored.clone()).expect("editor reads");
         assert_eq!(
             serde_json::to_value(&server).expect("server writes"),

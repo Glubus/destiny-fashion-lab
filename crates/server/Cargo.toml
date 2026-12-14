@@ -33,7 +33,7 @@ thiserror = "2"
 base64 = "0.22"
 imagesize = "0.15"
 app = { path = "../app", features = ["ssr"] }
-app-core = { path = "../app-core", features = ["ssr"] }
+state = { path = "../state", features = ["ssr"] }
 leptos = { workspace = true, features = ["ssr"] }
 leptos_axum.workspace = true
 sha2 = "0.10"

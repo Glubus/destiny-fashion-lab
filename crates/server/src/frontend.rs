@@ -7,10 +7,6 @@ use std::{
     sync::Arc,
 };
 
-use app_core::api::{
-    GalleryEntry, GalleryPage, GalleryQuery, GallerySource, LookSource, OutfitSource, PublicUrl,
-    SessionHint,
-};
 use axum::{
     Router,
     extract::ConnectInfo,
@@ -19,6 +15,10 @@ use axum::{
 use leptos::prelude::{LeptosOptions, provide_context, use_context};
 use leptos_axum::{LeptosRoutes, generate_route_list};
 use loco_rs::prelude::*;
+use state::api::{
+    GalleryEntry, GalleryPage, GalleryQuery, GallerySource, LookSource, OutfitSource, PublicUrl,
+    SessionHint,
+};
 use tower_http::{services::ServeDir, set_header::SetResponseHeader};
 
 use crate::{
@@ -168,7 +168,7 @@ fn look_source(db: DatabaseConnection) -> LookSource {
     LookSource(Arc::new(move |link| {
         let db = db.clone();
         Box::pin(async move {
-            let payload = app_core::link::decode(&link)?;
+            let payload = state::link::decode(&link)?;
             // The server's own reading of the same JSON (the format is shared).
             let stored: outfits::Payload =
                 serde_json::from_value(serde_json::to_value(&payload).ok()?).ok()?;

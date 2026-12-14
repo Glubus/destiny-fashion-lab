@@ -50,7 +50,7 @@ struct ApiDoc;
 /// the editor's own table so that the two cannot drift apart.
 fn api_document() -> Document {
     let mut document = ApiDoc::openapi();
-    let ids = app_core::motion::Animation::ALL.map(app_core::motion::Animation::id);
+    let ids = state::motion::Animation::ALL.map(state::motion::Animation::id);
     let payload = document
         .components
         .as_mut()
@@ -110,7 +110,7 @@ mod tests {
     fn the_payload_lists_the_editors_animations() {
         let document = serde_json::to_value(api_document()).expect("document serializes");
         let animation = &document["components"]["schemas"]["Payload"]["properties"]["animation"];
-        let ids: Vec<_> = app_core::motion::Animation::ALL
+        let ids: Vec<_> = state::motion::Animation::ALL
             .iter()
             .map(|animation| animation.id())
             .collect();

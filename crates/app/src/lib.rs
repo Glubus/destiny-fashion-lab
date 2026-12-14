@@ -14,11 +14,11 @@ use leptos_router::{
     path,
 };
 
-use app_core::{account, outfit, owned, saved};
-use app_pages::{
+use pages::{
     Creator, EditorPage, Gallery, ImportToast, Landing, LoadoutsPage, Look, MyOutfitsPage, NavBar,
     NotFound, SITE_NAME, SavedPage, Shared,
 };
+use state::{account, outfit, owned, saved};
 /// Where the source code is published.
 const SOURCE_URL: &str = "https://github.com/Glubus/destiny-fashion-lab";
 

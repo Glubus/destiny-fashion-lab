@@ -159,7 +159,7 @@ impl Overview {
 /// The armor the editor shows in an empty slot of `class` (never saved):
 /// the editor's own table, so both always agree.
 fn default_armor(class: Class, slot: Slot) -> u32 {
-    use app_core::outfit::{Class as Shown, Slot as Place};
+    use state::outfit::{Class as Shown, Slot as Place};
     let class = match class {
         Class::Titan => Shown::Titan,
         Class::Hunter => Shown::Hunter,
@@ -194,7 +194,7 @@ fn weapon_shown(payload: &Payload) -> (u32, Option<u32>) {
     payload
         .weapon
         .as_ref()
-        .map_or((app_core::outfit::DEFAULT_WEAPON, None), |weapon| {
+        .map_or((state::outfit::DEFAULT_WEAPON, None), |weapon| {
             (weapon.item, weapon.shader)
         })
 }
@@ -440,7 +440,7 @@ mod tests {
         let catalog: HashMap<u32, Summary> = defaults
             .iter()
             .flatten()
-            .chain([&app_core::outfit::DEFAULT_WEAPON])
+            .chain([&state::outfit::DEFAULT_WEAPON])
             .map(|&hash| summary(i64::from(hash), "Default", None))
             .collect();
         let empty = payload(json!({ "v": 1, "class": "warlock", "body": "female" }));
@@ -453,7 +453,7 @@ mod tests {
         // A card leaves the weapon out; a loadout ends with the default one.
         assert_eq!(hashes(Weapon::Left), defaults);
         let mut held = defaults.clone();
-        held.push(Some(app_core::outfit::DEFAULT_WEAPON));
+        held.push(Some(state::outfit::DEFAULT_WEAPON));
         assert_eq!(hashes(Weapon::Shown), held);
     }
 }

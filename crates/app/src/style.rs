@@ -5,7 +5,7 @@
 
 use std::sync::LazyLock;
 
-/// The route shell's own sheet, then the pages' (`app_pages::SHEETS`), after
+/// The route shell's own sheet, then the pages' (`pages::SHEETS`), after
 /// the components': a later rule wins a tie.
 const SHELL: &str = include_str!("../style/shell.css");
 
@@ -27,7 +27,7 @@ pub static BUNDLE: LazyLock<Bundle> = LazyLock::new(|| {
     let mut css = String::from(glubus_ui::css::BASE);
     css.push('\n');
     css.push_str(&glubus_ui::css::stylesheet());
-    for sheet in std::iter::once(SHELL).chain(app_pages::SHEETS) {
+    for sheet in std::iter::once(SHELL).chain(pages::SHEETS) {
         css.push('\n');
         css.push_str(sheet);
     }
