@@ -51,6 +51,27 @@ pub fn EditorView(
     // The phone layout has no folded columns.
     #[cfg(feature = "hydrate")]
     Effect::new(move |_| unfold_on_phones([left, right]));
+    // The names and icons of what the cards show come from the catalog, not
+    // from the stage, which cannot run in every browser: an outfit imported
+    // or loaded after the first render is named the same way.
+    #[cfg(feature = "hydrate")]
+    Effect::new(move |_| {
+        for hash in editor.shown() {
+            if editor
+                .labels
+                .with_untracked(|labels| labels.contains_key(&hash))
+            {
+                continue;
+            }
+            leptos::task::spawn_local(async move {
+                if let Ok((label, _)) = state::api::item(hash).await {
+                    editor.labels.update(|labels| {
+                        labels.insert(hash, label);
+                    });
+                }
+            });
+        }
+    });
     let open_slot = Memo::new(move |_| editor.picker.get().map(|target| target.slot));
     let side_names = PanelTab::SIDE
         .map(|choice| choice.label().to_owned())

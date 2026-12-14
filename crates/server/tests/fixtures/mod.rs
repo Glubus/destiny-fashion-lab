@@ -4,7 +4,7 @@ use catalog::{
     items::{Entry, Kind, Placement, Slot},
     manifest_imports::{self, ModelExt as _},
 };
-use dfl_types::guardian::Class;
+use dfl_types::{guardian::Class, outfit};
 use sea_orm::DatabaseConnection;
 use serde_json::json;
 
@@ -106,6 +106,50 @@ pub async fn seed_catalog(db: &DatabaseConnection) {
     manifest_imports::Model::import(db, "fixture", entries)
         .await
         .expect("fixture catalog imports");
+}
+
+/// What the default weapon is called in `seed_default_outfit`.
+pub const DEFAULT_WEAPON_NAME: &str = "Default weapon";
+
+/// What `seed_default_outfit` calls the piece the editor shows in an empty
+/// `slot` of `class`.
+pub fn default_piece_name(class: outfit::Class, slot: outfit::Slot) -> String {
+    format!("Default {} {}", class.as_str(), slot.label())
+}
+
+/// The pieces the editor shows in an empty slot, for every class, and its
+/// weapon: what a visitor sees before choosing anything. Named after the
+/// class and the slot, so a hash shown where a name belongs is a lookup that
+/// failed.
+pub async fn seed_default_outfit(db: &DatabaseConnection) {
+    let mut entries = vec![entry(
+        outfit::DEFAULT_WEAPON,
+        DEFAULT_WEAPON_NAME,
+        Kind::Weapon,
+        None,
+        None,
+        true,
+    )];
+    for wearer in outfit::Class::ALL {
+        let class = match wearer {
+            outfit::Class::Titan => Class::Titan,
+            outfit::Class::Hunter => Class::Hunter,
+            outfit::Class::Warlock => Class::Warlock,
+        };
+        for (place, slot) in outfit::Slot::ALL.into_iter().zip(Slot::ALL) {
+            entries.push(entry(
+                wearer.default_armor(place),
+                &default_piece_name(wearer, place),
+                Kind::Armor,
+                Some(class),
+                Some(slot),
+                false,
+            ));
+        }
+    }
+    manifest_imports::Model::import(db, "fixture-default-outfit", entries)
+        .await
+        .expect("default outfit imports");
 }
 
 /// Adds a reissue of the titan gauntlets (`REISSUED_ARMS`, season 1, so it

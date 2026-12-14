@@ -5951,6 +5951,7 @@ dependencies = [
  "glubus-ui",
  "js-sys",
  "leptos",
+ "send_wrapper",
  "serde",
  "serde_json",
  "server-fns",

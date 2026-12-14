@@ -29,7 +29,7 @@ use super::{
 };
 use crate::fixtures::{
     SHADER, TITAN_ARMS, TITAN_ARMS_ORNAMENT, TITAN_EXOTIC_HELMET, TITAN_EXOTIC_HELMET_ORNAMENT,
-    TITAN_HELMET, seed_catalog, webp,
+    TITAN_HELMET, seed_catalog, seed_default_outfit, webp,
 };
 
 /// `GET /rpc/<name>` with `args` in the query as the browser writes them.
@@ -237,6 +237,46 @@ async fn every_read_gives_what_its_rest_route_gives() {
     let overview: Value =
         same_answer(&site, "loadouts_overview", &json!({}), "/api/me/loadouts").await;
     assert_eq!(overview["characters"].as_array().map(Vec::len), Some(2));
+}
+
+/// What the editor asks for first: the name and icon of each piece it shows
+/// in an empty slot, for every class, and of its weapon. The answer is the
+/// catalog's and nothing else's: a server with no Bungie credentials gives
+/// it, calls Bungie for none of it, and both doors say the same.
+#[tokio::test]
+#[serial]
+async fn the_editors_default_pieces_are_named_from_the_catalog_without_bungie() {
+    use dfl_types::outfit::{Class, DEFAULT_WEAPON, Slot};
+
+    let site = site(false).await;
+    seed_default_outfit(&site.ctx.db).await;
+    let hashes: Vec<u32> = Class::ALL
+        .into_iter()
+        .flat_map(|class| Slot::ALL.map(|slot| class.default_armor(slot)))
+        .chain([DEFAULT_WEAPON])
+        .collect();
+    assert_eq!(hashes.len(), 16);
+
+    for hash in hashes {
+        let by_rpc = read(&site, "item", &json!({ "hash": hash })).await;
+        assert_eq!(by_rpc.status_code(), 200, "{hash}: {}", by_rpc.text());
+        let item: ItemResponse = by_rpc.json();
+        let label = item.label();
+        assert!(label.name.starts_with("Default "), "{hash}: {label:?}");
+        assert_eq!(label.icon, Some(format!("/icons/{hash}.jpg")), "{hash}");
+        assert!(
+            item.asset["gear"].is_array(),
+            "{hash}: what the viewer loads"
+        );
+        assert!(!item.dye_channels().is_empty(), "{hash}");
+
+        let by_rest = site.server.get(&format!("/api/items/{hash}")).await;
+        assert_eq!(by_rest.json::<ItemResponse>(), item, "{hash}");
+    }
+    assert!(
+        site.fake.calls.lock().expect("calls").is_empty(),
+        "an item is read from the catalog, not from Bungie"
+    );
 }
 
 #[tokio::test]

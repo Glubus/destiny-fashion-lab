@@ -1,11 +1,12 @@
 use super::panel::{PanelTab, PickerTarget};
 use dfl_types::motion::Animation;
 use dfl_types::outfit::{
-    Body, Class, Kind, Label, Payload, Piece, Slot, SlotPick, WeaponPick, WeaponPiece,
+    Body, Class, DEFAULT_WEAPON, Kind, Label, Payload, Piece, Slot, SlotPick, WeaponPick,
+    WeaponPiece,
 };
 use dfl_types::pose::{JointId, PoseAngles, Preset};
 use leptos::prelude::*;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 /// The editor on screen, if any, for what lives outside it (the navigation
 /// bar's character import). Provided by `App`; `EditorView` fills it.
@@ -227,6 +228,24 @@ impl Editor {
             .then(|| PoseAngles::preset(Preset::SHOWCASE))
     }
 
+    /// Every item the slot cards and tiles name or draw: each slot's piece
+    /// (the class's default while the slot is empty), ornament and shader,
+    /// the weapon (the default one while it is unset) and its shader.
+    #[must_use]
+    pub fn shown(&self) -> BTreeSet<u32> {
+        let class = self.class.get();
+        let weapon = self.weapon.get();
+        let mut shown = BTreeSet::from([weapon.item.unwrap_or(DEFAULT_WEAPON)]);
+        shown.extend(weapon.shader);
+        for slot in Slot::ALL {
+            let pick = self.slot(slot).get();
+            shown.insert(pick.item.unwrap_or_else(|| class.default_armor(slot)));
+            shown.extend(pick.ornament);
+            shown.extend(pick.shader);
+        }
+        shown
+    }
+
     /// The name of `hash`, or its number until it is known.
     #[must_use]
     pub fn label(&self, hash: u32) -> String {
@@ -308,6 +327,43 @@ mod tests {
                 Some(PoseAngles::preset(Preset::CrossedLegs))
             );
             assert_eq!(editor.preview_pose(), None);
+        });
+    }
+
+    #[test]
+    fn shown_lists_the_defaults_and_what_dresses_them() {
+        Owner::new().with(|| {
+            let editor = Editor::new(None);
+            let defaults = |class: Class| -> BTreeSet<u32> {
+                Slot::ALL
+                    .into_iter()
+                    .map(|slot| class.default_armor(slot))
+                    .chain([DEFAULT_WEAPON])
+                    .collect()
+            };
+            assert_eq!(editor.shown(), defaults(Class::Titan));
+
+            editor.class.set(Class::Hunter);
+            assert_eq!(editor.shown(), defaults(Class::Hunter));
+
+            // An ornament shows beside its piece, a shader beside both.
+            editor.choose(
+                PickerTarget {
+                    slot: Some(Slot::Helmet),
+                    kind: Kind::Ornament,
+                },
+                Some(2001),
+            );
+            editor.choose(
+                PickerTarget {
+                    slot: None,
+                    kind: Kind::Shader,
+                },
+                Some(3001),
+            );
+            let mut expected = defaults(Class::Hunter);
+            expected.extend([2001, 3001]);
+            assert_eq!(editor.shown(), expected);
         });
     }
 

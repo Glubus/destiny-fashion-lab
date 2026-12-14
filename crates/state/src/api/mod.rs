@@ -20,11 +20,41 @@ pub use self::{
 pub use dfl_types::gallery::{GalleryEntry, GalleryPage, GalleryQuery, GallerySort, Piece, Swatch};
 
 use crate::{
-    outfit::{Payload, SharedOutfit},
+    outfit::{Label, Payload, SharedOutfit},
     text::{Action, explain},
 };
 use dfl_types::{account::Imported, loadouts::LoadoutsStatus};
 use leptos::prelude::Resource;
+use std::collections::BTreeSet;
+
+/// The names and icons of `hashes`, for the page that shows them. The
+/// catalog answers, never the 3D stage: a page names its items before the
+/// stage starts, or when it cannot. What the catalog does not know is left
+/// out.
+pub async fn labels(hashes: BTreeSet<u32>) -> Vec<(u32, Label)> {
+    futures_util::future::join_all(
+        hashes
+            .into_iter()
+            .map(|hash| async move { label_of(hash).await.map(|label| (hash, label)) }),
+    )
+    .await
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+async fn label_of(hash: u32) -> Option<Label> {
+    // The browser shares its answers with the stage, which wants the same
+    // items. Its futures stay on the one thread there is; a resource wants
+    // them `Send`.
+    #[cfg(all(feature = "hydrate", not(feature = "ssr")))]
+    let found = send_wrapper::SendWrapper::new(item(hash))
+        .await
+        .map(|(label, _)| label);
+    #[cfg(not(all(feature = "hydrate", not(feature = "ssr"))))]
+    let found = server_fns::item(hash).await.map(|found| found.label());
+    found.ok()
+}
 
 /// A saved outfit for the page that shows it. A server render counts a view
 /// (once per visitor and hour); the browser reads it without counting.

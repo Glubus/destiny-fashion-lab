@@ -7,8 +7,23 @@ use crate::{
     text::{Action, explain},
 };
 use dfl_types::{error::ErrorCode, outfit::NewOutfit, wear::Event};
-use futures_util::StreamExt as _;
+use futures_util::{
+    FutureExt as _, StreamExt as _,
+    future::{LocalBoxFuture, Shared},
+};
 use server_fns::FnError;
+use std::{cell::RefCell, collections::HashMap};
+
+type Found = Result<(Label, viewer::CatalogItem), FnError>;
+
+thread_local! {
+    /// The requests for items, by hash: whoever asks for one already asked
+    /// for gets its answer, in flight or done. The editor's cards and the
+    /// stage want the same few items when a page opens. A failed request is
+    /// forgotten, so that the next ask makes it again.
+    static ITEMS: RefCell<HashMap<u32, Shared<LocalBoxFuture<'static, Found>>>> =
+        RefCell::new(HashMap::new());
+}
 
 /// The address bar's origin, without a trailing slash.
 pub fn origin() -> String {
@@ -22,7 +37,21 @@ pub fn origin() -> String {
 /// # Errors
 /// What [`server_fns::item`] fails with, or `Decode` for an asset the viewer
 /// does not know.
-pub async fn item(hash: u32) -> Result<(Label, viewer::CatalogItem), FnError> {
+pub async fn item(hash: u32) -> Found {
+    let asked = ITEMS.with_borrow_mut(|items| {
+        items
+            .entry(hash)
+            .or_insert_with(|| ask(hash).boxed_local().shared())
+            .clone()
+    });
+    let found = asked.await;
+    if found.is_err() {
+        ITEMS.with_borrow_mut(|items| items.remove(&hash));
+    }
+    found
+}
+
+async fn ask(hash: u32) -> Found {
     let found = server_fns::item(hash).await?;
     let asset = serde_json::from_value(found.asset.clone())
         .map_err(|error| FnError::Decode(error.to_string()))?;

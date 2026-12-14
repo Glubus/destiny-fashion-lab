@@ -7,12 +7,15 @@ use serial_test::serial;
 use server::app::App;
 use state::{
     link,
-    outfit::{Body, Class, Payload, Piece, Slot},
+    outfit::{Body, Class, DEFAULT_WEAPON, Payload, Piece, Slot},
 };
 use wardrobe::{outfits, saved_outfits};
 
 use super::saved::{cookie, create_as, sign_in};
-use crate::fixtures::{HUNTER_HELMET, SHADER, TITAN_HELMET, seed_catalog};
+use crate::fixtures::{
+    DEFAULT_WEAPON_NAME, HUNTER_HELMET, SHADER, TITAN_HELMET, default_piece_name, seed_catalog,
+    seed_default_outfit,
+};
 
 fn titan_with_helmet(item: u32) -> Payload {
     Payload {
@@ -56,6 +59,40 @@ async fn renders_the_editor() {
         assert!(html.contains("<canvas"), "{html}");
         assert!(html.contains("/pkg/destiny-fashion-lab.js"), "{html}");
         assert!(html.contains("Class Item"), "{html}");
+    })
+    .await;
+}
+
+/// The editor opens on the class's default pieces. Their names and icons
+/// are in the first HTML, from the catalog alone: a visitor whose browser
+/// cannot run the 3D stage, which used to be what named them, still reads
+/// what the guardian wears.
+#[tokio::test]
+#[serial]
+async fn the_editors_first_html_names_what_the_guardian_wears() {
+    request::<App, _, _>(|request, ctx| async move {
+        seed_default_outfit(&ctx.db).await;
+
+        for (address, class) in [
+            ("/editor", Class::Titan),
+            ("/editor?class=hunter", Class::Hunter),
+        ] {
+            let page = request.get(address).await;
+            page.assert_status_ok();
+            let html = page.text();
+            for slot in Slot::ALL {
+                let name = default_piece_name(class, slot);
+                assert!(html.contains(&name), "{address}: {name}\n{html}");
+                let hash = class.default_armor(slot);
+                assert!(
+                    html.contains(&format!("/icons/{hash}.jpg")),
+                    "{address}: icon of {hash}\n{html}"
+                );
+                assert!(!html.contains(&format!("#{hash}")), "{address}: {hash}");
+            }
+            assert!(html.contains(DEFAULT_WEAPON_NAME), "{address}\n{html}");
+            assert!(!html.contains(&format!("#{DEFAULT_WEAPON}")), "{address}");
+        }
     })
     .await;
 }

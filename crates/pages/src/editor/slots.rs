@@ -24,28 +24,6 @@ pub(super) fn ArmorCard(editor: Editor, place: Slot) -> impl IntoView {
     let dressed = Memo::new(move |_| chosen(editor, ornament).is_some());
     let name =
         Signal::derive(move || shown_name(editor, if dressed.get() { ornament } else { armor }));
-    // Under an ornament the stage loads the ornament's model, not the
-    // piece's, so it never learns the piece's name and icon: fetch them.
-    #[cfg(feature = "hydrate")]
-    Effect::new(move |_| {
-        let Some(hash) = chosen(editor, armor).filter(|_| chosen(editor, ornament).is_some())
-        else {
-            return;
-        };
-        if editor
-            .labels
-            .with_untracked(|labels| labels.contains_key(&hash))
-        {
-            return;
-        }
-        leptos::task::spawn_local(async move {
-            if let Ok((label, _)) = state::api::item(hash).await {
-                editor.labels.update(|labels| {
-                    labels.insert(hash, label);
-                });
-            }
-        });
-    });
     let active = Signal::derive(move || {
         editor
             .picker
