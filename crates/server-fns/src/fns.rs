@@ -11,12 +11,13 @@
 
 use dfl_types::{
     account::{self, Imported},
-    catalog::{CatalogPage, CatalogQuery, ItemResponse},
-    gallery::{GalleryPage, GalleryQuery},
+    catalog::{CatalogPage, ItemResponse},
+    gallery::GalleryPage,
     loadouts::Overview,
     my_outfits,
     outfit::{CreatedOutfit, NewOutfit, Payload, SharedOutfit},
     owned::Inventory,
+    query::{catalog::CatalogQuery, gallery::GalleryQuery},
 };
 use leptos::{
     prelude::server,
@@ -224,8 +225,8 @@ pub async fn wear(
 mod tests {
     use super::*;
     use dfl_types::{
-        gallery::GallerySort,
         outfit::{Class, Kind, Slot},
+        query::gallery::GallerySort,
     };
 
     /// What `GetUrl` does on both ends: `serde_qs` into the query, and back

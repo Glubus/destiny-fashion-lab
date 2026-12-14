@@ -7,13 +7,14 @@ use std::sync::Arc;
 
 use dfl_types::{
     account::{Imported, Me},
-    catalog::{CatalogPage, CatalogQuery, ItemResponse},
+    catalog::{CatalogPage, ItemResponse},
     error::ErrorCode,
-    gallery::{GalleryPage, GalleryQuery},
+    gallery::GalleryPage,
     loadouts::Overview,
     my_outfits::MyOutfitsPage,
     outfit::{Body, Class, CreatedOutfit, NewOutfit, Payload, SharedOutfit},
     owned::Inventory,
+    query::{catalog::CatalogQuery, gallery::GalleryQuery},
     wear::{Event, Status},
 };
 use futures_util::{StreamExt, stream, stream::BoxStream};

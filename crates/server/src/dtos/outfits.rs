@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 
 use super::common::Page;
 
-use dfl_types::{gallery, my_outfits};
+use dfl_types::{gallery, my_outfits, query};
 use wardrobe::{
     loadouts_overview::{LookPiece, LookSlot},
     outfits,
@@ -217,13 +217,13 @@ pub fn reread_input<T: serde::de::DeserializeOwned>(
 
 /// The gallery view the server-rendered page asks for, as a listing filter.
 #[must_use]
-pub fn gallery_filter(query: &gallery::GalleryQuery) -> outfits::Filter {
+pub fn gallery_filter(query: &query::gallery::GalleryQuery) -> outfits::Filter {
     use dfl_types::{guardian::Class as Stored, outfit::Class};
 
     outfits::Filter {
         sort: match query.sort {
-            gallery::GallerySort::Recent => outfits::Sort::Recent,
-            gallery::GallerySort::Popular => outfits::Sort::Popular,
+            query::gallery::GallerySort::Recent => outfits::Sort::Recent,
+            query::gallery::GallerySort::Popular => outfits::Sort::Popular,
         },
         class: query.class.map(|class| match class {
             Class::Titan => Stored::Titan,

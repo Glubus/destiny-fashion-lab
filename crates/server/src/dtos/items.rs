@@ -103,7 +103,7 @@ pub fn catalog_page(page: Page<CatalogItem>) -> CatalogPage {
 /// A 500 when the app's kind, class or slot has no counterpart: a fault of
 /// ours, they are the same words.
 pub fn catalog_filter(
-    query: &dfl_types::catalog::CatalogQuery,
+    query: &dfl_types::query::catalog::CatalogQuery,
 ) -> Result<items::Filter, crate::api_error::ApiError> {
     let mut filter = serde_json::json!({ "kind": query.kind.as_str() });
     if let Some((class, slot)) = query.per_slot() {

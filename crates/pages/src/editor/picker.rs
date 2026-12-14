@@ -1,4 +1,4 @@
-use dfl_types::catalog::CatalogQuery;
+use dfl_types::query::catalog::CatalogQuery;
 use glubus_ui::{
     Flyout, ItemResults, ItemTile, NoteKind, PageNote, Placeholder, SearchBox, Segmented, SlotNote,
     TileSize, Toggle,

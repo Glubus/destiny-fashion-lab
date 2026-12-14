@@ -14,4 +14,5 @@ pub mod my_outfits;
 pub mod outfit;
 pub mod owned;
 pub mod pose;
+pub mod query;
 pub mod wear;

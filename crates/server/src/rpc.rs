@@ -8,12 +8,13 @@ use async_trait::async_trait;
 use axum::http::request::Parts;
 use dfl_types::{
     account::{Imported, Me},
-    catalog::{CatalogPage, CatalogQuery, ItemResponse},
-    gallery::{GalleryPage, GalleryQuery},
+    catalog::{CatalogPage, ItemResponse},
+    gallery::GalleryPage,
     loadouts::Overview,
     my_outfits::MyOutfitsPage,
     outfit::{CreatedOutfit, NewOutfit, Payload, SharedOutfit},
     owned::Inventory,
+    query::{catalog::CatalogQuery, gallery::GalleryQuery},
     wear::Event,
 };
 use futures_util::{StreamExt as _, stream::BoxStream};
