@@ -6,7 +6,7 @@ use std::{
 };
 
 use axum::body::Bytes;
-use sea_orm::{ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement};
+use sea_orm::{Database, DatabaseConnection};
 use serde::Deserialize;
 
 use crate::{
@@ -307,25 +307,18 @@ impl Bungie {
         }
 
         let gear = Database::connect(read_only_sqlite_url(&db_path)).await?;
-        let rows = gear
-            .query_all_raw(Statement::from_string(
-                DbBackend::Sqlite,
-                "SELECT id, json FROM DestinyGearAssetsDefinition",
-            ))
-            .await;
+        let rows = queries::manifest_definitions::gear_assets(&gear).await;
         gear.close().await?;
 
         let mut entries = Vec::with_capacity(candidates.len());
         let mut buckets = Vec::new();
-        for row in rows? {
-            let id: i64 = row.try_get("", "id")?;
+        for (id, json) in rows? {
             // Ids are the item hashes stored as signed 32-bit integers:
             // truncating keeps the low 32 bits, which are the hash.
             let hash = id as u32;
             let Some((definition, placement)) = candidates.remove(&hash) else {
                 continue;
             };
-            let json: String = row.try_get("", "json")?;
             let asset: serde_json::Value = serde_json::from_str(&json)?;
             let bucket = definition.inventory.bucket_type_hash;
             if let Some(mut entry) = definition.into_entry(placement, asset) {

@@ -11,9 +11,7 @@ use std::sync::OnceLock;
 use bungie::{self, Tokens};
 use chrono::{Duration, Utc};
 use rand::Rng;
-use sea_orm::{
-    ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
-};
+use sea_orm::DatabaseConnection;
 use sha2::{Digest, Sha256};
 use tokio::sync::Mutex;
 
@@ -150,39 +148,26 @@ impl ModelExt for Model {
         tokens: &Tokens,
     ) -> Result<(Self, String), Error> {
         let now = Utc::now();
-        Entity::delete_many()
-            .filter(Column::RefreshExpiresAt.lt(now))
-            .exec(db)
-            .await?;
+        queries::sessions::delete_expired(db, now.into()).await?;
         let token = random_token(TOKEN_BYTES);
         let token_hash = hash(&token);
-        let session = ActiveModel {
-            access_token: ActiveValue::Set(seal(ACCESS_COLUMN, &token_hash, &tokens.access_token)?),
-            refresh_token: ActiveValue::Set(seal(
-                REFRESH_COLUMN,
-                &token_hash,
-                &tokens.refresh_token,
-            )?),
-            token_hash: ActiveValue::Set(token_hash),
-            account_id: ActiveValue::Set(account_id),
-            access_expires_at: ActiveValue::Set(
-                (now + Duration::seconds(tokens.expires_in)).into(),
-            ),
-            refresh_expires_at: ActiveValue::Set(
-                (now + Duration::seconds(tokens.refresh_expires_in)).into(),
-            ),
-            ..Default::default()
-        }
-        .insert(db)
+        let session = queries::sessions::insert(
+            db,
+            queries::sessions::New {
+                access_token: seal(ACCESS_COLUMN, &token_hash, &tokens.access_token)?,
+                refresh_token: seal(REFRESH_COLUMN, &token_hash, &tokens.refresh_token)?,
+                token_hash,
+                account_id,
+                access_expires_at: (now + Duration::seconds(tokens.expires_in)).into(),
+                refresh_expires_at: (now + Duration::seconds(tokens.refresh_expires_in)).into(),
+            },
+        )
         .await?;
         Ok((session, token))
     }
 
     async fn close(db: &DatabaseConnection, token: &str) -> Result<(), Error> {
-        Entity::delete_many()
-            .filter(Column::TokenHash.eq(hash(token)))
-            .exec(db)
-            .await?;
+        queries::sessions::delete_by_token_hash(db, &hash(token)).await?;
         Ok(())
     }
 
@@ -191,10 +176,7 @@ impl ModelExt for Model {
         client: &bungie::Client,
         token: &str,
     ) -> Result<Option<SignedIn>, Error> {
-        let found = Entity::find()
-            .filter(Column::TokenHash.eq(hash(token)))
-            .one(db)
-            .await?;
+        let found = queries::sessions::find_by_token_hash(db, &hash(token)).await?;
         let Some(mut session) = found else {
             return Ok(None);
         };
@@ -235,10 +217,7 @@ impl ModelExt for Model {
     }
 
     async fn account_id(db: &DatabaseConnection, token: &str) -> Result<Option<i64>, Error> {
-        let found = Entity::find()
-            .filter(Column::TokenHash.eq(hash(token)))
-            .one(db)
-            .await?;
+        let found = queries::sessions::find_by_token_hash(db, &hash(token)).await?;
         Ok(found
             .filter(|session| session.refresh_expires_at.to_utc() > Utc::now())
             .map(|session| session.account_id))
@@ -246,7 +225,7 @@ impl ModelExt for Model {
 }
 
 async fn end(session: &Model, db: &DatabaseConnection) -> Result<(), Error> {
-    Entity::delete_by_id(session.id).exec(db).await?;
+    queries::sessions::delete(db, session.id).await?;
     Ok(())
 }
 
@@ -258,7 +237,7 @@ async fn renewed(
     client: &bungie::Client,
 ) -> Result<Option<Model>, Error> {
     let _turn = REFRESH.lock().await;
-    let Some(current) = Entity::find_by_id(session.id).one(db).await? else {
+    let Some(current) = queries::sessions::find(db, session.id).await? else {
         return Ok(None);
     };
     if current.access_expires_at.to_utc() - ACCESS_MARGIN > Utc::now() {
@@ -274,14 +253,16 @@ async fn renewed(
             let now = Utc::now();
             let access = seal(ACCESS_COLUMN, &current.token_hash, &tokens.access_token)?;
             let refresh = seal(REFRESH_COLUMN, &current.token_hash, &tokens.refresh_token)?;
-            let mut renewed: ActiveModel = current.into();
-            renewed.access_token = ActiveValue::Set(access);
-            renewed.access_expires_at =
-                ActiveValue::Set((now + Duration::seconds(tokens.expires_in)).into());
-            renewed.refresh_token = ActiveValue::Set(refresh);
-            renewed.refresh_expires_at =
-                ActiveValue::Set((now + Duration::seconds(tokens.refresh_expires_in)).into());
-            Ok(Some(renewed.update(db).await?))
+            let renewed = queries::sessions::update_tokens(
+                db,
+                current.id,
+                access,
+                (now + Duration::seconds(tokens.expires_in)).into(),
+                refresh,
+                (now + Duration::seconds(tokens.refresh_expires_in)).into(),
+            )
+            .await?;
+            Ok(Some(renewed))
         }
         Err(err) if err.is_rejection() => {
             tracing::info!(%err, "Bungie refused a refresh token, ending the session");

@@ -28,6 +28,7 @@ dependencies = [
  "chrono",
  "entities",
  "hex",
+ "queries",
  "rand 0.9.5",
  "sea-orm",
  "serde",
@@ -6947,7 +6948,6 @@ dependencies = [
 name = "wardrobe"
 version = "0.1.0"
 dependencies = [
- "accounts",
  "axum",
  "base64 0.22.1",
  "bungie",
@@ -6957,6 +6957,7 @@ dependencies = [
  "entities",
  "imagesize",
  "loco-rs",
+ "queries",
  "rand 0.9.5",
  "sea-orm",
  "serde",

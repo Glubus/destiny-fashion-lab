@@ -8,7 +8,7 @@ pub mod sessions;
 pub use error::Error;
 pub use key::{TokenKey, TokenKeyError};
 
-use sea_orm::{ActiveValue, DatabaseConnection, EntityTrait, sea_query::OnConflict};
+use sea_orm::DatabaseConnection;
 
 use bungie::{DestinyMembership, Memberships};
 pub use entities::accounts::{ActiveModel, Column, Entity, Model};
@@ -47,32 +47,21 @@ impl ModelExt for Model {
         memberships: &Memberships,
     ) -> Result<Self, Error> {
         let destiny = memberships.destiny.as_ref();
-        let row = ActiveModel {
-            bungie_id: ActiveValue::Set(bungie_id.to_owned()),
-            display_name: ActiveValue::Set(memberships.display_name.clone()),
-            destiny_membership_type: ActiveValue::Set(
-                destiny.map(|m: &DestinyMembership| i64::from(m.membership_type)),
-            ),
-            destiny_membership_id: ActiveValue::Set(destiny.map(|m| m.membership_id.clone())),
-            updated_at: ActiveValue::Set(chrono::Utc::now().into()),
-            ..Default::default()
-        };
-        let upsert = OnConflict::column(Column::BungieId)
-            .update_columns([
-                Column::DisplayName,
-                Column::DestinyMembershipType,
-                Column::DestinyMembershipId,
-                Column::UpdatedAt,
-            ])
-            .to_owned();
-        Ok(Entity::insert(row)
-            .on_conflict(upsert)
-            .exec_with_returning(db)
-            .await?)
+        Ok(queries::accounts::upsert(
+            db,
+            bungie_id,
+            &memberships.display_name,
+            destiny.map(|m: &DestinyMembership| i64::from(m.membership_type)),
+            destiny.map(|m| m.membership_id.as_str()),
+            chrono::Utc::now().into(),
+        )
+        .await?)
     }
 
     async fn find_by_id(db: &DatabaseConnection, id: i64) -> Result<Self, Error> {
-        Entity::find_by_id(id).one(db).await?.ok_or(Error::NotFound)
+        queries::accounts::find(db, id)
+            .await?
+            .ok_or(Error::NotFound)
     }
 
     fn destiny_membership(&self) -> Option<(i32, &str)> {

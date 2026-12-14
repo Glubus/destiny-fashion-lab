@@ -4,18 +4,12 @@
 
 use std::collections::HashMap;
 
-use sea_orm::{
-    ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, TransactionTrait,
-};
+use sea_orm::{ActiveValue, DatabaseConnection, TransactionTrait};
 
 use crate::Error;
 
 pub use entities::manifest_definitions::{ActiveModel, Column, Entity, Model};
 pub type ManifestDefinitions = Entity;
-
-/// Rows per insert statement: 5 bound columns each stays far below
-/// `SQLite`'s 32 766 variables.
-const INSERT_BATCH: usize = 1000;
 
 /// What a row defines; its `value` is read accordingly.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -75,13 +69,11 @@ pub trait ModelExt: Sized {
 
 impl ModelExt for Model {
     async fn is_empty(db: &DatabaseConnection) -> Result<bool, Error> {
-        Ok(Entity::find().one(db).await?.is_none())
+        Ok(queries::manifest_definitions::is_empty(db).await?)
     }
 
     async fn replace_all(db: &DatabaseConnection, rows: Vec<Row>) -> Result<(), Error> {
-        let txn = db.begin().await?;
-        Entity::delete_many().exec(&txn).await?;
-        let mut rows = rows
+        let rows = rows
             .into_iter()
             .map(|row| ActiveModel {
                 kind: ActiveValue::Set(row.kind.as_str().to_owned()),
@@ -89,13 +81,9 @@ impl ModelExt for Model {
                 value: ActiveValue::Set(row.value),
                 ..Default::default()
             })
-            .peekable();
-        while rows.peek().is_some() {
-            let batch: Vec<ActiveModel> = rows.by_ref().take(INSERT_BATCH).collect();
-            Entity::insert_many(batch)
-                .exec_without_returning(&txn)
-                .await?;
-        }
+            .collect();
+        let txn = db.begin().await?;
+        queries::manifest_definitions::replace_all(&txn, rows).await?;
         txn.commit().await?;
         Ok(())
     }
@@ -105,14 +93,6 @@ impl ModelExt for Model {
         kind: Kind,
         hashes: &[u32],
     ) -> Result<HashMap<u32, String>, Error> {
-        let rows = Entity::find()
-            .filter(Column::Kind.eq(kind.as_str()))
-            .filter(Column::Hash.is_in(hashes.iter().copied().map(i64::from)))
-            .all(db)
-            .await?;
-        Ok(rows
-            .into_iter()
-            .filter_map(|row| Some((u32::try_from(row.hash).ok()?, row.value)))
-            .collect())
+        Ok(queries::manifest_definitions::values(db, kind.as_str(), hashes).await?)
     }
 }

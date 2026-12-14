@@ -10,6 +10,5 @@ pub mod owned;
 pub mod saved_outfits;
 
 mod error;
-mod page;
 
 pub use error::{Error, Field, OutfitError};

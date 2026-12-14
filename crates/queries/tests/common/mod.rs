@@ -16,6 +16,10 @@ pub async fn database() -> DatabaseConnection {
 }
 
 /// A catalog row to insert; everything not named is plain.
+#[allow(
+    dead_code,
+    reason = "each test binary compiles this module; only some insert items"
+)]
 pub fn item(hash: i64, name: &str) -> items::ActiveModel {
     items::ActiveModel {
         hash: Set(hash),

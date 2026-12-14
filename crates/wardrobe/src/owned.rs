@@ -14,11 +14,9 @@ use std::{
 };
 
 use loco_rs::prelude::*;
-use sea_orm::QuerySelect;
 
 use crate::Error;
 use bungie::{Client, Holdings, Withheld};
-use catalog::items::{Column, Entity};
 
 /// How long an account's answer is reused.
 pub const CACHE_LIFETIME: Duration = Duration::from_secs(5 * 60);
@@ -129,14 +127,7 @@ impl Owned {
         db: &DatabaseConnection,
         holdings: &Holdings,
     ) -> Result<Self, Error> {
-        let rows: Vec<Row> = Entity::find()
-            .select_only()
-            .column(Column::Hash)
-            .column(Column::CollectibleHash)
-            .column(Column::LookKey)
-            .into_tuple()
-            .all(db)
-            .await?;
+        let rows: Vec<Row> = queries::items::looks(db).await?;
         Ok(Self {
             status: Status::Ready,
             hashes: expand(&rows, holdings),

@@ -1,12 +1,10 @@
 //! The outfits an account saved from the gallery, to put them on later.
 
-use loco_rs::prelude::*;
-use sea_orm::{JoinType, QuerySelect, RelationTrait, SqlErr};
-
 use super::outfits;
 use crate::Error;
 use crate::outfits::ModelExt as _;
 pub use entities::saved_outfits::{ActiveModel, Column, Entity, Model, Relation};
+use loco_rs::prelude::*;
 pub type SavedOutfits = Entity;
 
 /// What the saved outfits table can do beyond what sea-orm gives [`Model`]. A trait,
@@ -51,36 +49,12 @@ pub trait ModelExt: Sized {
 impl ModelExt for Model {
     async fn add(db: &DatabaseConnection, account_id: i64, code: &str) -> Result<(), Error> {
         let outfit = outfits::Model::find_by_code(db, code).await?;
-        let already = Entity::find()
-            .filter(Column::AccountId.eq(account_id))
-            .filter(Column::OutfitId.eq(outfit.id))
-            .one(db)
-            .await?;
-        if already.is_some() {
-            return Ok(());
-        }
-        let row = ActiveModel {
-            account_id: ActiveValue::Set(account_id),
-            outfit_id: ActiveValue::Set(outfit.id),
-            ..Default::default()
-        };
-        match row.insert(db).await {
-            // A concurrent request saved it first: the same outcome.
-            Err(err) if matches!(err.sql_err(), Some(SqlErr::UniqueConstraintViolation(_))) => {
-                Ok(())
-            }
-            result => result.map(drop).map_err(Into::into),
-        }
+        Ok(queries::saved_outfits::add(db, account_id, outfit.id).await?)
     }
 
     async fn remove(db: &DatabaseConnection, account_id: i64, code: &str) -> Result<(), Error> {
         let outfit = outfits::Model::find_by_code(db, code).await?;
-        Entity::delete_many()
-            .filter(Column::AccountId.eq(account_id))
-            .filter(Column::OutfitId.eq(outfit.id))
-            .exec(db)
-            .await?;
-        Ok(())
+        Ok(queries::saved_outfits::remove(db, account_id, outfit.id).await?)
     }
 
     async fn list(
@@ -88,24 +62,13 @@ impl ModelExt for Model {
         account_id: i64,
         pagination: &query::PaginationQuery,
     ) -> Result<query::PageResponse<outfits::Model>, Error> {
-        let select = outfits::Entity::find()
-            .join(JoinType::InnerJoin, Relation::Outfits.def().rev())
-            .filter(Column::AccountId.eq(account_id))
-            .order_by_desc(Column::CreatedAt)
-            .order_by_desc(Column::Id);
-        crate::page::fetch(db, select, pagination).await
+        let page =
+            queries::saved_outfits::list(db, account_id, pagination.page, pagination.page_size)
+                .await?;
+        Ok(outfits::response(page, pagination))
     }
 
     async fn codes(db: &DatabaseConnection, account_id: i64) -> Result<Vec<String>, Error> {
-        Ok(outfits::Entity::find()
-            .select_only()
-            .column(outfits::Column::Code)
-            .join(JoinType::InnerJoin, Relation::Outfits.def().rev())
-            .filter(Column::AccountId.eq(account_id))
-            .order_by_desc(Column::CreatedAt)
-            .order_by_desc(Column::Id)
-            .into_tuple()
-            .all(db)
-            .await?)
+        Ok(queries::saved_outfits::codes(db, account_id).await?)
     }
 }

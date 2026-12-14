@@ -1,10 +1,6 @@
-use sea_orm::{
-    ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
-    TransactionTrait,
-};
+use sea_orm::{DatabaseConnection, TransactionTrait};
 
 use crate::Error;
-use sea_orm::QueryOrder;
 
 use crate::items::{self, Entry, Kind, ModelExt as _};
 pub use entities::manifest_imports::{ActiveModel, Column, Entity, Model};
@@ -36,7 +32,7 @@ pub trait ModelExt: Sized {
 
 impl ModelExt for Model {
     async fn latest(db: &DatabaseConnection) -> Result<Option<Self>, Error> {
-        Ok(Entity::find().order_by_desc(Column::Id).one(db).await?)
+        Ok(queries::manifest_imports::latest(db).await?)
     }
 
     async fn import(
@@ -48,20 +44,15 @@ impl ModelExt for Model {
             let n = entries.iter().filter(|e| e.placement.kind == kind).count();
             i64::try_from(n).unwrap_or(i64::MAX)
         };
-        let record = ActiveModel {
-            version: ActiveValue::Set(version.to_owned()),
-            armor: ActiveValue::Set(count(Kind::Armor)),
-            ornaments: ActiveValue::Set(count(Kind::Ornament)),
-            shaders: ActiveValue::Set(count(Kind::Shader)),
-            ..Default::default()
-        };
+        let (armor, ornaments, shaders) = (
+            count(Kind::Armor),
+            count(Kind::Ornament),
+            count(Kind::Shader),
+        );
         let txn = db.begin().await?;
         items::Model::replace_all(&txn, entries).await?;
-        Entity::delete_many()
-            .filter(Column::Version.eq(version))
-            .exec(&txn)
-            .await?;
-        let record = record.insert(&txn).await?;
+        let record =
+            queries::manifest_imports::record(&txn, version, armor, ornaments, shaders).await?;
         txn.commit().await?;
         Ok(record)
     }

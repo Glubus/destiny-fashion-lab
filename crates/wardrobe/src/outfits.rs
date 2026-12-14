@@ -11,16 +11,9 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use dfl_types::guardian::{Body, Class};
 use loco_rs::{prelude::*, storage::Storage};
 use rand::{Rng, distr::Alphanumeric};
-use sea_orm::{
-    QuerySelect, SqlErr, TransactionTrait,
-    sea_query::{Expr, ExprTrait},
-};
 use serde::{Deserialize, Serialize};
 
-use super::{
-    loadouts_overview::{LookPiece, Weapon, hashes_of, look},
-    saved_outfits,
-};
+use super::loadouts_overview::{LookPiece, Weapon, hashes_of, look};
 use crate::{Error, Field, OutfitError};
 use catalog::items::ModelExt as _;
 use catalog::items::{self, Kind, Slot};
@@ -713,9 +706,7 @@ pub trait ModelExt: Sized {
 
 impl ModelExt for Model {
     async fn find_by_code(db: &DatabaseConnection, code: &str) -> Result<Self, Error> {
-        Entity::find()
-            .filter(Column::Code.eq(code))
-            .one(db)
+        queries::outfits::find_by_code(db, code)
             .await?
             .ok_or(Error::NotFound)
     }
@@ -728,29 +719,17 @@ impl ModelExt for Model {
     ) -> Result<Self, Error> {
         let outfit = Self::find_by_code(db, code).await?;
         if ledger.admit(visitor, outfit.id) {
-            Entity::update_many()
-                .col_expr(Column::Views, Expr::col(Column::Views).add(1))
-                .filter(Column::Id.eq(outfit.id))
-                .exec(db)
-                .await?;
+            queries::outfits::add_view(db, outfit.id).await?;
         }
         Ok(outfit)
     }
 
     async fn count_owned(db: &DatabaseConnection, owner: i64) -> Result<u64, Error> {
-        Ok(Entity::find()
-            .filter(Column::OwnerId.eq(owner))
-            .count(db)
-            .await?)
+        Ok(queries::outfits::count_owned(db, owner).await?)
     }
 
     async fn count_wear(db: &DatabaseConnection, code: &str) -> Result<(), Error> {
-        Entity::update_many()
-            .col_expr(Column::Wears, Expr::col(Column::Wears).add(1))
-            .filter(Column::Code.eq(code))
-            .exec(db)
-            .await?;
-        Ok(())
+        Ok(queries::outfits::add_wear(db, code).await?)
     }
 
     async fn save_counts(
@@ -760,14 +739,8 @@ impl ModelExt for Model {
         if outfits.is_empty() {
             return Ok(HashMap::new());
         }
-        Ok(saved_outfits::Entity::find()
-            .select_only()
-            .column(saved_outfits::Column::OutfitId)
-            .column_as(saved_outfits::Column::Id.count(), "saves")
-            .filter(saved_outfits::Column::OutfitId.is_in(outfits.iter().map(|o| o.id)))
-            .group_by(saved_outfits::Column::OutfitId)
-            .into_tuple::<(i64, i64)>()
-            .all(db)
+        let ids: Vec<i64> = outfits.iter().map(|o| o.id).collect();
+        Ok(queries::saved_outfits::counts(db, &ids)
             .await?
             .into_iter()
             .collect())
@@ -786,21 +759,15 @@ impl ModelExt for Model {
         filter: &Filter,
         pagination: &query::PaginationQuery,
     ) -> Result<query::PageResponse<Self>, Error> {
-        let mut select = Entity::find().filter(Column::Listed.eq(true));
-        if let Some(author) = filter.author {
-            select = select.filter(Column::OwnerId.eq(author));
-        }
-        if let Some(class) = filter.class {
-            select = select.filter(Column::Class.eq(class.as_str()));
-        }
-        let select = match filter.sort {
-            Sort::Recent => select,
-            Sort::Popular => select.order_by_desc(Column::Views),
+        let gallery = queries::outfits::Gallery {
+            author: filter.author,
+            class: filter.class.map(Class::as_str),
+            popular: filter.sort == Sort::Popular,
         };
-        let select = select
-            .order_by_desc(Column::CreatedAt)
-            .order_by_desc(Column::Id);
-        crate::page::fetch(db, select, &bounded(pagination)).await
+        let pagination = bounded(pagination);
+        let page =
+            queries::outfits::gallery(db, &gallery, pagination.page, pagination.page_size).await?;
+        Ok(response(page, &pagination))
     }
 
     async fn list_owned(
@@ -808,32 +775,20 @@ impl ModelExt for Model {
         owner: i64,
         pagination: &query::PaginationQuery,
     ) -> Result<query::PageResponse<Self>, Error> {
-        let select = Entity::find()
-            .filter(Column::OwnerId.eq(owner))
-            .order_by_desc(Column::CreatedAt)
-            .order_by_desc(Column::Id);
-        crate::page::fetch(db, select, &bounded(pagination)).await
+        let pagination = bounded(pagination);
+        let page =
+            queries::outfits::owned_by(db, owner, pagination.page, pagination.page_size).await?;
+        Ok(response(page, &pagination))
     }
 
     async fn codes_owned(db: &DatabaseConnection, owner: i64) -> Result<Vec<String>, Error> {
-        Ok(Entity::find()
-            .select_only()
-            .column(Column::Code)
-            .filter(Column::OwnerId.eq(owner))
-            .order_by_desc(Column::CreatedAt)
-            .order_by_desc(Column::Id)
-            .into_tuple()
-            .all(db)
-            .await?)
+        Ok(queries::outfits::codes_owned(db, owner).await?)
     }
 
     async fn remove(self, db: &DatabaseConnection, storage: &Storage) -> Result<(), Error> {
         let transaction = db.begin().await?;
-        saved_outfits::Entity::delete_many()
-            .filter(saved_outfits::Column::OutfitId.eq(self.id))
-            .exec(&transaction)
-            .await?;
-        Entity::delete_by_id(self.id).exec(&transaction).await?;
+        queries::saved_outfits::delete_of_outfit(&transaction, self.id).await?;
+        queries::outfits::delete(&transaction, self.id).await?;
         transaction.commit().await?;
         if let Some(path) = self.image_path() {
             match storage.exists(path).await {
@@ -859,12 +814,10 @@ impl ModelExt for Model {
         if ids.is_empty() {
             return Ok(HashMap::new());
         }
-        Ok(accounts::Entity::find()
-            .filter(accounts::Column::Id.is_in(ids))
-            .all(db)
+        let ids: Vec<i64> = ids.into_iter().collect();
+        Ok(queries::accounts::authors(db, &ids)
             .await?
             .into_iter()
-            .map(|account| (account.id, account.display_name))
             .collect())
     }
 
@@ -922,32 +875,49 @@ impl ModelExt for Model {
         let name = outfit.clean_name();
         for _ in 0..CODE_ATTEMPTS {
             let code = new_code();
-            let row = ActiveModel {
-                image_key: ActiveValue::Set(image.map(|_| format!("{IMAGE_FOLDER}/{code}.webp"))),
-                code: ActiveValue::Set(code),
-                name: ActiveValue::Set(name.clone()),
-                payload: ActiveValue::Set(payload.clone()),
-                owner_id: ActiveValue::Set(Some(owner)),
-                listed: ActiveValue::Set(outfit.listed),
-                class: ActiveValue::Set(outfit.payload.class.as_str().to_owned()),
-                body: ActiveValue::Set(outfit.payload.body.as_str().to_owned()),
-                ..Default::default()
-            };
-            let created = match row.insert(db).await {
-                Err(err) if matches!(err.sql_err(), Some(SqlErr::UniqueConstraintViolation(_))) => {
-                    continue;
-                }
-                result => result?,
+            let image_key = image.map(|_| format!("{IMAGE_FOLDER}/{code}.webp"));
+            let created = queries::outfits::insert(
+                db,
+                &queries::outfits::NewOutfit {
+                    code: &code,
+                    name: &name,
+                    payload: &payload,
+                    owner_id: owner,
+                    listed: outfit.listed,
+                    class: outfit.payload.class.as_str(),
+                    body: outfit.payload.body.as_str(),
+                    image_key: image_key.as_deref(),
+                },
+            )
+            .await?;
+            let Some(created) = created else {
+                continue;
             };
             if let (Some(image), Some(path)) = (image, created.image_path())
                 && let Err(error) = storage.upload(path, &image.0).await
             {
-                created.delete(db).await?;
+                queries::outfits::delete(db, created.id).await?;
                 return Err(Error::Image(error));
             }
             return Ok(created);
         }
         Err(Error::AlreadyExists)
+    }
+}
+
+/// `page` as loco's page response, with the page number `requested`.
+pub(crate) fn response<T>(
+    page: queries::Page<T>,
+    requested: &query::PaginationQuery,
+) -> query::PageResponse<T> {
+    query::PageResponse {
+        page: page.items,
+        meta: PagerMeta {
+            page: requested.page,
+            page_size: page.page_size,
+            total_pages: page.total_pages,
+            total_items: page.total_items,
+        },
     }
 }
 
