@@ -7,17 +7,26 @@ use leptos::prelude::*;
 
 /// Every release, newest first; the first is the app's own version. Each
 /// line says, in a player's words, what they can do now.
-pub const RELEASES: &[UpdateRelease] = &[UpdateRelease {
-    version: "0.2.0",
-    changes: &[
-        "Filter shaders by up to two colors, or keep only those with an in-game effect.",
-        "A shader's card shows its dye colors on plate, cloth and suit.",
-        "Roll the dice in the item picker for a random pick that fits your filters.",
-        "Random look dresses your guardian in random ornaments and one matching shader.",
-        "Point at an item to see what it is, where it comes from and whether you own it.",
-        "Season Pass rewards now name their season.",
-    ],
-}];
+pub const RELEASES: &[UpdateRelease] = &[
+    UpdateRelease {
+        version: "0.2.1",
+        changes: &[
+            "The dice takes you to the item it picked and puts it in the spotlight.",
+            "A shader's dye colors read at a glance in its card.",
+        ],
+    },
+    UpdateRelease {
+        version: "0.2.0",
+        changes: &[
+            "Filter shaders by up to two colors, or keep only those with an in-game effect.",
+            "A shader's card shows its dye colors on plate, cloth and suit.",
+            "Roll the dice in the item picker for a random pick that fits your filters.",
+            "Random look dresses your guardian in random ornaments and one matching shader.",
+            "Point at an item to see what it is, where it comes from and whether you own it.",
+            "Season Pass rewards now name their season.",
+        ],
+    },
+];
 
 /// Where the browser keeps the last version it was told about.
 #[cfg(feature = "hydrate")]

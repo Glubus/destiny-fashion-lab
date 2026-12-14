@@ -67,6 +67,27 @@
   color: #fff;
 }
 
+/* A header button at rest after a press: its icon turns. */
+.gu-fly-tool:disabled {
+  cursor: default;
+}
+
+.gu-fly-tool[aria-busy="true"] svg {
+  animation: gu-fly-roll .5s var(--pv-ease-out) 2;
+}
+
+@keyframes gu-fly-roll {
+  to {
+    transform: rotate(180deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gu-fly-tool[aria-busy="true"] svg {
+    animation: none;
+  }
+}
+
 /* The phone's sheet: the top of the stage stays in view to show what is picked. */
 @media (max-width: 760px) {
   .gu-flyout.sheet,

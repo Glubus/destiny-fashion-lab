@@ -242,3 +242,32 @@
   place-items: center;
   pointer-events: none;
 }
+
+/* A pick made for the visitor: its neighbours step back while a thick ring glows around it, then all comes back. */
+.gu-item {
+  transition: opacity var(--pv-dur-4) var(--pv-ease-out), filter var(--pv-dur-4) var(--pv-ease-out);
+}
+
+:has(> .gu-item-flash) > .gu-item:not(.gu-item-flash) {
+  opacity: .3;
+  filter: saturate(.4);
+}
+
+.gu-item-flash .gu-tile {
+  box-shadow: 0 0 0 3px var(--pv-accent), 0 0 24px 2px color-mix(in srgb, var(--pv-accent) 50%, transparent);
+  animation: gu-item-flash .9s var(--pv-ease-in-out) 2;
+}
+
+@keyframes gu-item-flash {
+  50% {
+    box-shadow: 0 0 0 3px var(--pv-accent), 0 0 36px 8px color-mix(in srgb, var(--pv-accent) 70%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gu-item,
+  .gu-item-flash .gu-tile {
+    transition: none;
+    animation: none;
+  }
+}

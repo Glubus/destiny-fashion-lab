@@ -9,7 +9,6 @@ use dfl_types::{
     outfit::{Kind, Slot},
     query::catalog::CatalogQuery,
 };
-#[cfg(feature = "hydrate")]
 use leptos::prelude::*;
 #[cfg(feature = "hydrate")]
 use state::outfit::PickerTarget;
@@ -35,11 +34,29 @@ fn place(total: u64, page_size: u64, draw: f64) -> Option<(u64, usize)> {
     Some((index / page_size + 1, at))
 }
 
-/// One entry of what `query` finds (its filters held), each as likely as
-/// the others: the first page says how many there are, then the page
-/// holding the drawn one is read unless it is the first.
+/// How long (ms) a random button rests after a draw: the dice turns, then
+/// it can be rolled again.
 #[cfg(feature = "hydrate")]
-async fn draw(query: CatalogQuery) -> Option<CatalogEntry> {
+pub(super) const REROLL_MS: i32 = 1_000;
+
+/// Sets `rolling` for [`REROLL_MS`]; `false` when it is already set: the
+/// press is ignored.
+pub(super) fn start_rolling(rolling: RwSignal<bool>) -> bool {
+    if rolling.get_untracked() {
+        return false;
+    }
+    rolling.set(true);
+    #[cfg(feature = "hydrate")]
+    glubus_ui::after(REROLL_MS, move || rolling.set(false));
+    true
+}
+
+/// One entry of what `query` finds (its filters held), each as likely as
+/// the others, with the page of the search it is on: the first page says
+/// how many there are, then the page holding the drawn one is read unless
+/// it is the first.
+#[cfg(feature = "hydrate")]
+async fn draw(query: CatalogQuery) -> Option<(CatalogEntry, u64)> {
     let first = server_fns::catalog(CatalogQuery {
         page: 1,
         ..query.clone()
@@ -59,7 +76,7 @@ async fn draw(query: CatalogQuery) -> Option<CatalogEntry> {
             .ok()?
             .items
     };
-    (at < items.len()).then(|| items.swap_remove(at))
+    (at < items.len()).then(|| (items.swap_remove(at), page))
 }
 
 /// Puts `entry` on `target`, naming it in the editor's labels first.
@@ -71,13 +88,20 @@ fn wear(editor: Editor, target: PickerTarget, entry: &CatalogEntry) {
     editor.choose(target, Some(entry.hash));
 }
 
-/// Puts a random entry of what `query` finds on `target`. Nothing happens
+/// Puts a random entry of what `query` finds on `target`, then tells
+/// `drawn` its hash and the page of the search it is on. Nothing happens
 /// when the search finds nothing or the catalog cannot be read.
 #[cfg(feature = "hydrate")]
-pub(super) fn pick_random(editor: Editor, target: PickerTarget, query: CatalogQuery) {
+pub(super) fn pick_random(
+    editor: Editor,
+    target: PickerTarget,
+    query: CatalogQuery,
+    drawn: impl FnOnce(u32, u64) + 'static,
+) {
     leptos::task::spawn_local(async move {
-        if let Some(entry) = draw(query).await {
+        if let Some((entry, page)) = draw(query).await {
             wear(editor, target, &entry);
+            drawn(entry.hash, page);
         }
     });
 }
@@ -127,11 +151,11 @@ pub(super) fn random_look(editor: Editor) {
                 kind: Kind::Ornament,
             };
             match ornament {
-                Some(entry) => wear(editor, target, &entry),
+                Some((entry, _)) => wear(editor, target, &entry),
                 None => editor.choose(target, None),
             }
         }
-        if let Some(shader) = shader {
+        if let Some((shader, _)) = shader {
             for slot in Slot::ALL.map(Some).into_iter().chain([None]) {
                 wear(
                     editor,

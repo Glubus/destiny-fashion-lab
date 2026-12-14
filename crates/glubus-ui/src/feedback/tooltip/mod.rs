@@ -195,9 +195,10 @@ mod bubble {
         if !card.palette.is_empty() {
             let palette = add(tip.as_ref(), "div", "gu-tip-palette");
             for group in &card.palette {
-                let part = add(&palette, "span", "gu-tip-dyes");
+                let part = add(&palette, "div", "gu-tip-dyes");
+                let strip = add(&part, "div", "gu-tip-strip");
                 for color in group.colors.iter().filter(|color| is_hex_color(color)) {
-                    let _ = add(&part, "i", "gu-tip-dye").set_attribute("style", &format!("background:{color}"));
+                    let _ = add(&strip, "i", "").set_attribute("style", &format!("background:{color}"));
                 }
                 add(&part, "span", "").set_text_content(Some(&group.label));
             }

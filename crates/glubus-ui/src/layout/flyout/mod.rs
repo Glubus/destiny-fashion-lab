@@ -12,6 +12,8 @@ pub struct FlyoutAction {
     pub label: String,
     pub icon: Icon,
     pub on_press: Callback<()>,
+    /// While set, the button rests: it cannot be pressed and its icon turns (a draw being made).
+    pub busy: Signal<bool>,
 }
 
 /// Put it in a positioned parent. `lead` is a tile of what is chosen now, `right` opens it from the right edge instead of the left. Escape closes it too.
@@ -52,9 +54,17 @@ pub fn Flyout(
                     <b>{move || title.get()}</b>
                     {move || subtitle.get().map(|text| view! { <span>{text}</span> })}
                 </div>
-                {action.map(|FlyoutAction { label, icon: which, on_press }| {
+                {action.map(|FlyoutAction { label, icon: which, on_press, busy }| {
                     view! {
-                        <button type="button" class="gu-fly-tool" aria-label=label.clone() on:click=move |_| on_press.run(()) use:name_tip=label>
+                        <button
+                            type="button"
+                            class="gu-fly-tool"
+                            aria-label=label.clone()
+                            aria-busy=move || busy.get().to_string()
+                            disabled=move || busy.get()
+                            on:click=move |_| on_press.run(())
+                            use:name_tip=label
+                        >
                             {icon(which, 16)}
                         </button>
                     }

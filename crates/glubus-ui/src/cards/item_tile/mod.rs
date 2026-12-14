@@ -1,8 +1,10 @@
 //! `ItemTile`: an item as a square tile with its icon, alone or with its name under it.
 
 use crate::Icon;
+use crate::dom::after;
 use crate::feedback::tooltip::{CardLine, ItemCard, PaletteGroup, Tone, item_card};
 use leptos::prelude::*;
+use leptos::wasm_bindgen::{JsCast, JsValue};
 
 /// How big the tile is drawn.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -39,7 +41,8 @@ impl Placeholder {
 /// An item's icon in a square, or a `placeholder` when it has none. `exotic` draws it in gold, `selected` marks the current choice, `missing` outlines it in
 /// red with a lock for an item the viewer does not own (it can still be pressed), `animated` adds sparkles for an item the game animates. With a `caption`
 /// the name is written under the tile. Hovering (or focusing) a tile shows the item's card: its name, its `kind` ("Helmet ornament"), what it lacks, its
-/// effect, the `note` (where the item comes from, say) and the `palette` (a shader's dye colors). A placeholder has no card: it stands for no item.
+/// effect, the `note` (where the item comes from, say) and the `palette` (a shader's dye colors). `flash` draws the eye to it, a pick made for the visitor: the list
+/// scrolls to it and a ring pulses around it. A placeholder has no card: it stands for no item.
 #[component]
 #[expect(clippy::fn_params_excessive_bools, reason = "named props that combine freely, not positional arguments")]
 pub fn ItemTile(
@@ -55,6 +58,7 @@ pub fn ItemTile(
     #[prop(optional_no_strip, into)] note: Option<String>,
     #[prop(optional_no_strip, into)] kind: Option<String>,
     #[prop(optional)] palette: Vec<PaletteGroup>,
+    #[prop(optional)] flash: bool,
     #[prop(optional)] on_press: Option<Callback<()>>,
 ) -> impl IntoView {
     let content = match (icon, placeholder) {
@@ -71,7 +75,7 @@ pub fn ItemTile(
     let description = card.lines.iter().filter(|line| line.tone != Tone::Alert).map(|line| line.text.as_str()).collect::<Vec<_>>().join(". ");
     let card = placeholder.is_none().then_some(card);
     view! {
-        <div class="gu-item" class:mini=size == TileSize::Mini class:small=size == TileSize::Small class:big=size == TileSize::Big class:gold=exotic class:on=selected class:missing=missing>
+        <div class="gu-item" class:mini=size == TileSize::Mini class:small=size == TileSize::Small class:big=size == TileSize::Big class:gold=exotic class:on=selected class:missing=missing class:gu-item-flash=flash>
             <button
                 type="button"
                 class="gu-tile"
@@ -80,6 +84,7 @@ pub fn ItemTile(
                 class:sel=selected
                 class:empty=placeholder.is_some()
                 use:item_card=card
+                use:reveal=flash
                 aria-label=aria_label
                 aria-description=(!description.is_empty()).then_some(description)
                 aria-pressed=selected.then_some("true")
@@ -97,6 +102,24 @@ pub fn ItemTile(
             {caption.map(|caption| view! { <span class="gu-item-name">{caption}</span> })}
         </div>
     }
+}
+
+/// `use:reveal=on`: once laid out, scrolls the element's list to it, gently and no further than needed. A directive: it runs where the element is made in
+/// the browser, never in a server render.
+fn reveal(element: web_sys::Element, on: bool) {
+    if !on {
+        return;
+    }
+    after(0, move || {
+        let options = js_sys::Object::new();
+        let _ = js_sys::Reflect::set(&options, &JsValue::from_str("block"), &JsValue::from_str("nearest"));
+        let _ = js_sys::Reflect::set(&options, &JsValue::from_str("behavior"), &JsValue::from_str("smooth"));
+        if let Ok(scroll) = js_sys::Reflect::get(&element, &JsValue::from_str("scrollIntoView"))
+            && let Some(scroll) = scroll.dyn_ref::<js_sys::Function>()
+        {
+            let _ = scroll.call1(&element, &options);
+        }
+    });
 }
 
 /// The card of a tile's item: "Not owned" when `missing`, "Animated in game" when `animated`, then the `note`, and the `palette` under them.

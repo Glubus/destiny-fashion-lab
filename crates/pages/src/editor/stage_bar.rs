@@ -149,7 +149,12 @@ pub(super) fn StageBar(
         }
     };
     // A button on phones too, beside the menu: one press away.
-    let random_look = Callback::new(move |()| super::random::random_look(editor));
+    let rolling = RwSignal::new(false);
+    let random_look = Callback::new(move |()| {
+        if super::random::start_rolling(rolling) {
+            super::random::random_look(editor);
+        }
+    });
     let actions = vec![
         MenuAction::new(
             "New",
@@ -196,7 +201,7 @@ pub(super) fn StageBar(
         <FloatingBar>
             <NewOutfit editor open=new_open/>
             <BarActions phone=move || view! { <ActionMenu label="Actions" items=actions.clone()/> }>
-                <ActionButton on_press=random_look>"Random look"</ActionButton>
+                <ActionButton disabled=rolling on_press=random_look>"Random look"</ActionButton>
                 <WearInGame editor saved=saved.clone() open=wear_open/>
                 {saved
                     .clone()

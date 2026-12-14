@@ -309,16 +309,37 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
     let close = Callback::new(move |()| editor.picker.set(None));
     let current = Memo::new(move |_| chosen(editor, target.get()));
     // The dice: one of what the search finds, its filters held.
+    // The dice rests a moment after each draw, and the list goes to the
+    // page of the drawn entry, which flashes.
+    let rolling = RwSignal::new(false);
+    let flashed = RwSignal::new(None::<u32>);
     let random = FlyoutAction {
         label: "Pick at random".to_owned(),
         icon: Icon::Dice,
+        busy: rolling.into(),
         on_press: Callback::new(move |()| {
+            let started = super::random::start_rolling(rolling);
             #[cfg(feature = "hydrate")]
-            super::random::pick_random(
-                editor,
-                target.get_untracked(),
-                CatalogQuery { page: 1, ..query() },
-            );
+            if started {
+                super::random::pick_random(
+                    editor,
+                    target.get_untracked(),
+                    CatalogQuery { page: 1, ..query() },
+                    move |hash, at| {
+                        page.set(at);
+                        flashed.set(Some(hash));
+                        glubus_ui::after(super::random::REROLL_MS * 2, move || {
+                            flashed.update(|shown| {
+                                if *shown == Some(hash) {
+                                    *shown = None;
+                                }
+                            });
+                        });
+                    },
+                );
+            }
+            #[cfg(not(feature = "hydrate"))]
+            let _ = started;
         }),
     };
 
@@ -410,6 +431,7 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
                                     note=note.clone()
                                     kind=Some(kind.clone())
                                     palette=palette.clone()
+                                    flash=flashed.get() == Some(hash)
                                     selected=current.get() == Some(hash)
                                     on_press=select
                                 />
