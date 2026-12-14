@@ -16,6 +16,7 @@ use std::{
 use loco_rs::prelude::*;
 use sea_orm::QuerySelect;
 
+use crate::Error;
 use bungie::{Client, Holdings, Withheld};
 use catalog::items::{Column, Entity};
 
@@ -124,7 +125,10 @@ impl Owned {
     ///
     /// # Errors
     /// Database errors.
-    pub async fn from_holdings(db: &DatabaseConnection, holdings: &Holdings) -> ModelResult<Self> {
+    pub async fn from_holdings(
+        db: &DatabaseConnection,
+        holdings: &Holdings,
+    ) -> Result<Self, Error> {
         let rows: Vec<Row> = Entity::find()
             .select_only()
             .column(Column::Hash)
@@ -152,7 +156,7 @@ impl Owned {
         account: i64,
         membership: Option<(i32, &str)>,
         refresh: bool,
-    ) -> ModelResult<Arc<Self>> {
+    ) -> Result<Arc<Self>, Error> {
         let cache = Cache::of(ctx);
         if !refresh && let Some(owned) = cache.fresh(account) {
             return Ok(owned);

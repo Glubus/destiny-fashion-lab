@@ -9,6 +9,7 @@ use sea_orm::{
 };
 
 use super::outfits;
+use crate::Error;
 pub use entities::outfit_wear_counts::{ActiveModel, Column, Entity, Model, Relation};
 
 /// What the outfit wear counts table can do beyond what sea-orm gives [`Model`]. A trait,
@@ -23,11 +24,11 @@ pub trait ModelExt: Sized {
     ///
     /// # Errors
     /// Database errors.
-    async fn record(db: &DatabaseConnection, account_id: i64, code: &str) -> ModelResult<bool>;
+    async fn record(db: &DatabaseConnection, account_id: i64, code: &str) -> Result<bool, Error>;
 }
 
 impl ModelExt for Model {
-    async fn record(db: &DatabaseConnection, account_id: i64, code: &str) -> ModelResult<bool> {
+    async fn record(db: &DatabaseConnection, account_id: i64, code: &str) -> Result<bool, Error> {
         let Some(outfit) = outfits::Entity::find()
             .filter(outfits::Column::Code.eq(code))
             .one(db)

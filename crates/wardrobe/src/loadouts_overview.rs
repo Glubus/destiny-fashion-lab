@@ -14,6 +14,7 @@ use super::{
     character_outfit::CharacterOutfit,
     outfits::Payload,
 };
+use crate::Error;
 use catalog::items::ModelExt as _;
 use catalog::items::{Slot, Summary};
 
@@ -105,7 +106,7 @@ impl Overview {
         db: &DatabaseConnection,
         worn: &Profile,
         stored: &Profile,
-    ) -> ModelResult<Self> {
+    ) -> Result<Self, Error> {
         let mut withheld = None;
         let mut gathered = Vec::new();
         for character in worn.characters() {
@@ -130,9 +131,7 @@ impl Overview {
             })
             .flat_map(|payload| hashes_of(payload, Weapon::Shown))
             .collect();
-        let catalog = catalog::items::Model::find_summaries(db, &hashes)
-            .await
-            .map_err(|err| ModelError::Any(err.into()))?;
+        let catalog = catalog::items::Model::find_summaries(db, &hashes).await?;
 
         let characters = gathered
             .into_iter()

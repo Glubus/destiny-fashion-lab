@@ -37,17 +37,21 @@ pub const DEFAULT_ORNAMENTS: [u32; 4] = [2_931_483_505, 1_959_648_454, 702_981_6
 
 /// Why a wear could not be planned.
 #[derive(Debug, thiserror::Error)]
-pub enum PlanError {
+pub enum Error {
     /// The character is not on the account.
     #[error("no such character on the account")]
     NoCharacter,
     /// The outfit is for another class than the character's.
-    #[error("this outfit is for {}, not for this character", .0.as_str())]
-    WrongClass(Class),
+    #[error("this outfit is for {}, not for this character", .outfit.as_str())]
+    WrongClass {
+        outfit: Class,
+        /// The class of the character, when Bungie reports one.
+        character: Option<Class>,
+    },
     #[error(transparent)]
     Bungie(#[from] bungie::Error),
-    #[error(transparent)]
-    Model(#[from] ModelError),
+    #[error("the catalog failed")]
+    Catalog(#[from] catalog::Error),
 }
 
 /// Where a plug goes: an armor slot, or the kinetic weapon.
@@ -139,8 +143,8 @@ impl Wear {
     /// `character_id` wears now.
     ///
     /// # Errors
-    /// [`PlanError::NoCharacter`] for a character that is not on the
-    /// account, [`PlanError::WrongClass`] for an outfit of another class,
+    /// [`Error::NoCharacter`] for a character that is not on the
+    /// account, [`Error::WrongClass`] for an outfit of another class,
     /// and Bungie failures while reading the gear and database errors.
     pub async fn plan(
         db: &DatabaseConnection,
@@ -149,15 +153,16 @@ impl Wear {
         membership: (i32, &str),
         character_id: &str,
         payload: &Payload,
-    ) -> Result<Self, PlanError> {
+    ) -> Result<Self, Error> {
         let profile = client
             .profile(access_token, membership, "200,205,305")
             .await?;
-        let character = profile
-            .character(character_id)
-            .ok_or(PlanError::NoCharacter)?;
+        let character = profile.character(character_id).ok_or(Error::NoCharacter)?;
         if character.class() != Some(payload.class) {
-            return Err(PlanError::WrongClass(payload.class));
+            return Err(Error::WrongClass {
+                outfit: payload.class,
+                character: character.class(),
+            });
         }
         let hashes: Vec<u32> = payload
             .slots
@@ -177,9 +182,7 @@ impl Wear {
                     .map(|item| item.item_hash),
             )
             .collect();
-        let catalog = items::Model::find_by_hashes(db, &hashes)
-            .await
-            .map_err(|err| ModelError::Any(err.into()))?;
+        let catalog = items::Model::find_by_hashes(db, &hashes).await?;
         let wearer = Wearer {
             profile: &profile,
             character,

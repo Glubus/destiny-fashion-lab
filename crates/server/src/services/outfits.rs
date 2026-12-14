@@ -99,12 +99,12 @@ pub async fn create(
     let image = match outfit.preview() {
         Ok(image) => image,
         Err(problem) => {
-            problems.insert("image".to_owned(), problem);
+            problems.insert(problem);
             None
         }
     };
     if !problems.is_empty() {
-        return Err(ApiError::invalid_outfit(problems));
+        return Err(ApiError::invalid_outfit(problems.into_fields()));
     }
     let outfit =
         outfits::Model::create(&ctx.db, &ctx.storage, &outfit, image.as_ref(), owner).await?;

@@ -21,6 +21,7 @@ use super::{
     loadouts_overview::{LookPiece, Weapon, hashes_of, look},
     saved_outfits,
 };
+use crate::{Error, Field, OutfitError};
 use catalog::items::ModelExt as _;
 use catalog::items::{self, Kind, Slot};
 pub use entities::outfits::{ActiveModel, Column, Entity, Model};
@@ -154,16 +155,18 @@ impl PreviewImage {
     /// # Errors
     /// A message for the client when the data is not base64, too large, not
     /// a complete WebP file, or of another size.
-    pub fn from_base64(data: &str) -> std::result::Result<Self, String> {
+    pub fn from_base64(data: &str) -> std::result::Result<Self, OutfitError> {
         // Base64 inflates by 4/3: refuse before decoding what cannot fit.
         if data.len() > IMAGE_MAX_BYTES.div_ceil(3) * 4 {
-            return Err(format!("image is larger than {IMAGE_MAX_BYTES} bytes"));
+            return Err(OutfitError::ImageTooLarge {
+                max: IMAGE_MAX_BYTES,
+            });
         }
-        let bytes = STANDARD
-            .decode(data)
-            .map_err(|_| "image is not base64".to_owned())?;
+        let bytes = STANDARD.decode(data).map_err(OutfitError::ImageNotBase64)?;
         if bytes.len() > IMAGE_MAX_BYTES {
-            return Err(format!("image is larger than {IMAGE_MAX_BYTES} bytes"));
+            return Err(OutfitError::ImageTooLarge {
+                max: IMAGE_MAX_BYTES,
+            });
         }
         // RIFF header: its length counts every byte after it, so a cut
         // file shows.
@@ -179,14 +182,15 @@ impl PreviewImage {
                 Ok(imagesize::ImageType::Webp)
             )
         {
-            return Err("image is not a WebP".to_owned());
+            return Err(OutfitError::ImageNotWebp);
         }
-        let size = imagesize::blob_size(&bytes).map_err(|_| "image is not a WebP".to_owned())?;
+        let size = imagesize::blob_size(&bytes).map_err(OutfitError::ImageUnreadable)?;
         if (size.width, size.height) != IMAGE_SIZE {
-            return Err(format!(
-                "image is {}×{}, not {}×{}",
-                size.width, size.height, IMAGE_SIZE.0, IMAGE_SIZE.1
-            ));
+            return Err(OutfitError::ImageSize {
+                width: size.width,
+                height: size.height,
+                expected: IMAGE_SIZE,
+            });
         }
         Ok(Self(bytes.into()))
     }
@@ -224,13 +228,13 @@ pub struct Filter {
 pub struct V1;
 
 impl TryFrom<u8> for V1 {
-    type Error = String;
+    type Error = OutfitError;
 
     fn try_from(v: u8) -> std::result::Result<Self, Self::Error> {
         if v == 1 {
             Ok(Self)
         } else {
-            Err(format!("unsupported outfit version {v}"))
+            Err(OutfitError::UnsupportedVersion(v))
         }
     }
 }
@@ -311,9 +315,37 @@ pub struct Payload {
     pub animation: Option<String>,
 }
 
-/// Why an outfit was refused, keyed by field (`name`, a slot name,
-/// `weapon`, `pose` or `animation`).
-pub type Problems = BTreeMap<String, String>;
+/// Why an outfit was refused: the rule it breaks in each [`Field`], one per
+/// field (a later one replaces an earlier one of the same field).
+#[derive(Debug, Default)]
+pub struct Problems(BTreeMap<Field, OutfitError>);
+
+impl Problems {
+    /// Notes a broken rule, in the field it is about.
+    pub fn insert(&mut self, error: OutfitError) {
+        self.0.insert(error.field(), error);
+    }
+
+    /// No rule is broken.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// The broken rules, by field.
+    pub fn iter(&self) -> impl Iterator<Item = &OutfitError> {
+        self.0.values()
+    }
+
+    /// The `errors` map of a `422`: the field's name and why, in words.
+    #[must_use]
+    pub fn into_fields(self) -> BTreeMap<String, String> {
+        self.0
+            .into_iter()
+            .map(|(field, error)| (field.to_string(), error.to_string()))
+            .collect()
+    }
+}
 
 /// An outfit to save, as posted by the editor.
 #[derive(Debug, Clone, Deserialize)]
@@ -339,7 +371,7 @@ impl NewOutfit {
     ///
     /// # Errors
     /// What is wrong with the image, see [`PreviewImage::from_base64`].
-    pub fn preview(&self) -> std::result::Result<Option<PreviewImage>, String> {
+    pub fn preview(&self) -> std::result::Result<Option<PreviewImage>, OutfitError> {
         self.image
             .as_deref()
             .map(PreviewImage::from_base64)
@@ -357,16 +389,15 @@ impl NewOutfit {
     ///
     /// # Errors
     /// Database errors.
-    pub async fn problems(&self, db: &DatabaseConnection) -> ModelResult<Problems> {
+    pub async fn problems(&self, db: &DatabaseConnection) -> Result<Problems, Error> {
         let mut problems = self.payload.problems(db).await?;
         let name = self.clean_name();
         if name.is_empty() {
-            problems.insert("name".to_owned(), "name is empty".to_owned());
+            problems.insert(OutfitError::NameEmpty);
         } else if name.chars().count() > NAME_MAX_CHARS {
-            problems.insert(
-                "name".to_owned(),
-                format!("name is longer than {NAME_MAX_CHARS} characters"),
-            );
+            problems.insert(OutfitError::NameTooLong {
+                max: NAME_MAX_CHARS,
+            });
         }
         Ok(problems)
     }
@@ -384,31 +415,29 @@ impl Payload {
     ///
     /// # Errors
     /// Database errors.
-    pub async fn problems(&self, db: &DatabaseConnection) -> ModelResult<Problems> {
-        let mut problems = Problems::new();
-        let catalog = items::Model::find_by_hashes(db, &self.hashes())
-            .await
-            .map_err(|err| ModelError::Any(err.into()))?;
+    pub async fn problems(&self, db: &DatabaseConnection) -> Result<Problems, Error> {
+        let mut problems = Problems::default();
+        let catalog = items::Model::find_by_hashes(db, &self.hashes()).await?;
         for (&slot, piece) in &self.slots {
             if let Err(problem) = self.check_piece(slot, piece, &catalog) {
-                problems.insert(slot.as_str().to_owned(), problem);
+                problems.insert(problem);
             }
         }
         if let Some(weapon) = &self.weapon
             && let Err(problem) = check_weapon(weapon, &catalog)
         {
-            problems.insert("weapon".to_owned(), problem);
+            problems.insert(problem);
         }
         if let Some(pose) = &self.pose
             && let Err(problem) = check_pose(pose)
         {
-            problems.insert("pose".to_owned(), problem);
+            problems.insert(problem);
         }
         if let Some(animation) = &self.animation
             && dfl_types::motion::Animation::find(animation).is_none()
         {
             // The id is not echoed: it may be any length.
-            problems.insert("animation".to_owned(), "unknown animation".to_owned());
+            problems.insert(OutfitError::UnknownAnimation);
         }
         Ok(problems)
     }
@@ -428,21 +457,26 @@ impl Payload {
         slot: Slot,
         piece: &Piece,
         catalog: &HashMap<u32, items::Model>,
-    ) -> std::result::Result<(), String> {
-        let class = self.class.as_str();
-        let slot_name = slot.as_str();
-        let find = |hash: u32, kind: Kind| find_kind(catalog, hash, kind);
+    ) -> std::result::Result<(), OutfitError> {
+        let field = Field::Slot(slot);
+        let find = |hash: u32, kind: Kind| find_kind(catalog, field, hash, kind);
 
         let item = find(piece.item, Kind::Armor)?;
-        if item.class.as_deref() != Some(class) || item.slot.as_deref() != Some(slot_name) {
-            return Err(format!("item {} is not {class} {slot_name}", piece.item));
+        if item.class.as_deref() != Some(self.class.as_str())
+            || item.slot.as_deref() != Some(slot.as_str())
+        {
+            return Err(OutfitError::ItemMisfit {
+                slot,
+                item: piece.item,
+                class: self.class,
+            });
         }
         if let Some(hash) = piece.ornament {
             let ornament = catalog
                 .get(&hash)
-                .ok_or_else(|| format!("unknown item {hash}"))?;
+                .ok_or(OutfitError::UnknownItem { field, hash })?;
             if let Some(misfit) = ornament.ornament_misfit(item) {
-                return Err(format!("ornament {hash} {misfit}"));
+                return Err(OutfitError::OrnamentMisfit { slot, hash, misfit });
             }
         }
         if let Some(hash) = piece.shader {
@@ -454,30 +488,37 @@ impl Payload {
 
 fn find_kind(
     catalog: &HashMap<u32, items::Model>,
+    field: Field,
     hash: u32,
     kind: Kind,
-) -> std::result::Result<&items::Model, String> {
+) -> std::result::Result<&items::Model, OutfitError> {
     match catalog.get(&hash) {
         Some(item) if item.kind == kind.as_str() => Ok(item),
-        Some(_) => Err(format!("{hash} is not a {}", kind.as_str())),
-        None => Err(format!("unknown item {hash}")),
+        Some(_) => Err(OutfitError::WrongKind {
+            field,
+            hash,
+            expected: kind.as_str(),
+        }),
+        None => Err(OutfitError::UnknownItem { field, hash }),
     }
 }
 
 fn check_weapon(
     weapon: &WeaponPiece,
     catalog: &HashMap<u32, items::Model>,
-) -> std::result::Result<(), String> {
-    find_kind(catalog, weapon.item, Kind::Weapon)?;
+) -> std::result::Result<(), OutfitError> {
+    find_kind(catalog, Field::Weapon, weapon.item, Kind::Weapon)?;
     if let Some(shader) = weapon.shader {
-        find_kind(catalog, shader, Kind::Shader)?;
+        find_kind(catalog, Field::Weapon, shader, Kind::Shader)?;
     }
     Ok(())
 }
 
-fn check_pose(pose: &PoseAngles) -> std::result::Result<(), String> {
+fn check_pose(pose: &PoseAngles) -> std::result::Result<(), OutfitError> {
     if pose.len() > POSE_MAX_BONES {
-        return Err(format!("pose turns more than {POSE_MAX_BONES} bones"));
+        return Err(OutfitError::PoseTooManyBones {
+            max: POSE_MAX_BONES,
+        });
     }
     for (bone, angles) in pose {
         let well_formed = bone.starts_with("b_")
@@ -486,13 +527,16 @@ fn check_pose(pose: &PoseAngles) -> std::result::Result<(), String> {
                 .bytes()
                 .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_');
         if !well_formed {
-            return Err(format!("{bone:?} is not a bone name"));
+            return Err(OutfitError::BoneName { bone: bone.clone() });
         }
         if !angles
             .iter()
             .all(|a| a.is_finite() && a.abs() <= ANGLE_LIMIT)
         {
-            return Err(format!("{bone}: angles must be within ±{ANGLE_LIMIT}°"));
+            return Err(OutfitError::AngleLimit {
+                bone: bone.clone(),
+                limit: ANGLE_LIMIT,
+            });
         }
     }
     Ok(())
@@ -522,8 +566,8 @@ fn new_code() -> String {
 #[allow(async_fn_in_trait)]
 pub trait ModelExt: Sized {
     /// # Errors
-    /// `ModelError::EntityNotFound` when no outfit has this code.
-    async fn find_by_code(db: &DatabaseConnection, code: &str) -> ModelResult<Self>;
+    /// `Error::NotFound` when no outfit has this code.
+    async fn find_by_code(db: &DatabaseConnection, code: &str) -> Result<Self, Error>;
 
     /// Like [`Self::find_by_code`], for a page view by `visitor` (see
     /// [`ViewLedger::admit`]): counts it unless the visitor already added a
@@ -531,26 +575,26 @@ pub trait ModelExt: Sized {
     /// in the ledger.
     ///
     /// # Errors
-    /// `ModelError::EntityNotFound` when no outfit has this code.
+    /// `Error::NotFound` when no outfit has this code.
     async fn find_and_count_view(
         db: &DatabaseConnection,
         code: &str,
         ledger: &ViewLedger,
         visitor: &str,
-    ) -> ModelResult<Self>;
+    ) -> Result<Self, Error>;
 
     /// How many outfits `owner` keeps, listed or not.
     ///
     /// # Errors
     /// Database errors.
-    async fn count_owned(db: &DatabaseConnection, owner: i64) -> ModelResult<u64>;
+    async fn count_owned(db: &DatabaseConnection, owner: i64) -> Result<u64, Error>;
 
     /// Counts a run of "Wear in game" of the outfit with this `code`; an
     /// unknown code counts nothing.
     ///
     /// # Errors
     /// Database errors.
-    async fn count_wear(db: &DatabaseConnection, code: &str) -> ModelResult<()>;
+    async fn count_wear(db: &DatabaseConnection, code: &str) -> Result<(), Error>;
 
     /// How many accounts saved each of `outfits`, by outfit id; an outfit
     /// nobody saved is absent.
@@ -560,13 +604,13 @@ pub trait ModelExt: Sized {
     async fn save_counts(
         db: &DatabaseConnection,
         outfits: &[Self],
-    ) -> ModelResult<HashMap<i64, i64>>;
+    ) -> Result<HashMap<i64, i64>, Error>;
 
     /// How many accounts saved it.
     ///
     /// # Errors
     /// Database errors.
-    async fn save_count(&self, db: &DatabaseConnection) -> ModelResult<i64>;
+    async fn save_count(&self, db: &DatabaseConnection) -> Result<i64, Error>;
 
     /// One page of the outfits listed in the gallery.
     ///
@@ -576,7 +620,7 @@ pub trait ModelExt: Sized {
         db: &DatabaseConnection,
         filter: &Filter,
         pagination: &query::PaginationQuery,
-    ) -> Result<query::PageResponse<Self>>;
+    ) -> Result<query::PageResponse<Self>, Error>;
 
     /// One page of every outfit `owner` saved while signed in, listed or
     /// not, the newest first.
@@ -587,14 +631,14 @@ pub trait ModelExt: Sized {
         db: &DatabaseConnection,
         owner: i64,
         pagination: &query::PaginationQuery,
-    ) -> Result<query::PageResponse<Self>>;
+    ) -> Result<query::PageResponse<Self>, Error>;
 
     /// The share codes of everything `owner` saved while signed in, the
     /// newest first, for a page to know which outfits are theirs.
     ///
     /// # Errors
     /// Database errors.
-    async fn codes_owned(db: &DatabaseConnection, owner: i64) -> ModelResult<Vec<String>>;
+    async fn codes_owned(db: &DatabaseConnection, owner: i64) -> Result<Vec<String>, Error>;
 
     /// Deletes the outfit, the favorites that point at it and its preview
     /// image. The image goes last and best effort: one that is already gone
@@ -603,7 +647,7 @@ pub trait ModelExt: Sized {
     ///
     /// # Errors
     /// Database errors.
-    async fn remove(self, db: &DatabaseConnection, storage: &Storage) -> ModelResult<()>;
+    async fn remove(self, db: &DatabaseConnection, storage: &Storage) -> Result<(), Error>;
 
     /// Bungie names of the accounts that saved `outfits`, by account id.
     ///
@@ -612,7 +656,7 @@ pub trait ModelExt: Sized {
     async fn authors(
         db: &DatabaseConnection,
         outfits: &[Self],
-    ) -> ModelResult<HashMap<i64, String>>;
+    ) -> Result<HashMap<i64, String>, Error>;
 
     /// What each of `outfits` visibly wears, armor only (a card is about the
     /// fashion, not the gun), by outfit id, computed from the payloads. A
@@ -623,19 +667,19 @@ pub trait ModelExt: Sized {
     async fn looks(
         db: &DatabaseConnection,
         outfits: &[Self],
-    ) -> ModelResult<HashMap<i64, Vec<LookPiece>>>;
+    ) -> Result<HashMap<i64, Vec<LookPiece>>, Error>;
 
     /// What a list of `outfits` shows besides their rows.
     ///
     /// # Errors
     /// Database errors.
-    async fn details(db: &DatabaseConnection, outfits: &[Self]) -> ModelResult<Details>;
+    async fn details(db: &DatabaseConnection, outfits: &[Self]) -> Result<Details, Error>;
 
     /// Bungie name of the account that saved it, if one did.
     ///
     /// # Errors
     /// Database errors.
-    async fn author(&self, db: &DatabaseConnection) -> ModelResult<Option<String>>;
+    async fn author(&self, db: &DatabaseConnection) -> Result<Option<String>, Error>;
 
     /// Where the preview image is stored, when there is one.
     #[must_use]
@@ -644,9 +688,9 @@ pub trait ModelExt: Sized {
     /// The preview image's WebP bytes.
     ///
     /// # Errors
-    /// `ModelError::EntityNotFound` when the outfit has no image, or the
+    /// `Error::NotFound` when the outfit has no image, or the
     /// storage error.
-    async fn image(&self, storage: &Storage) -> ModelResult<Vec<u8>>;
+    async fn image(&self, storage: &Storage) -> Result<Vec<u8>, Error>;
 
     /// Saves an outfit already checked by [`NewOutfit::problems`] (and its
     /// `image` by [`NewOutfit::preview`]) under a fresh random code, as
@@ -656,7 +700,7 @@ pub trait ModelExt: Sized {
     /// If the image cannot be stored the outfit is not kept.
     ///
     /// # Errors
-    /// Database or storage errors, or `ModelError::EntityAlreadyExists` if
+    /// Database or storage errors, or `Error::AlreadyExists` if
     /// every drawn code was taken.
     async fn create(
         db: &DatabaseConnection,
@@ -664,16 +708,16 @@ pub trait ModelExt: Sized {
         outfit: &NewOutfit,
         image: Option<&PreviewImage>,
         owner: i64,
-    ) -> ModelResult<Self>;
+    ) -> Result<Self, Error>;
 }
 
 impl ModelExt for Model {
-    async fn find_by_code(db: &DatabaseConnection, code: &str) -> ModelResult<Self> {
+    async fn find_by_code(db: &DatabaseConnection, code: &str) -> Result<Self, Error> {
         Entity::find()
             .filter(Column::Code.eq(code))
             .one(db)
             .await?
-            .ok_or(ModelError::EntityNotFound)
+            .ok_or(Error::NotFound)
     }
 
     async fn find_and_count_view(
@@ -681,7 +725,7 @@ impl ModelExt for Model {
         code: &str,
         ledger: &ViewLedger,
         visitor: &str,
-    ) -> ModelResult<Self> {
+    ) -> Result<Self, Error> {
         let outfit = Self::find_by_code(db, code).await?;
         if ledger.admit(visitor, outfit.id) {
             Entity::update_many()
@@ -693,14 +737,14 @@ impl ModelExt for Model {
         Ok(outfit)
     }
 
-    async fn count_owned(db: &DatabaseConnection, owner: i64) -> ModelResult<u64> {
+    async fn count_owned(db: &DatabaseConnection, owner: i64) -> Result<u64, Error> {
         Ok(Entity::find()
             .filter(Column::OwnerId.eq(owner))
             .count(db)
             .await?)
     }
 
-    async fn count_wear(db: &DatabaseConnection, code: &str) -> ModelResult<()> {
+    async fn count_wear(db: &DatabaseConnection, code: &str) -> Result<(), Error> {
         Entity::update_many()
             .col_expr(Column::Wears, Expr::col(Column::Wears).add(1))
             .filter(Column::Code.eq(code))
@@ -712,7 +756,7 @@ impl ModelExt for Model {
     async fn save_counts(
         db: &DatabaseConnection,
         outfits: &[Self],
-    ) -> ModelResult<HashMap<i64, i64>> {
+    ) -> Result<HashMap<i64, i64>, Error> {
         if outfits.is_empty() {
             return Ok(HashMap::new());
         }
@@ -729,7 +773,7 @@ impl ModelExt for Model {
             .collect())
     }
 
-    async fn save_count(&self, db: &DatabaseConnection) -> ModelResult<i64> {
+    async fn save_count(&self, db: &DatabaseConnection) -> Result<i64, Error> {
         Ok(Self::save_counts(db, std::slice::from_ref(self))
             .await?
             .get(&self.id)
@@ -741,7 +785,7 @@ impl ModelExt for Model {
         db: &DatabaseConnection,
         filter: &Filter,
         pagination: &query::PaginationQuery,
-    ) -> Result<query::PageResponse<Self>> {
+    ) -> Result<query::PageResponse<Self>, Error> {
         let mut select = Entity::find().filter(Column::Listed.eq(true));
         if let Some(author) = filter.author {
             select = select.filter(Column::OwnerId.eq(author));
@@ -756,22 +800,22 @@ impl ModelExt for Model {
         let select = select
             .order_by_desc(Column::CreatedAt)
             .order_by_desc(Column::Id);
-        query::fetch_page(db, select, &bounded(pagination)).await
+        crate::page::fetch(db, select, &bounded(pagination)).await
     }
 
     async fn list_owned(
         db: &DatabaseConnection,
         owner: i64,
         pagination: &query::PaginationQuery,
-    ) -> Result<query::PageResponse<Self>> {
+    ) -> Result<query::PageResponse<Self>, Error> {
         let select = Entity::find()
             .filter(Column::OwnerId.eq(owner))
             .order_by_desc(Column::CreatedAt)
             .order_by_desc(Column::Id);
-        query::fetch_page(db, select, &bounded(pagination)).await
+        crate::page::fetch(db, select, &bounded(pagination)).await
     }
 
-    async fn codes_owned(db: &DatabaseConnection, owner: i64) -> ModelResult<Vec<String>> {
+    async fn codes_owned(db: &DatabaseConnection, owner: i64) -> Result<Vec<String>, Error> {
         Ok(Entity::find()
             .select_only()
             .column(Column::Code)
@@ -783,7 +827,7 @@ impl ModelExt for Model {
             .await?)
     }
 
-    async fn remove(self, db: &DatabaseConnection, storage: &Storage) -> ModelResult<()> {
+    async fn remove(self, db: &DatabaseConnection, storage: &Storage) -> Result<(), Error> {
         let transaction = db.begin().await?;
         saved_outfits::Entity::delete_many()
             .filter(saved_outfits::Column::OutfitId.eq(self.id))
@@ -810,7 +854,7 @@ impl ModelExt for Model {
     async fn authors(
         db: &DatabaseConnection,
         outfits: &[Self],
-    ) -> ModelResult<HashMap<i64, String>> {
+    ) -> Result<HashMap<i64, String>, Error> {
         let ids: BTreeSet<i64> = outfits.iter().filter_map(|o| o.owner_id).collect();
         if ids.is_empty() {
             return Ok(HashMap::new());
@@ -827,7 +871,7 @@ impl ModelExt for Model {
     async fn looks(
         db: &DatabaseConnection,
         outfits: &[Self],
-    ) -> ModelResult<HashMap<i64, Vec<LookPiece>>> {
+    ) -> Result<HashMap<i64, Vec<LookPiece>>, Error> {
         let payloads: Vec<(i64, Payload)> = outfits
             .iter()
             .filter_map(|o| Some((o.id, serde_json::from_value(o.payload.clone()).ok()?)))
@@ -836,16 +880,14 @@ impl ModelExt for Model {
             .iter()
             .flat_map(|(_, payload)| hashes_of(payload, Weapon::Left))
             .collect();
-        let catalog = items::Model::find_summaries(db, &hashes)
-            .await
-            .map_err(|err| ModelError::Any(err.into()))?;
+        let catalog = items::Model::find_summaries(db, &hashes).await?;
         Ok(payloads
             .into_iter()
             .map(|(id, payload)| (id, look(&payload, &catalog, Weapon::Left, &BTreeSet::new())))
             .collect())
     }
 
-    async fn details(db: &DatabaseConnection, outfits: &[Self]) -> ModelResult<Details> {
+    async fn details(db: &DatabaseConnection, outfits: &[Self]) -> Result<Details, Error> {
         Ok(Details {
             authors: Self::authors(db, outfits).await?,
             looks: Self::looks(db, outfits).await?,
@@ -853,7 +895,7 @@ impl ModelExt for Model {
         })
     }
 
-    async fn author(&self, db: &DatabaseConnection) -> ModelResult<Option<String>> {
+    async fn author(&self, db: &DatabaseConnection) -> Result<Option<String>, Error> {
         Ok(Self::authors(db, std::slice::from_ref(self))
             .await?
             .into_values()
@@ -864,12 +906,9 @@ impl ModelExt for Model {
         self.image_key.as_deref().map(Path::new)
     }
 
-    async fn image(&self, storage: &Storage) -> ModelResult<Vec<u8>> {
-        let path = self.image_path().ok_or(ModelError::EntityNotFound)?;
-        storage
-            .download(path)
-            .await
-            .map_err(|e| ModelError::Any(e.into()))
+    async fn image(&self, storage: &Storage) -> Result<Vec<u8>, Error> {
+        let path = self.image_path().ok_or(Error::NotFound)?;
+        storage.download(path).await.map_err(Error::Image)
     }
 
     async fn create(
@@ -878,9 +917,8 @@ impl ModelExt for Model {
         outfit: &NewOutfit,
         image: Option<&PreviewImage>,
         owner: i64,
-    ) -> ModelResult<Self> {
-        let payload =
-            serde_json::to_value(&outfit.payload).map_err(|e| ModelError::Any(e.into()))?;
+    ) -> Result<Self, Error> {
+        let payload = serde_json::to_value(&outfit.payload)?;
         let name = outfit.clean_name();
         for _ in 0..CODE_ATTEMPTS {
             let code = new_code();
@@ -905,11 +943,11 @@ impl ModelExt for Model {
                 && let Err(error) = storage.upload(path, &image.0).await
             {
                 created.delete(db).await?;
-                return Err(ModelError::Any(error.into()));
+                return Err(Error::Image(error));
             }
             return Ok(created);
         }
-        Err(ModelError::EntityAlreadyExists)
+        Err(Error::AlreadyExists)
     }
 }
 

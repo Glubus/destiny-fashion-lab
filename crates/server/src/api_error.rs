@@ -29,8 +29,6 @@ use dfl_types::error::{ErrorBody, ErrorCode};
 use loco_rs::model::ModelError;
 use server_fns::FnError;
 
-use wear::PlanError;
-
 /// `axum::Json` for a request body, with a malformed one refused as an
 /// `ApiError` (a refusal, not logged as a fault).
 #[derive(FromRequest)]
@@ -267,6 +265,23 @@ impl From<bungie::Error> for ApiError {
     }
 }
 
+/// A missing outfit is a 404, a share code that cannot be drawn a conflict;
+/// the rest is ours.
+impl From<wardrobe::Error> for ApiError {
+    fn from(err: wardrobe::Error) -> Self {
+        match err {
+            wardrobe::Error::NotFound => Self::not_found(),
+            wardrobe::Error::AlreadyExists => {
+                Self::coded(ErrorCode::Conflict, "Resource already exists")
+            }
+            wardrobe::Error::Catalog(err) => err.into(),
+            err @ (wardrobe::Error::Db(_)
+            | wardrobe::Error::Image(_)
+            | wardrobe::Error::Payload(_)) => Self::internal(err),
+        }
+    }
+}
+
 /// A missing account is a 404 as it was; Bungie failing to renew a token is
 /// Bungie's 502; the rest is ours.
 impl From<accounts::Error> for ApiError {
@@ -281,13 +296,13 @@ impl From<accounts::Error> for ApiError {
     }
 }
 
-impl From<PlanError> for ApiError {
-    fn from(err: PlanError) -> Self {
+impl From<wear::Error> for ApiError {
+    fn from(err: wear::Error) -> Self {
         match err {
-            PlanError::NoCharacter => Self::not_found(),
-            err @ PlanError::WrongClass(_) => Self::bad_request(err.to_string()),
-            PlanError::Bungie(err) => err.into(),
-            PlanError::Model(err) => err.into(),
+            wear::Error::NoCharacter => Self::not_found(),
+            err @ wear::Error::WrongClass { .. } => Self::bad_request(err.to_string()),
+            wear::Error::Bungie(err) => err.into(),
+            wear::Error::Catalog(err) => err.into(),
         }
     }
 }

@@ -4,6 +4,7 @@ use loco_rs::prelude::*;
 use sea_orm::{JoinType, QuerySelect, RelationTrait, SqlErr};
 
 use super::outfits;
+use crate::Error;
 use crate::outfits::ModelExt as _;
 pub use entities::saved_outfits::{ActiveModel, Column, Entity, Model, Relation};
 pub type SavedOutfits = Entity;
@@ -17,17 +18,17 @@ pub trait ModelExt: Sized {
     /// not: whoever has the code may. Saving it again changes nothing.
     ///
     /// # Errors
-    /// `ModelError::EntityNotFound` when no outfit has this code, or database
+    /// `Error::NotFound` when no outfit has this code, or database
     /// errors.
-    async fn add(db: &DatabaseConnection, account_id: i64, code: &str) -> ModelResult<()>;
+    async fn add(db: &DatabaseConnection, account_id: i64, code: &str) -> Result<(), Error>;
 
     /// Takes the outfit with share code `code` off `account_id`'s saved
     /// ones. Not saved is fine.
     ///
     /// # Errors
-    /// `ModelError::EntityNotFound` when no outfit has this code, or database
+    /// `Error::NotFound` when no outfit has this code, or database
     /// errors.
-    async fn remove(db: &DatabaseConnection, account_id: i64, code: &str) -> ModelResult<()>;
+    async fn remove(db: &DatabaseConnection, account_id: i64, code: &str) -> Result<(), Error>;
 
     /// One page of the outfits `account_id` saved, the last saved first.
     ///
@@ -37,18 +38,18 @@ pub trait ModelExt: Sized {
         db: &DatabaseConnection,
         account_id: i64,
         pagination: &query::PaginationQuery,
-    ) -> Result<query::PageResponse<outfits::Model>>;
+    ) -> Result<query::PageResponse<outfits::Model>, Error>;
 
     /// The share codes of everything `account_id` saved, for a page to know
     /// which of its outfits are.
     ///
     /// # Errors
     /// Database errors.
-    async fn codes(db: &DatabaseConnection, account_id: i64) -> ModelResult<Vec<String>>;
+    async fn codes(db: &DatabaseConnection, account_id: i64) -> Result<Vec<String>, Error>;
 }
 
 impl ModelExt for Model {
-    async fn add(db: &DatabaseConnection, account_id: i64, code: &str) -> ModelResult<()> {
+    async fn add(db: &DatabaseConnection, account_id: i64, code: &str) -> Result<(), Error> {
         let outfit = outfits::Model::find_by_code(db, code).await?;
         let already = Entity::find()
             .filter(Column::AccountId.eq(account_id))
@@ -72,7 +73,7 @@ impl ModelExt for Model {
         }
     }
 
-    async fn remove(db: &DatabaseConnection, account_id: i64, code: &str) -> ModelResult<()> {
+    async fn remove(db: &DatabaseConnection, account_id: i64, code: &str) -> Result<(), Error> {
         let outfit = outfits::Model::find_by_code(db, code).await?;
         Entity::delete_many()
             .filter(Column::AccountId.eq(account_id))
@@ -86,16 +87,16 @@ impl ModelExt for Model {
         db: &DatabaseConnection,
         account_id: i64,
         pagination: &query::PaginationQuery,
-    ) -> Result<query::PageResponse<outfits::Model>> {
+    ) -> Result<query::PageResponse<outfits::Model>, Error> {
         let select = outfits::Entity::find()
             .join(JoinType::InnerJoin, Relation::Outfits.def().rev())
             .filter(Column::AccountId.eq(account_id))
             .order_by_desc(Column::CreatedAt)
             .order_by_desc(Column::Id);
-        query::fetch_page(db, select, pagination).await
+        crate::page::fetch(db, select, pagination).await
     }
 
-    async fn codes(db: &DatabaseConnection, account_id: i64) -> ModelResult<Vec<String>> {
+    async fn codes(db: &DatabaseConnection, account_id: i64) -> Result<Vec<String>, Error> {
         Ok(outfits::Entity::find()
             .select_only()
             .column(outfits::Column::Code)

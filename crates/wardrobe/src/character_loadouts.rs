@@ -18,6 +18,7 @@ use dfl_types::guardian::{Body, Class};
 use loco_rs::prelude::*;
 
 use super::character_outfit::{Assembly, CharacterOutfit, KINETIC_BUCKET, known_plugs};
+use crate::Error;
 use catalog::items::ModelExt as _;
 use catalog::items::{self, Kind, Slot};
 use catalog::manifest_definitions::ModelExt as _;
@@ -63,7 +64,7 @@ impl CharacterLoadouts {
         profile: &Profile,
         character: &Character,
         class: Class,
-    ) -> ModelResult<Self> {
+    ) -> Result<Self, Error> {
         let id = &character.character_id;
         let saved = match profile.saved_loadouts(id) {
             Ok(saved) => saved,
@@ -87,7 +88,7 @@ impl Definitions {
         profile: &Profile,
         character_id: &str,
         saved: &[(usize, &bungie::Loadout)],
-    ) -> ModelResult<Self> {
+    ) -> Result<Self, Error> {
         let mut hashes = Vec::new();
         for (_, loadout) in saved {
             for item in &loadout.items {
@@ -108,9 +109,7 @@ impl Definitions {
         }
         hashes.sort_unstable();
         hashes.dedup();
-        let catalog = items::Model::find_by_hashes(db, &hashes)
-            .await
-            .map_err(|err| ModelError::Any(err.into()))?;
+        let catalog = items::Model::find_by_hashes(db, &hashes).await?;
 
         let weapons: Vec<u32> = catalog
             .iter()
@@ -119,8 +118,7 @@ impl Definitions {
             .collect();
         let weapon_buckets =
             manifest_definitions::Model::values(db, Definition::WeaponBucket, &weapons)
-                .await
-                .map_err(|err| ModelError::Any(err.into()))?
+                .await?
                 .into_iter()
                 .filter_map(|(hash, bucket)| Some((hash, bucket.parse().ok()?)))
                 .collect();
@@ -129,8 +127,7 @@ impl Definitions {
             catalog,
             weapon_buckets,
             names: manifest_definitions::Model::values(db, Definition::LoadoutName, &name_hashes)
-                .await
-                .map_err(|err| ModelError::Any(err.into()))?,
+                .await?,
         })
     }
 }

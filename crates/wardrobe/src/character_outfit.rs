@@ -11,6 +11,7 @@ use dfl_types::guardian::{Body, Class};
 use loco_rs::prelude::*;
 
 use super::outfits::{Payload, Piece, V1, WeaponPiece};
+use crate::{Error, OutfitError};
 use catalog::items::ModelExt as _;
 use catalog::items::{self, Kind, Slot};
 
@@ -41,11 +42,9 @@ impl CharacterOutfit {
         profile: &Profile,
         character: &Character,
         class: Class,
-    ) -> ModelResult<Self> {
+    ) -> Result<Self, Error> {
         let id = &character.character_id;
-        let catalog = items::Model::find_by_hashes(db, &worn_hashes(profile, id))
-            .await
-            .map_err(|err| ModelError::Any(err.into()))?;
+        let catalog = items::Model::find_by_hashes(db, &worn_hashes(profile, id)).await?;
         Ok(Self::map(class, character.body(), profile, id, &catalog))
     }
 
@@ -228,17 +227,16 @@ fn armor_piece(
     slot: Slot,
     item: Option<&items::Model>,
     plugs: &[(u32, &items::Model)],
-) -> Result<Piece, String> {
+) -> Result<Piece, OutfitError> {
     let item = item
         .filter(|item| item.kind == Kind::Armor.as_str())
-        .ok_or("this armor is not in the catalog")?;
+        .ok_or(OutfitError::ArmorNotInCatalog)?;
     if item.class.as_deref() != Some(class.as_str()) || item.slot.as_deref() != Some(slot.as_str())
     {
-        return Err(format!(
-            "{} is not {} armor for this slot",
-            item.name,
-            class.as_str()
-        ));
+        return Err(OutfitError::ArmorMisfit {
+            name: item.name.clone(),
+            class,
+        });
     }
     // An ornament, or another legendary piece's look (transmog).
     let ornament = plugs
@@ -255,10 +253,10 @@ fn armor_piece(
 fn weapon_piece(
     item: Option<&items::Model>,
     plugs: &[(u32, &items::Model)],
-) -> Result<WeaponPiece, String> {
+) -> Result<WeaponPiece, OutfitError> {
     let item = item
         .filter(|item| item.kind == Kind::Weapon.as_str())
-        .ok_or("this weapon is not in the catalog")?;
+        .ok_or(OutfitError::WeaponNotInCatalog)?;
     Ok(WeaponPiece {
         item: hash_of(item)?,
         shader: shader(plugs),
@@ -266,8 +264,11 @@ fn weapon_piece(
 }
 
 /// Catalog hashes are stored signed; ours all fit a `u32`.
-fn hash_of(item: &items::Model) -> Result<u32, String> {
-    u32::try_from(item.hash).map_err(|_| format!("{} has an unusable hash", item.name))
+fn hash_of(item: &items::Model) -> Result<u32, OutfitError> {
+    u32::try_from(item.hash).map_err(|source| OutfitError::UnusableHash {
+        name: item.name.clone(),
+        source,
+    })
 }
 
 #[cfg(test)]
