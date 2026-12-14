@@ -2,8 +2,6 @@
 //! (`ssr` feature), hydrated in the browser (`hydrate` feature, which also
 //! brings the 3D viewer).
 
-pub mod core;
-mod pages;
 #[cfg(feature = "ssr")]
 pub mod style;
 
@@ -16,12 +14,10 @@ use leptos_router::{
     path,
 };
 
-use crate::{
-    core::{account, outfit, owned, saved},
-    pages::{
-        Creator, EditorPage, Gallery, ImportToast, Landing, LoadoutsPage, Look, MyOutfitsPage,
-        NavBar, NotFound, SITE_NAME, SavedPage, Shared,
-    },
+use app_core::{account, outfit, owned, saved};
+use app_pages::{
+    Creator, EditorPage, Gallery, ImportToast, Landing, LoadoutsPage, Look, MyOutfitsPage, NavBar,
+    NotFound, SITE_NAME, SavedPage, Shared,
 };
 /// Where the source code is published.
 const SOURCE_URL: &str = "https://github.com/Glubus/destiny-fashion-lab";

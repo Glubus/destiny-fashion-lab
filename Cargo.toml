@@ -6,6 +6,8 @@ members = [
     "crates/tgx",
     "crates/viewer",
     "crates/app",
+    "crates/app-core",
+    "crates/app-pages",
     "crates/frontend",
     "crates/glubus-ui",
 ]

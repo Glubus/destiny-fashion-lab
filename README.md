@@ -12,7 +12,9 @@ Pure Rust, from the server to the WebGL renderer.
 | --- | --- |
 | `crates/tgx` | Reads Destiny's TGX/TGXM containers: geometry, skinning, dyes, skeleton and animations. No I/O, no rendering. |
 | `crates/viewer` | Renders the gear in WebGL2 with [three-d], with Destiny 2's gear materials and shaders. |
-| `crates/app` | The Leptos app: editor, gallery, loadouts. Rendered on the server, hydrated in the browser. |
+| `crates/app` | The Leptos app shell: routes, document, the site's stylesheet. Rendered on the server, hydrated in the browser. |
+| `crates/app-pages` | The pages: editor, gallery, loadouts, the 3D stage and its thumbnails. |
+| `crates/app-core` | What the pages share: the outfit and pose models, the server calls, the signed-in visitor. |
 | `crates/frontend` | The wasm entry point that hydrates the app. |
 | `crates/glubus-ui` | The UI components the app is built from. |
 | `crates/server` | [Loco] server: API, database, Bungie sign-in, the manifest import and a cache of Bungie's CDN. |

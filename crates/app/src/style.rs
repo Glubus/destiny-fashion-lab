@@ -5,12 +5,9 @@
 
 use std::sync::LazyLock;
 
-/// The app's sheets, after the components': a later rule wins a tie.
-const OWN: [&str; 3] = [
-    include_str!("../style/shell.css"),
-    include_str!("../style/pages.css"),
-    include_str!("../style/stage.css"),
-];
+/// The route shell's own sheet, then the pages' (`app_pages::SHEETS`), after
+/// the components': a later rule wins a tie.
+const SHELL: &str = include_str!("../style/shell.css");
 
 pub struct Bundle {
     /// Where the browser asks for it.
@@ -30,7 +27,7 @@ pub static BUNDLE: LazyLock<Bundle> = LazyLock::new(|| {
     let mut css = String::from(glubus_ui::css::BASE);
     css.push('\n');
     css.push_str(&glubus_ui::css::stylesheet());
-    for sheet in OWN {
+    for sheet in std::iter::once(SHELL).chain(app_pages::SHEETS) {
         css.push('\n');
         css.push_str(sheet);
     }
