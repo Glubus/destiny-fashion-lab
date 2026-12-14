@@ -210,19 +210,15 @@ pub fn WearInGame(editor: Editor, saved: Option<String>, open: RwSignal<bool>) -
             step.set(Step::Running(Run::default()));
             let code = saved.get_value();
             leptos::task::spawn_local(async move {
-                let told = state::api::client::wear_outfit(
-                    &character.id,
-                    &payload,
-                    code.as_deref(),
-                    |event| {
+                let told =
+                    state::api::wear_outfit(&character.id, &payload, code.as_deref(), |event| {
                         step.update(|step| {
                             if let Step::Running(run) = step {
                                 run.take(event);
                             }
                         });
-                    },
-                )
-                .await;
+                    })
+                    .await;
                 let cut = matches!(
                     step.get_untracked(),
                     Step::Running(Run { status: None, .. })

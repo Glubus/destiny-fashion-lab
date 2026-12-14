@@ -107,7 +107,7 @@ async fn renders_an_outfit_from_its_link_and_stores_nothing() {
                 r#"<meta property="og:description" content="Male Titan · 1 piece""#.to_owned(),
                 format!(r#"<meta property="og:url" content="https://dfl.test/look/{encoded}""#),
                 r#"<meta name="twitter:card" content="summary""#.to_owned(),
-                format!("/api/items/{TITAN_HELMET}"),
+                format!("/rpc/item?hash={TITAN_HELMET}"),
                 format!("#{TITAN_HELMET}"),
             ] {
                 assert!(html.contains(&expected), "{expected}\n{html}");

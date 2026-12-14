@@ -4,8 +4,8 @@ use crate::thumbnails::cache::cache_key;
 use glubus_ui::ShareState;
 use leptos::{prelude::*, task::spawn_local, wasm_bindgen::JsValue};
 use state::{
-    api::{SaveError, client},
     outfit::Payload,
+    text::{Action, explain, field_errors},
 };
 use wasm_bindgen_futures::JsFuture;
 
@@ -81,28 +81,30 @@ async fn run_share(name: &str, payload: &Payload, epoch: u64) -> Outcome {
             } else {
                 name
             };
-            match client::save(name, payload, false, image.as_deref()).await {
+            match state::api::save(name, payload, false, image.as_deref()).await {
                 Ok(code) => {
                     remember_code(&key, &code);
                     code
                 }
-                Err(SaveError::Invalid(errors)) => {
-                    return Outcome::Failed(
-                        errors
+                Err(error) => {
+                    let fields = field_errors(&error);
+                    return Outcome::Failed(if fields.is_empty() {
+                        explain(&error, Action::Save)
+                    } else {
+                        fields
                             .into_iter()
                             .map(|(field, message)| format!("{field}: {message}"))
                             .collect::<Vec<_>>()
-                            .join(", "),
-                    );
+                            .join(", ")
+                    });
                 }
-                Err(SaveError::Other(message)) => return Outcome::Failed(message),
             }
         }
     };
     if page_left(epoch) {
         return Outcome::Left;
     }
-    deliver(&format!("{}/o/{code}", client::origin()), name).await
+    deliver(&format!("{}/o/{code}", state::api::origin()), name).await
 }
 
 /// The share sheet when the browser has one, else the clipboard.

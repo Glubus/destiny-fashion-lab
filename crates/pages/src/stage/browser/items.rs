@@ -2,10 +2,7 @@ use super::render::redraw;
 use super::state::{CACHE, CDN_CLIENT, PENDING, viewer_body, with_state};
 use crate::stage::StageStatus;
 use leptos::{prelude::*, task::spawn_local};
-use state::{
-    api::client,
-    outfit::{Body, Editor, Label, SlotPick, WeaponPick},
-};
+use state::outfit::{Body, Editor, Label, SlotPick, WeaponPick};
 use std::rc::Rc;
 use viewer::LoadedItem;
 
@@ -189,7 +186,9 @@ async fn load_item(hash: u32, body: Body, learn: Learn) -> Result<Rc<LoadedItem>
                 let cdn = CDN_CLIENT.with(Clone::clone);
                 let learn = learn.clone();
                 async move {
-                    let (label, item) = client::item(hash).await?;
+                    let (label, item) = state::api::item(hash)
+                        .await
+                        .map_err(|error| state::text::explain(&error, state::text::Action::Item))?;
                     // The name shows while the files download.
                     learn(hash, label.clone());
                     let loaded = cdn

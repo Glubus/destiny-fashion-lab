@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 dfl-types.workspace = true
 state = { path = "../state" }
+server-fns = { path = "../server-fns" }
 glubus-ui = { path = "../glubus-ui" }
 leptos.workspace = true
 leptos_meta.workspace = true
@@ -50,5 +51,5 @@ web-sys = { version = "0.3", optional = true, features = [
 ] }
 
 [features]
-hydrate = ["state/hydrate", "leptos/hydrate", "glubus-ui/hydrate", "dep:viewer", "dep:reqwest", "dep:web-sys", "dep:send_wrapper", "dep:js-sys", "dep:wasm-bindgen-futures", "dep:futures-util"]
-ssr = ["state/ssr", "leptos/ssr", "leptos_meta/ssr", "leptos_router/ssr", "glubus-ui/ssr", "dep:leptos_axum", "dep:http"]
+hydrate = ["state/hydrate", "server-fns/hydrate", "leptos/hydrate", "glubus-ui/hydrate", "dep:viewer", "dep:reqwest", "dep:web-sys", "dep:send_wrapper", "dep:js-sys", "dep:wasm-bindgen-futures", "dep:futures-util"]
+ssr = ["state/ssr", "server-fns/ssr", "leptos/ssr", "leptos_meta/ssr", "leptos_router/ssr", "glubus-ui/ssr", "dep:leptos_axum", "dep:http"]

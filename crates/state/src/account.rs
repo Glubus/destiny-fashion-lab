@@ -84,7 +84,7 @@ pub fn provide() {
     #[cfg(feature = "hydrate")]
     Effect::new(move |_| {
         leptos::task::spawn_local(async move {
-            if let Ok(found) = crate::api::client::me().await {
+            if let Ok(found) = server_fns::me().await {
                 me.set(Some(found));
             }
         });
@@ -99,8 +99,10 @@ pub fn import(editor: Editor, id: String, loadout: Option<usize>, notice: RwSign
         notice.set(Notice::Busy);
         leptos::task::spawn_local(async move {
             let found = match loadout {
-                None => crate::api::client::character_outfit(&id).await,
-                Some(index) => crate::api::client::read_loadout(&id, index).await,
+                None => server_fns::character_outfit(id)
+                    .await
+                    .map_err(|error| crate::text::explain(&error, crate::text::Action::ReadBungie)),
+                Some(index) => crate::api::read_loadout(&id, index).await,
             };
             match found {
                 Ok(imported) => {

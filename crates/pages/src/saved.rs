@@ -58,7 +58,9 @@ pub fn SavedPage() -> impl IntoView {
             })
         ) {
             leptos::task::spawn_local(async move {
-                found.set(Some(state::api::client::saved_page(page).await));
+                found.set(Some(server_fns::saved_page(page).await.map_err(|error| {
+                    state::text::explain(&error, state::text::Action::ReadSaved)
+                })));
             });
         }
     });

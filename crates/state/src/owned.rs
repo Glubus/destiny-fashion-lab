@@ -86,7 +86,7 @@ pub fn provide() {
         );
         if signed_in && asked != Some(true) {
             leptos::task::spawn_local(async move {
-                if let Ok(found) = crate::api::client::owned().await {
+                if let Ok(found) = server_fns::owned().await {
                     owned.set(found);
                 }
             });

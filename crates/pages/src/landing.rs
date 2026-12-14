@@ -8,10 +8,7 @@ use leptos::prelude::*;
 use leptos_meta::Meta;
 
 use dfl_types::{account::Me, gallery::GalleryQuery};
-use state::{
-    account::{LikelySignedIn, Session},
-    api,
-};
+use state::account::{LikelySignedIn, Session};
 
 use crate::{CharacterBanner, SITE_NAME, gallery::Card};
 
@@ -41,7 +38,9 @@ fn steps() -> impl IntoView {
 pub fn Landing() -> impl IntoView {
     let Session(me) = expect_context();
     let LikelySignedIn(likely) = expect_context();
-    let latest = Resource::new(GalleryQuery::default, api::gallery_loader());
+    let latest = Resource::new(GalleryQuery::default, |query| async move {
+        server_fns::gallery(query).await.ok()
+    });
     let aside = move || {
         match me.get() {
         Some(Me { signed_in: true, characters: Some(characters), .. }) if !characters.is_empty() => {

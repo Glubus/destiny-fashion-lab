@@ -66,7 +66,7 @@ pub(super) fn StageBar(
     let save = Callback::new(move |()| {
         #[cfg(feature = "hydrate")]
         {
-            use state::api::{SaveError, client};
+            use state::text::{Action, explain, field_errors};
 
             let payload = editor.payload();
             let title = name.get_untracked();
@@ -77,7 +77,7 @@ pub(super) fn StageBar(
             saving.set(true);
             let navigate = navigate.clone();
             leptos::task::spawn_local(async move {
-                let result = client::save(&title, &payload, listed, image.as_deref()).await;
+                let result = state::api::save(&title, &payload, listed, image.as_deref()).await;
                 saving.set(false);
                 match result {
                     Ok(code) => {
@@ -85,13 +85,17 @@ pub(super) fn StageBar(
                         save_open.set(false);
                         navigate(&format!("/o/{code}"), Default::default());
                     }
-                    Err(SaveError::Invalid(errors)) => problems.set(
-                        errors
-                            .into_iter()
-                            .map(|(field, message)| format!("{field} : {message}"))
-                            .collect(),
-                    ),
-                    Err(SaveError::Other(message)) => problems.set(vec![message]),
+                    Err(error) => {
+                        let fields = field_errors(&error);
+                        problems.set(if fields.is_empty() {
+                            vec![explain(&error, Action::Save)]
+                        } else {
+                            fields
+                                .into_iter()
+                                .map(|(field, message)| format!("{field} : {message}"))
+                                .collect()
+                        });
+                    }
                 }
             });
         }
@@ -290,7 +294,7 @@ fn look_href(payload: &state::outfit::Payload) -> String {
     let path = format!("/look/{}", state::link::encode(payload));
     #[cfg(feature = "hydrate")]
     {
-        format!("{}{path}", state::api::client::origin())
+        format!("{}{path}", state::api::origin())
     }
     #[cfg(not(feature = "hydrate"))]
     {

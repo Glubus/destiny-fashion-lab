@@ -54,9 +54,12 @@ impl Saved {
         {
             let code = code.to_owned();
             leptos::task::spawn_local(async move {
-                if let Err(message) = crate::api::client::set_saved(&code, saved).await {
+                if let Err(error) = server_fns::set_saved(code.clone(), saved).await {
                     self.set(&code, !saved);
-                    self.notice.set(Notice::Failed(message));
+                    self.notice.set(Notice::Failed(crate::text::explain(
+                        &error,
+                        crate::text::Action::SetSaved,
+                    )));
                 }
             });
         }
@@ -83,7 +86,7 @@ pub fn provide() {
             })
         ) {
             leptos::task::spawn_local(async move {
-                if let Ok(found) = crate::api::client::saved_codes().await {
+                if let Ok(found) = server_fns::saved_codes().await {
                     codes.set(Some(found.into_iter().collect()));
                 }
             });

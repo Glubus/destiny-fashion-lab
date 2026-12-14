@@ -39,7 +39,7 @@ pub(super) fn ArmorCard(editor: Editor, place: Slot) -> impl IntoView {
             return;
         }
         leptos::task::spawn_local(async move {
-            if let Ok((label, _)) = state::api::client::item(hash).await {
+            if let Ok((label, _)) = state::api::item(hash).await {
                 editor.labels.update(|labels| {
                     labels.insert(hash, label);
                 });

@@ -8,7 +8,6 @@ use leptos_meta::{Meta, Title};
 use leptos_router::hooks::{use_params_map, use_query_map};
 
 use dfl_types::gallery::GalleryQuery;
-use state::api;
 
 use crate::{
     SITE_NAME,
@@ -48,7 +47,10 @@ fn CreatorOutfits(author: i64) -> impl IntoView {
             ..GalleryQuery::from_params(|key| params.get(key))
         })
     });
-    let page = Resource::new(move || query.get(), api::gallery_loader());
+    let page = Resource::new(
+        move || query.get(),
+        |query| async move { server_fns::gallery(query).await.ok() },
+    );
     view! {
         <Page class="gallery">
             <Suspense fallback=|| view! { <Loading/> }>

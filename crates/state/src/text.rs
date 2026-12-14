@@ -78,6 +78,20 @@ impl Cause {
     }
 }
 
+/// The fields a refused save names, with why, in the server's order.
+#[must_use]
+pub fn field_errors(error: &FnError) -> Vec<(String, String)> {
+    match error {
+        FnError::Api { body, .. } => body
+            .errors
+            .iter()
+            .flatten()
+            .map(|(field, message)| (field.clone(), message.clone()))
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
 /// The text for `error`, which `action` met.
 #[must_use]
 pub fn explain(error: &FnError, action: Action) -> String {

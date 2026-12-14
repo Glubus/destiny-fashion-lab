@@ -14,12 +14,10 @@ leptos.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 viewer = { path = "../viewer", optional = true }
-send_wrapper = { version = "0.6", optional = true }
 js-sys = { version = "0.3", optional = true }
 futures-util = { version = "0.3", default-features = false, features = ["std"], optional = true }
-reqwest = { version = "0.13", default-features = false, features = ["stream"], optional = true }
 web-sys = { version = "0.3", optional = true, features = ["Location", "Window"] }
 
 [features]
-hydrate = ["leptos/hydrate", "server-fns/hydrate", "glubus-ui/hydrate", "dep:viewer", "dep:reqwest", "dep:web-sys", "dep:send_wrapper", "dep:js-sys", "dep:futures-util"]
+hydrate = ["leptos/hydrate", "server-fns/hydrate", "glubus-ui/hydrate", "dep:viewer", "dep:web-sys", "dep:js-sys", "dep:futures-util"]
 ssr = ["leptos/ssr", "server-fns/ssr", "glubus-ui/ssr"]

@@ -12,7 +12,7 @@ mod error;
 mod fns;
 
 #[cfg(feature = "ssr")]
-pub use backend::{Backend, Shared, backend, respond, set_cookie};
+pub use backend::{Backend, Shared, backend, look_for_page, outfit_for_page, respond, set_cookie};
 pub use error::FnError;
 pub use fns::*;
 

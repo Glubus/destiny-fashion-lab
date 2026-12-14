@@ -38,12 +38,15 @@ fn delete(
     {
         busy.set(true);
         leptos::task::spawn_local(async move {
-            let result = state::api::client::delete_outfit(&code).await;
+            let result = server_fns::delete_outfit(code).await;
             busy.set(false);
             let ok = result.is_ok();
             match result {
                 Ok(()) => notice.set(Notice::Done(format!("Deleted “{name}”."))),
-                Err(message) => notice.set(Notice::Failed(message)),
+                Err(error) => notice.set(Notice::Failed(state::text::explain(
+                    &error,
+                    state::text::Action::Delete,
+                ))),
             }
             finished.run(ok);
         });
@@ -100,7 +103,9 @@ pub fn MyOutfitsPage() -> impl IntoView {
             ) {
                 let navigate = navigate.clone();
                 leptos::task::spawn_local(async move {
-                    let result = state::api::client::my_outfits_page(page).await;
+                    let result = server_fns::my_outfits_page(page).await.map_err(|error| {
+                        state::text::explain(&error, state::text::Action::ReadOutfits)
+                    });
                     // The last outfit of a page went: the one before it.
                     if page > 1 && matches!(&result, Ok(read) if read.items.is_empty()) {
                         navigate(&href(page - 1), Default::default());
@@ -257,7 +262,7 @@ pub fn DeleteOutfit(code: String, name: String) -> impl IntoView {
             })
         ) {
             leptos::task::spawn_local(async move {
-                if let Ok(codes) = state::api::client::my_outfit_codes().await {
+                if let Ok(codes) = server_fns::my_outfit_codes().await {
                     mine.set(code.with_value(|code| codes.contains(code)));
                 }
             });

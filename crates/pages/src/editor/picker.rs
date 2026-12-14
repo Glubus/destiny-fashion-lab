@@ -229,10 +229,10 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
     let results = LocalResource::new(move || {
         let query = query();
         async move {
-            match state::api::client::catalog(query.clone()).await {
-                Err(error) if error == state::api::client::OWNED_REFUSED => {
+            match server_fns::catalog(query.clone()).await {
+                Err(error) if query.owned && error.refuses_owned_filter() => {
                     refused.set(true);
-                    state::api::client::catalog(CatalogQuery {
+                    server_fns::catalog(CatalogQuery {
                         owned: false,
                         ..query
                     })
@@ -240,6 +240,7 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
                 }
                 other => other,
             }
+            .map_err(|error| state::text::explain(&error, state::text::Action::Catalog))
         }
     });
     #[cfg(not(feature = "hydrate"))]

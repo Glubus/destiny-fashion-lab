@@ -13,7 +13,6 @@ use leptos_router::hooks::use_query_map;
 
 use dfl_types::gallery::{GalleryEntry, GalleryPage, GalleryQuery, GallerySort};
 use state::{
-    api,
     outfit::Class,
     owned::{self, Owned},
 };
@@ -25,7 +24,10 @@ pub fn Gallery() -> impl IntoView {
     let params = use_query_map();
     let query =
         Memo::new(move |_| params.with(|params| GalleryQuery::from_params(|key| params.get(key))));
-    let page = Resource::new(move || query.get(), api::gallery_loader());
+    let page = Resource::new(
+        move || query.get(),
+        |query| async move { server_fns::gallery(query).await.ok() },
+    );
     view! {
         <Title text="Gallery — Destiny Fashion Lab"/>
         <Meta property="og:title" content="Gallery — Destiny Fashion Lab"/>

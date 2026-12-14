@@ -65,7 +65,7 @@ fn AccountMenu(name: String, characters: Option<Vec<Character>>) -> impl IntoVie
     let sign_out = Callback::new(move |()| {
         #[cfg(feature = "hydrate")]
         leptos::task::spawn_local(async move {
-            if state::api::client::sign_out().await.is_ok() {
+            if server_fns::sign_out().await.is_ok() {
                 open.set(false);
                 me.set(Some(Me::signed_out()));
                 notice.set(Notice::Quiet);

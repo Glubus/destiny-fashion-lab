@@ -61,7 +61,9 @@ pub fn LoadoutsPage() -> impl IntoView {
             })
         ) {
             leptos::task::spawn_local(async move {
-                found.set(Some(state::api::client::loadouts_overview().await));
+                found.set(Some(server_fns::loadouts_overview().await.map_err(
+                    |error| state::text::explain(&error, state::text::Action::ReadBungie),
+                )));
             });
             return true;
         }

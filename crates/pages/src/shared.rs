@@ -20,9 +20,8 @@ use crate::{SITE_NAME, editor::EditorView};
 pub fn Shared() -> impl IntoView {
     let params = use_params_map();
     let code = move || params.read().get("code").unwrap_or_default();
-    let loader = api::outfit_loader();
-    let outfit = Resource::new(code, loader);
-    let origin = Resource::new(|| (), api::origin_loader());
+    let outfit = Resource::new(code, api::shared_outfit);
+    let origin = api::site_origin();
     view! {
         <Suspense fallback=|| view! { <Loading/> }>
             {move || Suspend::new(async move {
@@ -63,9 +62,8 @@ pub fn Shared() -> impl IntoView {
 pub fn Look() -> impl IntoView {
     let params = use_params_map();
     let link = move || params.read().get("link").unwrap_or_default();
-    let loader = api::look_loader();
-    let payload = Resource::new(link, loader);
-    let origin = Resource::new(|| (), api::origin_loader());
+    let payload = Resource::new(link, api::shared_look);
+    let origin = api::site_origin();
     view! {
         <Suspense fallback=|| view! { <Loading/> }>
             {move || Suspend::new(async move {
@@ -120,7 +118,7 @@ fn ItemPreloads(payload: outfit::Payload) -> impl IntoView {
                     rel="preload"
                     as_="fetch"
                     crossorigin="anonymous"
-                    href=format!("/api/items/{hash}")
+                    href=format!("/rpc/item?hash={hash}")
                 />
             }
         })

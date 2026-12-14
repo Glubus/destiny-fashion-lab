@@ -83,6 +83,27 @@ pub fn backend() -> Result<(Shared, Parts), FnError> {
         })
 }
 
+/// A saved outfit, read to render the page that shows it: counts one view
+/// per visitor and hour. Only a server render calls it; it is no function,
+/// so a browser cannot count a view by calling it.
+///
+/// # Errors
+/// `NotFound` for an unknown code.
+pub async fn outfit_for_page(code: String) -> Result<SharedOutfit, FnError> {
+    let (backend, who) = backend()?;
+    backend.outfit_page(&who, code).await
+}
+
+/// The outfit a share link holds, checked against the catalog, to render
+/// the page that shows it. Only a server render calls it.
+///
+/// # Errors
+/// `NotFound` for a link the server refuses.
+pub async fn look_for_page(link: String) -> Result<Payload, FnError> {
+    let (backend, who) = backend()?;
+    backend.look(&who, link).await
+}
+
 /// Gives the HTTP answer of an `Api` error its status and `Retry-After`.
 /// Only for a call made over HTTP: a render that runs a function in place
 /// keeps the status of its own page.
