@@ -66,6 +66,7 @@ pub const SHEETS: &[Sheet] = &[
     crate::feedback::confirm_dialog::SHEET,
     crate::feedback::empty_state::SHEET,
     crate::feedback::status_list::SHEET,
+    crate::feedback::toast::SHEET,
     crate::navigation::filter_tag::SHEET,
     crate::navigation::type_switch::SHEET,
     crate::navigation::sort_control::SHEET,

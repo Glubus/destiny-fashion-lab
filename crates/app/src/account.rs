@@ -4,7 +4,7 @@
 //! asks the server who is signed in, after hydration (server rendering is
 //! the same for everyone).
 
-use glubus_ui::{BannerTarget, ButtonKind, EmblemBanner, LinkButton, UserMenu};
+use glubus_ui::{BannerTarget, ButtonKind, EmblemBanner, LinkButton, Toast, ToastKind, UserMenu};
 use leptos::prelude::*;
 use leptos_router::hooks::{use_location, use_navigate};
 use serde::Deserialize;
@@ -322,7 +322,7 @@ pub fn CharacterBanner(
 /// The import's outcome, for a few seconds at the bottom of the page:
 /// the items the catalog could not show, or what went wrong.
 #[component]
-pub fn Toast() -> impl IntoView {
+pub fn ImportToast() -> impl IntoView {
     let ImportNotice(notice) = expect_context();
     #[cfg(feature = "hydrate")]
     Effect::new(move |timer: Option<Option<i32>>| {
@@ -338,36 +338,27 @@ pub fn Toast() -> impl IntoView {
         };
         Some(glubus_ui::after(wait, move || notice.set(Notice::Quiet)))
     });
-    move || {
-        match notice.get() {
+    let dismiss = Callback::new(move |()| notice.set(Notice::Quiet));
+    move || match notice.get() {
         Notice::Quiet => ().into_any(),
-        Notice::Busy => view! { <p class="toast" role="status">"Reading the outfit…"</p> }.into_any(),
-        Notice::Done(message) => view! {
-            <p class="toast" role="status" on:click=move |_| notice.set(Notice::Quiet)>
-                {message}
-            </p>
+        Notice::Busy => view! { <Toast>"Reading the outfit…"</Toast> }.into_any(),
+        Notice::Done(message) => view! { <Toast on_dismiss=dismiss>{message}</Toast> }.into_any(),
+        Notice::Failed(message) => {
+            view! { <Toast kind=ToastKind::Alert on_dismiss=dismiss>{message}</Toast> }.into_any()
         }
-        .into_any(),
-        Notice::Failed(message) => view! {
-            <p class="toast error" role="alert" on:click=move |_| notice.set(Notice::Quiet)>
-                {message}
-            </p>
+        Notice::Imported(skipped) => {
+            let note = if skipped.is_empty() {
+                ""
+            } else {
+                "Not in the catalog:"
+            };
+            view! {
+                <Toast on_dismiss=dismiss note items=skipped>
+                    <p>"Outfit imported."</p>
+                </Toast>
+            }
+            .into_any()
         }
-        .into_any(),
-        Notice::Imported(skipped) => view! {
-            <div class="toast" role="status" on:click=move |_| notice.set(Notice::Quiet)>
-                <p>"Outfit imported."</p>
-                {(!skipped.is_empty())
-                    .then(|| {
-                        view! {
-                            <p class="toast-note">"Not in the catalog:"</p>
-                            <ul>{skipped.into_iter().map(|line| view! { <li>{line}</li> }).collect_view()}</ul>
-                        }
-                    })}
-            </div>
-        }
-        .into_any(),
-    }
     }
 }
 

@@ -63,6 +63,7 @@ pub use feedback::empty_state::EmptyState;
 pub use feedback::popover::ChartPopover;
 pub use feedback::status_list::{StatusItem, StatusList, StatusState};
 pub use feedback::tip::{Align, InfoTip, Tip};
+pub use feedback::toast::{Toast, ToastKind};
 pub use feedback::tooltip::tooltip;
 pub use identity::account_link::AccountLink;
 pub use identity::avatar::Avatar;

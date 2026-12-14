@@ -77,47 +77,6 @@ header.site .gu-pill {
   font-size: 14px;
 }
 
-/* ---- the import's outcome ---- */
-.toast {
-  position: fixed;
-  z-index: 50;
-  left: 50%;
-  bottom: 20px;
-  display: grid;
-  gap: 4px;
-  max-width: min(420px, calc(100vw - 24px));
-  margin: 0;
-  padding: 12px 16px;
-  border: 1px solid var(--pv-border-strong);
-  border-radius: 10px;
-  background: var(--pv-plate-raised);
-  box-shadow: var(--pv-shadow-3);
-  font-size: 14px;
-  transform: translateX(-50%);
-  cursor: pointer;
-}
-
-.toast p {
-  margin: 0;
-}
-
-.toast .toast-note {
-  color: var(--pv-text-3);
-  font-size: 13px;
-}
-
-.toast ul {
-  margin: 0;
-  padding-left: 1.1em;
-  color: var(--pv-text-2);
-  font-size: 13px;
-}
-
-.toast.error {
-  border-color: var(--pv-danger);
-  color: var(--pv-danger);
-}
-
 /* ---- form controls the editor's sheets build on ---- */
 button,
 input {

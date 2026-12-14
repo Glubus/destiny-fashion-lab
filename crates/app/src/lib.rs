@@ -40,7 +40,7 @@ use leptos_router::{
 };
 
 use crate::{
-    account::Toast, creator::Creator, editor::EditorView, editor_page::EditorPage,
+    account::ImportToast, creator::Creator, editor::EditorView, editor_page::EditorPage,
     gallery::Gallery, landing::Landing, loadouts::LoadoutsPage, my_outfits::MyOutfitsPage,
     navbar::NavBar, outfit::Editor, saved::SavedPage,
 };
@@ -97,7 +97,7 @@ pub fn App() -> impl IntoView {
                 <p><a href=SOURCE_URL rel="noopener" target="_blank">"Source code on GitHub"</a>" · GPL-3.0"</p>
                 <p>"Not affiliated with Bungie. Destiny 2 and its content are trademarks and copyrights of Bungie, Inc."</p>
             </SiteFooter>
-            <Toast/>
+            <ImportToast/>
         </Router>
     }
 }
