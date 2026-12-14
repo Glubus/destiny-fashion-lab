@@ -18,6 +18,9 @@ pub struct Definition {
     #[serde(default)]
     pub redacted: bool,
     pub season_hash: Option<u32>,
+    /// The season's watermark drawn on the icon, and the one once the season is over (see `Seasons`).
+    pub icon_watermark: Option<String>,
+    pub icon_watermark_shelved: Option<String>,
     pub translation_block: Option<TranslationBlock>,
     /// The collectible (`DestinyCollectibleDefinition`) that records whether
     /// the account unlocked this item.

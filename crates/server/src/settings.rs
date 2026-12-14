@@ -28,6 +28,16 @@ pub struct Settings {
     /// How fast outfits are applied to a character in game.
     #[serde(default)]
     pub wear_pacing: wear::WearPacing,
+    /// The table of watermark → season the manifest import reads the items'
+    /// seasons from; DIM's by default.
+    #[serde(default = "Settings::default_season_watermarks_url")]
+    pub season_watermarks_url: String,
+}
+
+impl Settings {
+    fn default_season_watermarks_url() -> String {
+        catalog::manifest::seasons::WATERMARKS_URL.to_owned()
+    }
 }
 
 /// Output of `cargo leptos build`.

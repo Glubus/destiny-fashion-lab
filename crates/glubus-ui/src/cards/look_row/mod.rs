@@ -1,5 +1,6 @@
 //! `LookRow`: the pieces a guardian visibly wears, as a row of small icons, each with its shader as a swatch on its corner.
 
+use crate::feedback::tooltip::{CardLine, ItemCard, Tone, item_card};
 use leptos::prelude::*;
 
 /// One piece of the look: its icon (the ornament's when one is applied) and the shader on it. `missing` and `shader_missing` mark what the viewer does not own;
@@ -16,20 +17,20 @@ pub struct LookIcon {
 }
 
 impl LookIcon {
-    /// What the tooltip says: the piece, then its shader, and what is not owned.
-    fn title(&self) -> String {
-        let mut title = self.name.clone();
-        if self.missing {
-            title.push_str(" (not owned)");
+    /// The card shown on hover: the piece, what the viewer lacks, then its shader with its swatch.
+    fn card(&self) -> ItemCard {
+        let mut lines = Vec::new();
+        if self.gone {
+            lines.push(CardLine::new("No longer in the inventory", Tone::Alert));
+        } else if self.missing {
+            lines.push(CardLine::new("Not owned", Tone::Alert));
         }
         if let Some(shader) = &self.shader_name {
-            title.push_str(" · ");
-            title.push_str(shader);
-            if self.shader_missing {
-                title.push_str(" (not owned)");
-            }
+            let text = if self.shader_missing { format!("{shader} (not owned)") } else { shader.clone() };
+            let tone = if self.shader_missing { Tone::Alert } else { Tone::Plain };
+            lines.push(CardLine { text, tone, swatch: self.shader_icon.clone() });
         }
-        title
+        ItemCard { name: self.name.clone(), kind: None, exotic: false, lines, palette: Vec::new() }
     }
 }
 
@@ -58,9 +59,9 @@ pub fn LookRow(#[prop(into)] pieces: Signal<Vec<LookIcon>>, #[prop(optional, int
                 {pieces
                     .into_iter()
                     .map(|piece| {
-                        let title = piece.title();
+                        let card = Some(piece.card());
                         view! {
-                            <li class="gu-look-piece" class:missing=piece.missing class:gone=piece.gone class:shader-missing=piece.shader_missing title=title>
+                            <li class="gu-look-piece" class:missing=piece.missing class:gone=piece.gone class:shader-missing=piece.shader_missing use:item_card=card>
                                 {match piece.icon {
                                     Some(src) => view! { <img class="gu-look-icon" src=src alt=piece.name loading="lazy" decoding="async"/> }.into_any(),
                                     None => view! { <span class="gu-look-icon gu-look-blank" role="img" aria-label=piece.name></span> }.into_any(),
@@ -79,3 +80,28 @@ pub fn LookRow(#[prop(into)] pieces: Signal<Vec<LookIcon>>, #[prop(optional, int
 }
 
 crate::css::sheet!("look_row");
+
+#[cfg(test)]
+mod tests {
+    use super::{CardLine, LookIcon, Tone};
+
+    fn piece() -> LookIcon {
+        LookIcon { name: "Helm".to_owned(), shader_name: Some("Bloom".to_owned()), shader_icon: Some("/bloom.png".to_owned()), ..LookIcon::default() }
+    }
+
+    #[test]
+    fn the_card_names_the_piece_then_its_shader_with_its_swatch() {
+        let card = piece().card();
+        assert_eq!(card.name, "Helm");
+        assert_eq!(card.lines, [CardLine { text: "Bloom".to_owned(), tone: Tone::Plain, swatch: Some("/bloom.png".to_owned()) }]);
+    }
+
+    #[test]
+    fn what_the_viewer_lacks_reads_as_an_alert() {
+        let card = LookIcon { missing: true, shader_missing: true, ..piece() }.card();
+        assert_eq!(card.lines[0], CardLine::new("Not owned", Tone::Alert));
+        assert_eq!((card.lines[1].text.as_str(), card.lines[1].tone), ("Bloom (not owned)", Tone::Alert));
+        let gone = LookIcon { gone: true, missing: true, shader_name: None, ..piece() }.card();
+        assert_eq!(gone.lines, [CardLine::new("No longer in the inventory", Tone::Alert)]);
+    }
+}

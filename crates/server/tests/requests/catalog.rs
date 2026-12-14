@@ -5,7 +5,7 @@ use server::app::App;
 
 use crate::fixtures::{
     EXOTIC_HELMET_SOURCE, REISSUED_ARMS, SHARED_HELMET_ORNAMENT, TITAN_EXOTIC_HELMET,
-    TITAN_EXOTIC_HELMET_ORNAMENT, TITAN_HELMET, WEAPON, seed_catalog,
+    TITAN_EXOTIC_HELMET_ORNAMENT, TITAN_HELMET, WEAPON, animating, seed_catalog,
     seed_reissue_and_collectibles,
 };
 
@@ -87,6 +87,138 @@ async fn searches_and_paginates() {
         assert_eq!(names, ["Iron Will Helm"]);
         assert_eq!(page["total_items"], 3);
         assert_eq!(page["total_pages"], 2);
+    })
+    .await;
+}
+
+/// Adds shaders to the fixture catalog: (hash, name, dye).
+async fn seed_shaders(ctx: &loco_rs::app::AppContext) {
+    use catalog::{
+        items::{ActiveModel, Entry, Kind, ModelExt as _},
+        manifest::placement::Placement,
+    };
+    use dfl_types::catalog::{DyePalette, ShaderColor};
+    use sea_orm::ActiveModelTrait as _;
+
+    let shader = |hash: u32, name: &str, dye: u32| Entry {
+        hash,
+        placement: Placement {
+            kind: Kind::Shader,
+            class: None,
+            slot: None,
+            exotic: false,
+        },
+        name: name.to_owned(),
+        icon: None,
+        season: None,
+        collectible_hash: None,
+        source: None,
+        asset: serde_json::json!({ "gear": [format!("{hash}.js")] }),
+        dye_slots: [(dye, 0), (7, 1)].into(),
+    };
+    seed_catalog(&ctx.db).await;
+    // Dye 42 is the animated one.
+    for entry in [
+        shader(3002, "Crimson Tide", 42),
+        shader(3003, "Azure", 8),
+        shader(3004, "Ember", 42),
+    ] {
+        ActiveModel::from(entry)
+            .insert(&ctx.db)
+            .await
+            .expect("shader inserts");
+    }
+    let palette = DyePalette {
+        plate: ["#c81414".to_owned(), "#0f0f0f".to_owned()],
+        cloth: ["#0f0f0f".to_owned(), "#c81414".to_owned()],
+        suit: ["#c81414".to_owned(), "#0f0f0f".to_owned()],
+    };
+    let colored = |hash, colors: &[ShaderColor], palette: Option<&DyePalette>| {
+        (
+            hash,
+            catalog::items::ShaderColors {
+                colors: colors.to_vec(),
+                palette: palette.cloned(),
+            },
+        )
+    };
+    // Crimson Tide is red and black, Ember red only, Azure blue.
+    let colors = [
+        colored(
+            3002,
+            &[ShaderColor::Red, ShaderColor::Black],
+            Some(&palette),
+        ),
+        colored(3003, &[ShaderColor::Blue], None),
+        colored(3004, &[ShaderColor::Red], None),
+    ];
+    catalog::items::Model::set_colors(&ctx.db, &colors)
+        .await
+        .expect("colors set");
+}
+
+#[tokio::test]
+#[serial]
+async fn filters_shaders_by_effect_and_color() {
+    request::<App, _, _>(|request, ctx| async move {
+        ctx.shared_store
+            .insert(std::sync::Arc::new(animating(&[42])));
+        seed_shaders(&ctx).await;
+        let found = |query: &'static str| {
+            let request = &request;
+            async move {
+                let page = request.get(&format!("/api/catalog?{query}")).await;
+                page.assert_status_ok();
+                hashes(&page.json())
+            }
+        };
+
+        // By name: "Azure" < "Crimson Tide" < "Ember" < "Iron Battalion".
+        assert_eq!(found("kind=shader").await, [3003, 3002, 3004, 3001]);
+        assert_eq!(found("kind=shader&effect=true").await, [3002, 3004]);
+        assert_eq!(found("kind=shader&effect=false").await.len(), 4);
+        assert_eq!(found("kind=shader&colors=red").await, [3002, 3004]);
+        assert_eq!(found("kind=shader&colors=blue").await, [3003]);
+        assert!(found("kind=shader&colors=green").await.is_empty());
+        // Two colors: the shaders that have both, in any order.
+        assert_eq!(found("kind=shader&colors=red,black").await, [3002]);
+        assert_eq!(found("kind=shader&colors=black,red").await, [3002]);
+        assert!(found("kind=shader&colors=red,blue").await.is_empty());
+        // Past two, the rest is ignored.
+        assert_eq!(found("kind=shader&colors=red,black,blue").await, [3002]);
+        assert_eq!(
+            found("kind=shader&effect=true&colors=red&q=ember").await,
+            [3004]
+        );
+        assert!(
+            found("kind=shader&effect=true&colors=blue")
+                .await
+                .is_empty()
+        );
+
+        // Only shaders have an effect and a color.
+        assert_eq!(
+            found("kind=armor&class=titan&slot=helmet&effect=true&colors=red")
+                .await
+                .len(),
+            2
+        );
+        assert_eq!(found("effect=true&colors=red").await, found("").await);
+
+        for bad in ["teal", "red,teal"] {
+            let status = request
+                .get(&format!("/api/catalog?kind=shader&colors={bad}"))
+                .await
+                .status_code();
+            assert_eq!(status, 400, "{bad}");
+        }
+
+        // The palette is in the entries.
+        let page = request.get("/api/catalog?kind=shader&colors=black").await;
+        let palette = &page.json::<Value>()["items"][0]["palette"];
+        assert_eq!(palette["plate"], serde_json::json!(["#c81414", "#0f0f0f"]));
+        let page = request.get("/api/catalog?kind=shader&colors=blue").await;
+        assert!(page.json::<Value>()["items"][0]["palette"].is_null());
     })
     .await;
 }

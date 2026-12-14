@@ -1,6 +1,7 @@
 //! `ItemTile`: an item as a square tile with its icon, alone or with its name under it.
 
 use crate::Icon;
+use crate::feedback::tooltip::{CardLine, ItemCard, PaletteGroup, Tone, item_card};
 use leptos::prelude::*;
 
 /// How big the tile is drawn.
@@ -37,7 +38,8 @@ impl Placeholder {
 
 /// An item's icon in a square, or a `placeholder` when it has none. `exotic` draws it in gold, `selected` marks the current choice, `missing` outlines it in
 /// red with a lock for an item the viewer does not own (it can still be pressed), `animated` adds sparkles for an item the game animates. With a `caption`
-/// the name is written under the tile. `note` is one more line of the tooltip (where the item comes from, say), after the name and "Not owned".
+/// the name is written under the tile. Hovering (or focusing) a tile shows the item's card: its name, its `kind` ("Helmet ornament"), what it lacks, its
+/// effect, the `note` (where the item comes from, say) and the `palette` (a shader's dye colors). A placeholder has no card: it stands for no item.
 #[component]
 #[expect(clippy::fn_params_excessive_bools, reason = "named props that combine freely, not positional arguments")]
 pub fn ItemTile(
@@ -51,6 +53,8 @@ pub fn ItemTile(
     #[prop(optional)] missing: bool,
     #[prop(optional, into)] caption: Option<String>,
     #[prop(optional_no_strip, into)] note: Option<String>,
+    #[prop(optional_no_strip, into)] kind: Option<String>,
+    #[prop(optional)] palette: Vec<PaletteGroup>,
     #[prop(optional)] on_press: Option<Callback<()>>,
 ) -> impl IntoView {
     let content = match (icon, placeholder) {
@@ -62,7 +66,10 @@ pub fn ItemTile(
     let aria_label = if missing { format!("{name}, not owned") } else { name.clone() };
     let lock = missing.then(|| view! { <span class="gu-item-lock" aria-hidden="true">{crate::icon(Icon::Lock, 13)}</span> });
     let spark = animated.then(|| view! { <span class="gu-item-spark" aria-hidden="true">{crate::icon(Icon::Sparkles, 13)}</span> });
-    let title = tooltip(&name, missing, animated, note.as_deref());
+    let card = card(&name, kind, exotic, missing, animated, note, palette);
+    // The lines the label does not already say, for a screen reader.
+    let description = card.lines.iter().filter(|line| line.tone != Tone::Alert).map(|line| line.text.as_str()).collect::<Vec<_>>().join(". ");
+    let card = placeholder.is_none().then_some(card);
     view! {
         <div class="gu-item" class:mini=size == TileSize::Mini class:small=size == TileSize::Small class:big=size == TileSize::Big class:gold=exotic class:on=selected class:missing=missing>
             <button
@@ -72,8 +79,9 @@ pub fn ItemTile(
                 class:missing=missing
                 class:sel=selected
                 class:empty=placeholder.is_some()
-                title=title
+                use:item_card=card
                 aria-label=aria_label
+                aria-description=(!description.is_empty()).then_some(description)
                 aria-pressed=selected.then_some("true")
                 on:click=move |_| {
                     if let Some(press) = on_press {
@@ -91,17 +99,17 @@ pub fn ItemTile(
     }
 }
 
-/// The tooltip of a tile: the name, "Not owned" when `missing`, "Animated in game" when `animated`, then the `note`, one per line.
-fn tooltip(name: &str, missing: bool, animated: bool, note: Option<&str>) -> String {
-    let mut lines = vec![name];
+/// The card of a tile's item: "Not owned" when `missing`, "Animated in game" when `animated`, then the `note`, and the `palette` under them.
+fn card(name: &str, kind: Option<String>, exotic: bool, missing: bool, animated: bool, note: Option<String>, palette: Vec<PaletteGroup>) -> ItemCard {
+    let mut lines = Vec::new();
     if missing {
-        lines.push("Not owned");
+        lines.push(CardLine::new("Not owned", Tone::Alert));
     }
     if animated {
-        lines.push("Animated in game");
+        lines.push(CardLine::new("Animated in game", Tone::Effect));
     }
-    lines.extend(note.filter(|note| !note.is_empty()));
-    lines.join("\n")
+    lines.extend(note.filter(|note| !note.is_empty()).map(|note| CardLine::new(note, Tone::Muted)));
+    ItemCard { name: name.to_owned(), kind: kind.filter(|kind| !kind.is_empty()), exotic, lines, palette }
 }
 
 crate::css::sheet!("item_tile");
@@ -115,8 +123,15 @@ mod render_tests {
     fn a_plain_tile_is_a_button_named_by_its_item() {
         let page = html(|| view! { <ItemTile name="Helm"/> });
         assert!(page.contains(r#"aria-label="Helm""#), "{page}");
+        assert!(!page.contains("title=") && !page.contains("aria-description"), "{page}");
         assert!(!page.contains("aria-pressed"), "{page}");
         assert!(!page.contains("<svg"), "{page}");
+    }
+
+    #[test]
+    fn what_the_label_does_not_say_is_its_description() {
+        let page = html(|| view! { <ItemTile name="Helm" missing=true animated=true note=Some("Source: Eververse".to_owned())/> });
+        assert!(page.contains(r#"aria-description="Animated in game. Source: Eververse""#), "{page}");
     }
 
     #[test]
@@ -149,15 +164,19 @@ mod render_tests {
 
 #[cfg(test)]
 mod tests {
-    use super::tooltip;
+    use super::{CardLine, Tone, card};
 
     #[test]
-    fn the_tooltip_lists_the_name_then_ownership_then_the_note() {
-        assert_eq!(tooltip("Helm", false, false, None), "Helm");
-        assert_eq!(tooltip("Helm", true, false, None), "Helm\nNot owned");
-        assert_eq!(tooltip("Helm", true, false, Some("Source: Eververse")), "Helm\nNot owned\nSource: Eververse");
-        assert_eq!(tooltip("Helm", false, false, Some("Source: Eververse")), "Helm\nSource: Eververse");
-        assert_eq!(tooltip("Helm", false, false, Some("")), "Helm");
-        assert_eq!(tooltip("Helm", true, true, Some("Source: Eververse")), "Helm\nNot owned\nAnimated in game\nSource: Eververse");
+    fn the_card_lists_ownership_then_the_effect_then_the_note() {
+        let full = card("Helm", Some("Helmet".to_owned()), true, true, true, Some("Source: Eververse".to_owned()), Vec::new());
+        assert_eq!((full.name.as_str(), full.kind.as_deref(), full.exotic), ("Helm", Some("Helmet"), true));
+        assert_eq!(full.lines, [CardLine::new("Not owned", Tone::Alert), CardLine::new("Animated in game", Tone::Effect), CardLine::new("Source: Eververse", Tone::Muted)]);
+    }
+
+    #[test]
+    fn an_owned_plain_item_has_no_lines_and_empty_parts_are_dropped() {
+        let plain = card("Helm", Some(String::new()), false, false, false, Some(String::new()), Vec::new());
+        assert!(plain.lines.is_empty());
+        assert_eq!(plain.kind, None);
     }
 }

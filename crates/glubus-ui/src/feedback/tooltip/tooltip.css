@@ -1,0 +1,173 @@
+/* tooltip: the page's one hover bubble, in the top layer: the name of an icon-only control, or an item's card. */
+.gu-tooltip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-width: min(300px, calc(100vw - 16px));
+  padding: 6px 9px;
+  border: 1px solid var(--pv-border-strong);
+  border-radius: var(--pv-radius-md);
+  background: #15171c;
+  color: var(--pv-text);
+  box-shadow: var(--pv-shadow-2);
+  font-size: 12.5px;
+  line-height: 1.4;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.gu-tooltip:popover-open {
+  animation: gu-tooltip-in .12s ease-out;
+}
+
+@keyframes gu-tooltip-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gu-tooltip:popover-open {
+    animation: none;
+  }
+}
+
+/* An item's card: its name on a band, then its lines. */
+.gu-tooltip-card {
+  min-width: 190px;
+  padding: 0;
+  border-radius: var(--pv-radius-lg);
+  box-shadow: var(--pv-shadow-3);
+}
+
+.gu-tip-head {
+  display: grid;
+  gap: 2px;
+  padding: 9px 12px 8px;
+  border-bottom: 1px solid var(--pv-line);
+  background: linear-gradient(180deg, rgb(255 255 255 / .06), rgb(255 255 255 / .02));
+}
+
+.gu-tip-head.gu-tip-gold {
+  border-bottom-color: color-mix(in srgb, var(--pv-gold) 40%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pv-gold) 26%, #15171c), color-mix(in srgb, var(--pv-gold) 12%, #15171c));
+}
+
+.gu-tip-name {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.gu-tip-head.gu-tip-gold .gu-tip-name {
+  color: var(--pv-gold);
+}
+
+.gu-tip-kind {
+  color: var(--pv-text-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.gu-tip-lines {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 8px 12px 10px;
+  list-style: none;
+}
+
+.gu-tip-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pv-text-2);
+}
+
+/* Each line starts with a mark: a dot, a sparkle for an effect, the swatch when it has one. */
+.gu-tip-line::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.gu-tip-line.alert {
+  color: var(--pv-danger);
+}
+
+.gu-tip-line.effect {
+  color: var(--pv-accent);
+}
+
+.gu-tip-line.effect::before {
+  content: "✦";
+  width: 12px;
+  height: auto;
+  margin: 0;
+  background: none;
+  font-size: 11px;
+  text-align: center;
+}
+
+.gu-tip-line.muted {
+  color: var(--pv-text-3);
+  font-size: 12px;
+}
+
+.gu-tip-line.muted::before {
+  background: none;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.gu-tip-line:has(.gu-tip-swatch)::before {
+  display: none;
+}
+
+.gu-tip-swatch {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--pv-border-strong);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+/* A shader's palette: two dye chips per part of the armor, its name after them. */
+.gu-tip-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--pv-border);
+  color: var(--pv-text-3);
+  font-size: 11px;
+}
+
+.gu-tip-dyes {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.gu-tip-dyes > span {
+  margin-left: 3px;
+}
+
+.gu-tip-dye {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2), 0 0 0 1px rgb(0 0 0 / .35);
+}
+
+/* Right under the name band, the band's rule is enough. */
+.gu-tip-head + .gu-tip-palette {
+  border-top: 0;
+}

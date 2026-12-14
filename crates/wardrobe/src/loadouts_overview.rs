@@ -299,6 +299,7 @@ mod tests {
                 exotic: false,
                 source: None,
                 dye_slots: serde_json::json!({}),
+                palette: None,
             },
         )
     }

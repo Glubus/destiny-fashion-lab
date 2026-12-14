@@ -34,6 +34,8 @@ cargo leptos build --release
 ../../target/release/server-cli start
 ```
 
+`import_manifest` also sets each shader's dye palette and color families (the catalog's color filter, up to two at once: `colors=red,black`) from its gear file and icon, and does so on every run for the shaders that have none; `cargo loco task fill_shader_palettes` does only that.
+
 The site is then on <http://localhost:5150>. Bungie sign-in needs HTTPS: `docker compose up` in the repository root serves the site on <https://localhost:5443> with a local certificate.
 
 A production image builds with `docker build -t d2fl .`; the variables it needs are listed in the Dockerfile.

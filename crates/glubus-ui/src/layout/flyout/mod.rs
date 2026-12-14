@@ -1,9 +1,18 @@
 //! `Flyout`: a panel that opens beside a column, over the edge of what it sits in, to pick something.
 
 use crate::dom::while_mounted;
+use crate::feedback::tooltip::name_tip;
 use crate::{Icon, icon};
 use leptos::ev;
 use leptos::prelude::*;
+
+/// A round button in a [`Flyout`]'s header, beside its close button: `label` names it (for a screen reader, and in the page's bubble on hover).
+#[derive(Debug, Clone)]
+pub struct FlyoutAction {
+    pub label: String,
+    pub icon: Icon,
+    pub on_press: Callback<()>,
+}
 
 /// Put it in a positioned parent. `lead` is a tile of what is chosen now, `right` opens it from the right edge instead of the left. Escape closes it too.
 #[component]
@@ -12,6 +21,9 @@ pub fn Flyout(
     #[prop(optional, into)] subtitle: MaybeProp<String>,
     #[prop(optional, into)] lead: ViewFn,
     #[prop(optional)] right: bool,
+    /// A button in the header, before the close button.
+    #[prop(optional_no_strip)]
+    action: Option<FlyoutAction>,
     /// Its distance from the top of the parent in pixels, 12 without it.
     #[prop(optional)]
     inset_top: Option<u16>,
@@ -40,6 +52,13 @@ pub fn Flyout(
                     <b>{move || title.get()}</b>
                     {move || subtitle.get().map(|text| view! { <span>{text}</span> })}
                 </div>
+                {action.map(|FlyoutAction { label, icon: which, on_press }| {
+                    view! {
+                        <button type="button" class="gu-fly-tool" aria-label=label.clone() on:click=move |_| on_press.run(()) use:name_tip=label>
+                            {icon(which, 16)}
+                        </button>
+                    }
+                })}
                 <button type="button" class="gu-fly-close" aria-label="Close" on:click=move |_| on_close.run(())>
                     {icon(Icon::X, 16)}
                 </button>

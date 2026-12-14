@@ -1,5 +1,6 @@
 //! The routes of the site and what is drawn on them.
 
+mod changelog;
 mod chrome;
 mod creator;
 mod editor;
@@ -16,6 +17,7 @@ mod thumbnails;
 mod touch;
 
 pub use self::{
+    changelog::{ChangelogNotice, RELEASES},
     chrome::{CharacterBanner, ImportToast, NavBar},
     creator::Creator,
     editor::EditorPage,

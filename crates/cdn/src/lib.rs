@@ -569,6 +569,27 @@ pub fn webp(image: &[u8]) -> Result<Vec<u8>, Error> {
     Ok(encoded.map_err(|e| Error::WebP(format!("{e:?}")))?.to_vec())
 }
 
+/// The pixels of a WebP image, as [`serve`] gives an icon; transparency is
+/// dropped.
+///
+/// # Errors
+/// [`Error::WebP`] when the bytes are not a WebP image.
+pub fn decode_webp(bytes: &[u8]) -> Result<image::RgbImage, Error> {
+    let not_webp = || Error::WebP("not a WebP image".into());
+    let decoded = webp::Decoder::new(bytes).decode().ok_or_else(not_webp)?;
+    let pixels = if decoded.is_alpha() {
+        decoded
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|pixel| [pixel[0], pixel[1], pixel[2]])
+            .collect()
+    } else {
+        decoded.to_vec()
+    };
+    image::RgbImage::from_raw(decoded.width(), decoded.height(), pixels).ok_or_else(not_webp)
+}
+
 /// Downloads the file from Bungie, streamed and aborted past the size cap.
 /// A path Bungie answered 404 to lately is not asked for again.
 async fn download(upstream: &Upstream, path: &CdnPath) -> Result<Bytes, Error> {
@@ -675,6 +696,25 @@ mod tests {
             err.source().map(ToString::to_string).as_deref(),
             Some("neither PNG nor JPEG")
         );
+    }
+
+    #[test]
+    fn a_webp_image_decodes_to_its_pixels() {
+        let jpeg = {
+            let mut bytes = Vec::new();
+            image::RgbImage::from_pixel(8, 4, image::Rgb([200, 40, 40]))
+                .write_to(
+                    &mut std::io::Cursor::new(&mut bytes),
+                    image::ImageFormat::Jpeg,
+                )
+                .expect("encodes");
+            bytes
+        };
+        let decoded = decode_webp(&webp(&jpeg).expect("encodes")).expect("decodes");
+        assert_eq!(decoded.dimensions(), (8, 4));
+        let [r, g, b] = decoded.get_pixel(3, 2).0;
+        assert!(r > 170 && g < 80 && b < 80, "{r} {g} {b}");
+        assert!(matches!(decode_webp(b"nope"), Err(Error::WebP(_))));
     }
 
     #[test]

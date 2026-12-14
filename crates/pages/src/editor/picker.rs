@@ -1,8 +1,9 @@
+use dfl_types::catalog::{DyePalette, ShaderColor};
 use dfl_types::outfit::{DEFAULT_WEAPON, Kind, Slot};
 use dfl_types::query::catalog::CatalogQuery;
 use glubus_ui::{
-    Flyout, ItemResults, ItemTile, NoteKind, PageNote, Placeholder, SearchBox, Segmented, SlotNote,
-    TileSize, Toggle,
+    FilterMenu, FilterRow, Flyout, FlyoutAction, Icon, ItemResults, ItemTile, NoteKind, PageNote,
+    PaletteGroup, Placeholder, SearchBox, Segmented, SlotNote, Swatch, Swatches, TileSize, Toggle,
 };
 use leptos::prelude::*;
 use state::{
@@ -10,6 +11,36 @@ use state::{
     outfit::{Editor, PickerTarget},
     owned::{self, Owned},
 };
+
+/// A shader's dye colors as its card shows them, part by part of the armor.
+fn palette_groups(palette: Option<&DyePalette>) -> Vec<PaletteGroup> {
+    palette.map_or_else(Vec::new, |palette| {
+        [
+            ("Plate", &palette.plate),
+            ("Cloth", &palette.cloth),
+            ("Suit", &palette.suit),
+        ]
+        .into_iter()
+        .map(|(label, colors)| PaletteGroup {
+            label: label.to_owned(),
+            colors: colors.clone(),
+        })
+        .collect()
+    })
+}
+
+/// Chooses `color` or lets it go: past [`CatalogQuery::MAX_COLORS`] chosen,
+/// the first chosen one goes.
+fn toggle_color(colors: &mut Vec<ShaderColor>, color: ShaderColor) {
+    if let Some(at) = colors.iter().position(|chosen| *chosen == color) {
+        colors.remove(at);
+        return;
+    }
+    colors.push(color);
+    if colors.len() > CatalogQuery::MAX_COLORS {
+        colors.remove(0);
+    }
+}
 
 /// What `target` holds, when something is picked.
 pub(super) fn chosen(editor: Editor, target: PickerTarget) -> Option<u32> {
@@ -132,16 +163,25 @@ pub(super) fn PickTile(
                     .with(|labels| labels.get(&hash).and_then(|label| label.source.clone()))
             })
             .map(|source| format!("Source: {source}"));
+        let palette = hash
+            .map(|hash| {
+                editor.labels.with(|labels| {
+                    palette_groups(labels.get(&hash).and_then(|label| label.palette.as_ref()))
+                })
+            })
+            .unwrap_or_default();
         view! {
             <ItemTile
                 name
                 icon
                 size
+                palette
                 exotic
                 animated
                 selected
                 missing
                 note
+                kind=Some(kind_line(target, exotic))
                 placeholder=hash.is_none().then_some(Placeholder::Pick)
                 on_press=Callback::new(move |()| editor.picker.set(Some(opens)))
             />
@@ -171,6 +211,22 @@ pub(super) fn get_it_view(lines: Vec<owned::GetIt>) -> impl IntoView {
         .into_iter()
         .map(|line| view! { <SlotNote text=line.text title=line.title/> })
         .collect_view()
+}
+
+/// What an item of `target` is, as its card says under its name: "Exotic
+/// helmet", "Gauntlets ornament", "Shader".
+fn kind_line(target: PickerTarget, exotic: bool) -> String {
+    let place = target.slot.map_or("Weapon", Slot::label);
+    let what = match target.kind {
+        Kind::Shader => Kind::Shader.label().to_owned(),
+        Kind::Ornament => format!("{place} ornament"),
+        Kind::Armor | Kind::Weapon => place.to_owned(),
+    };
+    if exotic {
+        format!("Exotic {}", what.to_lowercase())
+    } else {
+        what
+    }
 }
 
 /// What the flyout's title says: "Helmet ornament", "Weapon".
@@ -210,21 +266,61 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
     // toggle goes away.
     let refused = RwSignal::new(false);
     let narrowing = Memo::new(move |_| only_owned.get() && owned.ready() && !refused.get());
+    // The shader tab's filters: shaders with an effect in game, and the
+    // color families they have (all of them).
+    let with_effect = RwSignal::new(false);
+    let colors = RwSignal::new(Vec::<ShaderColor>::new());
+    let on_shaders = Memo::new(move |_| target.get().kind == Kind::Shader);
     Effect::new(move |_| {
         target.track();
         narrowing.track();
+        with_effect.track();
+        colors.track();
         page.set(1);
     });
-    let query = move || CatalogQuery {
-        kind: target.get().kind,
-        class: editor.class.get(),
-        slot,
-        text: text.get(),
-        page: page.get(),
-        owned: narrowing.get(),
+    // "Owned only" is offered while the account can say what it owns.
+    let can_own = move || owned.ready() && !refused.get();
+    let has_filters = move || can_own() || on_shaders.get();
+    let active = Signal::derive(move || {
+        let shaders = on_shaders.get();
+        usize::from(can_own() && only_owned.get())
+            + usize::from(shaders && with_effect.get())
+            + if shaders { colors.with(Vec::len) } else { 0 }
+    });
+    let clear = Callback::new(move |()| {
+        only_owned.set(false);
+        with_effect.set(false);
+        colors.set(Vec::new());
+    });
+    let query = move || {
+        let shaders = on_shaders.get();
+        CatalogQuery {
+            kind: target.get().kind,
+            class: editor.class.get(),
+            slot,
+            text: text.get(),
+            page: page.get(),
+            owned: narrowing.get(),
+            effect: shaders && with_effect.get(),
+            colors: if shaders { colors.get() } else { Vec::new() },
+            exotic: None,
+        }
     };
     let close = Callback::new(move |()| editor.picker.set(None));
     let current = Memo::new(move |_| chosen(editor, target.get()));
+    // The dice: one of what the search finds, its filters held.
+    let random = FlyoutAction {
+        label: "Pick at random".to_owned(),
+        icon: Icon::Dice,
+        on_press: Callback::new(move |()| {
+            #[cfg(feature = "hydrate")]
+            super::random::pick_random(
+                editor,
+                target.get_untracked(),
+                CatalogQuery { page: 1, ..query() },
+            );
+        }),
+    };
 
     #[cfg(feature = "hydrate")]
     let results = LocalResource::new(move || {
@@ -289,11 +385,13 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
                         let icon = entry.icon.as_deref().map(icon_url);
                         let exotic = entry.exotic;
                         let animated = entry.animated;
+                        let kind = kind_line(target.get_untracked(), exotic);
                         let note = entry
                             .source
                             .as_ref()
                             .map(|source| format!("Source: {source}"));
                         let name = entry.name;
+                        let palette = palette_groups(entry.palette.as_ref());
                         let select = Callback::new(move |()| {
                             editor.labels.update(|labels| {
                                 labels.insert(hash, label.clone());
@@ -310,6 +408,8 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
                                     animated
                                     missing=owned.lacks(hash)
                                     note=note.clone()
+                                    kind=Some(kind.clone())
+                                    palette=palette.clone()
                                     selected=current.get() == Some(hash)
                                     on_press=select
                                 />
@@ -350,6 +450,7 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
             lead=move || {
                 move || view! { <PickTile editor target=target.get() size=TileSize::Small/> }
             }
+            action=Some(random)
             right=slot.is_none()
             inset_top=58
             sheet=true
@@ -377,20 +478,93 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
                     text.set(value);
                     page.set(1);
                 })
+                trailing=move || {
+                    move || {
+                        has_filters()
+                            .then(|| {
+                                view! {
+                                    <FilterMenu active on_clear=clear>
+                                        <FilterRow>
+                                            {can_own()
+                                                .then(|| {
+                                                    view! {
+                                                        <Toggle
+                                                            label="Owned only"
+                                                            on=only_owned
+                                                            on_toggle=Callback::new(move |()| only_owned.update(|on| *on = !*on))
+                                                        />
+                                                    }
+                                                })}
+                                            {on_shaders
+                                                .get()
+                                                .then(|| {
+                                                    view! {
+                                                        <Toggle
+                                                            label="With effect"
+                                                            icon=Icon::Sparkles
+                                                            on=with_effect
+                                                            on_toggle=Callback::new(move |()| with_effect.update(|on| *on = !*on))
+                                                        />
+                                                    }
+                                                })}
+                                        </FilterRow>
+                                        {on_shaders
+                                            .get()
+                                            .then(|| {
+                                                view! {
+                                                    <Swatches
+                                                        label="Colors"
+                                                        hint="up to 2"
+                                                        options=ShaderColor::ALL
+                                                            .map(|family| Swatch {
+                                                                label: family.label().to_owned(),
+                                                                color: family.swatch().to_owned(),
+                                                            })
+                                                            .to_vec()
+                                                        selected=Signal::derive(move || {
+                                                            colors.with(|colors| {
+                                                                colors
+                                                                    .iter()
+                                                                    .filter_map(|picked| ShaderColor::ALL.iter().position(|c| c == picked))
+                                                                    .collect::<Vec<_>>()
+                                                            })
+                                                        })
+                                                        on_toggle=Callback::new(move |index: usize| {
+                                                            if let Some(color) = ShaderColor::ALL.get(index).copied() {
+                                                                colors.update(|colors| toggle_color(colors, color));
+                                                            }
+                                                        })
+                                                    />
+                                                }
+                                            })}
+                                    </FilterMenu>
+                                }
+                            })
+                    }
+                }
             />
-            {move || {
-                (owned.ready() && !refused.get())
-                    .then(|| {
-                        view! {
-                            <Toggle
-                                label="Owned only"
-                                on=only_owned
-                                on_toggle=Callback::new(move |()| only_owned.update(|on| *on = !*on))
-                            />
-                        }
-                    })
-            }}
             <Transition fallback=|| view! { <PageNote kind=NoteKind::Small>"Loading…"</PageNote> }>{list}</Transition>
         </Flyout>
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ShaderColor, toggle_color};
+
+    #[test]
+    fn a_third_color_lets_the_first_go() {
+        let mut colors = Vec::new();
+        for color in [ShaderColor::Red, ShaderColor::Black, ShaderColor::Blue] {
+            toggle_color(&mut colors, color);
+        }
+        assert_eq!(colors, [ShaderColor::Black, ShaderColor::Blue]);
+    }
+
+    #[test]
+    fn a_chosen_color_pressed_again_goes() {
+        let mut colors = vec![ShaderColor::Red, ShaderColor::Black];
+        toggle_color(&mut colors, ShaderColor::Red);
+        assert_eq!(colors, [ShaderColor::Black]);
     }
 }

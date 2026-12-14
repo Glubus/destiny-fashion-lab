@@ -2,8 +2,8 @@
 
 use entities::items::{ActiveModel, Column, Entity, Model};
 use sea_orm::{
-    ColumnTrait, Condition, ConnectionTrait, DbErr, DerivePartialModel, EntityTrait, QueryFilter,
-    QueryOrder, QuerySelect,
+    ColumnTrait, Condition, ConnectionTrait, DbErr, DerivePartialModel, EntityTrait,
+    FromQueryResult, QueryFilter, QueryOrder, QuerySelect,
     prelude::Json,
     sea_query::{Expr, LikeExpr},
 };
@@ -20,6 +20,21 @@ const SEARCH_MAX_CHARS: usize = 64;
 /// See `sql/items/newest_of_its_look.sql`.
 const NEWEST_OF_ITS_LOOK: &str = sql::body(include_str!("../sql/items/newest_of_its_look.sql"));
 
+/// See `sql/items/with_any_dye.sql`.
+const WITH_ANY_DYE: &str = sql::body(include_str!("../sql/items/with_any_dye.sql"));
+
+/// See `sql/items/with_color.sql`.
+const WITH_COLOR: &str = sql::body(include_str!("../sql/items/with_color.sql"));
+
+/// A shader whose colors are not set yet, with what they are read from.
+#[derive(Debug, Clone, FromQueryResult)]
+pub struct UncoloredShader {
+    pub hash: i64,
+    pub icon: Option<String>,
+    pub asset: Json,
+    pub dye_slots: Json,
+}
+
 /// A catalog row without its asset, for lists.
 #[derive(Debug, Clone, DerivePartialModel)]
 #[sea_orm(entity = "Entity")]
@@ -34,6 +49,8 @@ pub struct Summary {
     pub source: Option<String>,
     /// Dye investment hash → armor dye channel.
     pub dye_slots: Json,
+    /// A shader's dye tints, as JSON (see [`set_colors`]).
+    pub palette: Option<String>,
 }
 
 /// What a catalog search asks for; every part that is `Some` narrows it.
@@ -48,6 +65,14 @@ pub struct Search<'a> {
     /// Part of the name, case-insensitive; `%`, `_` and `\` mean themselves.
     /// Only its first 64 characters count, and a blank one asks nothing.
     pub name: Option<&'a str>,
+    /// Only items with a dye among these (investment hashes): with the
+    /// animated dyes, the items that have an effect in game. Empty: none.
+    pub dyes: Option<&'a [u32]>,
+    /// Only items in every one of these color families (see
+    /// [`set_colors`]).
+    pub colors: &'a [&'a str],
+    /// Only exotic items (`true`), or only the others (`false`).
+    pub exotic: Option<bool>,
 }
 
 /// The `LIKE` pattern of a name search: `q` (its first
@@ -165,6 +190,16 @@ pub async fn search(
     if let Some(slot) = search.slot {
         select = select.filter(Column::Slot.eq(slot));
     }
+    for color in search.colors {
+        select = select.filter(Expr::cust_with_values(WITH_COLOR, [*color]));
+    }
+    if let Some(exotic) = search.exotic {
+        select = select.filter(Column::Exotic.eq(exotic));
+    }
+    if let Some(dyes) = search.dyes {
+        let dyes = Json::from(dyes.to_vec());
+        select = select.filter(Expr::cust_with_values(WITH_ANY_DYE, [dyes.to_string()]));
+    }
     select = select.filter(Expr::cust(NEWEST_OF_ITS_LOOK));
     if let Some(name) = search.name.map(str::trim).filter(|name| !name.is_empty()) {
         select = select.filter(Column::Name.like(name_pattern(name)));
@@ -174,6 +209,54 @@ pub async fn search(
         .order_by_asc(Column::Hash)
         .into_partial_model::<Summary>();
     paginate(db, select, page, page_size).await
+}
+
+/// The shaders whose colors are not set yet, with what they are read from.
+///
+/// # Errors
+/// Database errors.
+pub async fn shaders_without_colors(
+    db: &impl ConnectionTrait,
+) -> Result<Vec<UncoloredShader>, DbErr> {
+    Entity::find()
+        .select_only()
+        .column(Column::Hash)
+        .column(Column::Icon)
+        .column(Column::Asset)
+        .column(Column::DyeSlots)
+        .filter(Column::Kind.eq("shader"))
+        .filter(Column::Colors.is_null())
+        .order_by_asc(Column::Hash)
+        .into_model::<UncoloredShader>()
+        .all(db)
+        .await
+}
+
+/// What [`set_colors`] stores for one item.
+#[derive(Debug, Clone, Copy)]
+pub struct Colors<'a> {
+    pub hash: u32,
+    /// The family names, a JSON array.
+    pub colors: &'a str,
+    /// The dye tints, as JSON; `None` when the item has none.
+    pub palette: Option<&'a str>,
+}
+
+/// Sets the color families and the palette of items, as the color filter of
+/// [`search`] and the summaries read them.
+///
+/// # Errors
+/// Database errors.
+pub async fn set_colors(db: &impl ConnectionTrait, rows: &[Colors<'_>]) -> Result<(), DbErr> {
+    for row in rows {
+        Entity::update_many()
+            .col_expr(Column::Colors, Expr::value(row.colors))
+            .col_expr(Column::Palette, Expr::value(row.palette))
+            .filter(Column::Hash.eq(i64::from(row.hash)))
+            .exec(db)
+            .await?;
+    }
+    Ok(())
 }
 
 /// Replaces the whole catalog with `rows`. Run it on a transaction to make

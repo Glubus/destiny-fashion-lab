@@ -54,14 +54,21 @@ pub async fn list(
     } else {
         None
     };
+    let animated_dyes = crate::animated_dyes::of(ctx);
+    // What `effect` keeps the shaders of; nothing else reads the table here.
+    let effect_dyes = if filter.effect == Some(true) {
+        animated_dyes.hashes()
+    } else {
+        Vec::new()
+    };
     let page = items::Model::search(
         &ctx.db,
         filter,
         &pagination,
         owned.as_ref().map(|o| o.hashes.as_slice()),
+        &effect_dyes,
     )
     .await?;
-    let animated_dyes = crate::animated_dyes::of(ctx);
     Ok(Page::map_query(page, |item| {
         CatalogItem::new(item, &animated_dyes)
     }))

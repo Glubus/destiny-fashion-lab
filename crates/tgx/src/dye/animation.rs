@@ -76,6 +76,11 @@ impl DyeAnimations {
         self.programs.get(&hash)
     }
 
+    /// The investment hashes of the animated dyes, in no order.
+    pub fn hashes(&self) -> impl Iterator<Item = u32> + '_ {
+        self.programs.keys().copied()
+    }
+
     /// Number of animated dyes.
     #[must_use]
     pub fn len(&self) -> usize {

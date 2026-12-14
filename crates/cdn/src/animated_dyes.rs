@@ -35,6 +35,14 @@ impl AnimatedDyes {
         )
     }
 
+    /// The investment hashes of the animated dyes, sorted.
+    #[must_use]
+    pub fn hashes(&self) -> Vec<u32> {
+        let mut hashes: Vec<u32> = self.0.hashes().collect();
+        hashes.sort_unstable();
+        hashes
+    }
+
     /// Whether a dye of `dye_slots` (investment hash → channel, as the
     /// catalog stores it) is animated.
     #[must_use]
@@ -75,6 +83,7 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
         assert!(dyes.any(&json!({ "7": 0, "42": 2 })));
         assert!(!dyes.any(&json!({ "7": 0 })));
+        assert_eq!(dyes.hashes(), [42]);
         assert!(!AnimatedDyes::read(&path).any(&json!({ "42": 0 })));
     }
 }

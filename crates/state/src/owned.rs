@@ -190,6 +190,7 @@ mod tests {
             exotic: false,
             source: source.map(str::to_owned),
             animated: false,
+            palette: None,
         }
     }
 

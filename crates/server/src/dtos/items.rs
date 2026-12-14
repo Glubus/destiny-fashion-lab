@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use cdn::AnimatedDyes;
-use dfl_types::catalog::{CatalogEntry, CatalogPage, ItemResponse};
+use dfl_types::catalog::{CatalogEntry, CatalogPage, DyePalette, ItemResponse};
 
 use super::common::Page;
 
@@ -31,6 +31,14 @@ pub struct CatalogItem {
     /// color cycle, an ornament's moving glow). Always false when the site
     /// has no table of the animated dyes.
     pub animated: bool,
+    /// A shader's dye tints on armor; absent for the rest, and until the
+    /// import has read them.
+    pub palette: Option<DyePalette>,
+}
+
+/// The palette stored as JSON; a row that does not read has none.
+fn palette(stored: Option<&str>) -> Option<DyePalette> {
+    serde_json::from_str(stored?).ok()
 }
 
 impl CatalogItem {
@@ -47,6 +55,7 @@ impl CatalogItem {
             slot: item.slot,
             exotic: item.exotic,
             source: item.source,
+            palette: palette(item.palette.as_deref()),
         }
     }
 }
@@ -67,6 +76,7 @@ pub fn item_response(item: items::Model, animated_dyes: &AnimatedDyes) -> ItemRe
         season: item.season,
         asset: item.asset,
         dye_slots: item.dye_slots,
+        palette: palette(item.palette.as_deref()),
     }
 }
 
@@ -86,6 +96,7 @@ pub fn catalog_page(page: Page<CatalogItem>) -> CatalogPage {
                     exotic: item.exotic,
                     source: item.source,
                     animated: item.animated,
+                    palette: item.palette,
                 })
             })
             .collect(),
@@ -116,6 +127,16 @@ pub fn catalog_filter(
     }
     if query.owned {
         filter["owned"] = true.into();
+    }
+    if query.effect {
+        filter["effect"] = true.into();
+    }
+    if !query.colors.is_empty() {
+        let colors: Vec<&str> = query.colors.iter().map(|color| color.as_str()).collect();
+        filter["colors"] = colors.join(",").into();
+    }
+    if let Some(exotic) = query.exotic {
+        filter["exotic"] = exotic.into();
     }
     serde_json::from_value(filter).map_err(crate::api_error::ApiError::internal)
 }

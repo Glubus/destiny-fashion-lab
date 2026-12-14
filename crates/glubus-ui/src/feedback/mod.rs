@@ -5,3 +5,4 @@ pub mod status_list;
 pub mod tip;
 pub mod toast;
 pub mod tooltip;
+pub mod update_notice;

@@ -1,0 +1,110 @@
+/* FilterMenu: a round button and the small panel it opens. */
+.gu-fmenu {
+  position: relative;
+}
+
+.gu-fmenu-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--pv-text-3);
+  cursor: pointer;
+}
+
+.gu-fmenu-button:hover,
+.gu-fmenu-button[aria-expanded="true"] {
+  background: rgb(255 255 255 / .08);
+  color: var(--pv-text);
+}
+
+.gu-fmenu-button.gu-fmenu-on {
+  color: var(--pv-accent);
+}
+
+.gu-fmenu-button:focus-visible {
+  outline: 2px solid var(--pv-accent);
+  outline-offset: 1px;
+}
+
+.gu-fmenu-count {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  display: grid;
+  place-items: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 99px;
+  background: var(--pv-accent);
+  color: #08101c;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.gu-fmenu-panel {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  color: var(--pv-text);
+  display: grid;
+  gap: 12px;
+  width: 260px;
+  padding: 12px;
+  border: 1px solid var(--pv-border-strong);
+  border-radius: 12px;
+  background: var(--pv-plate-raised);
+  box-shadow: var(--pv-shadow-3);
+  animation: gu-fmenu-in var(--pv-dur-2) var(--pv-ease-out);
+}
+
+.gu-fmenu-panel:not(:popover-open) {
+  display: none;
+}
+
+@keyframes gu-fmenu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.gu-fmenu-clear {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pv-text-3);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.gu-fmenu-clear:hover {
+  color: var(--pv-text);
+  text-decoration: underline;
+}
+
+@media (max-width: 760px) {
+  .gu-fmenu-button {
+    width: 40px;
+    height: 40px;
+  }
+
+  .gu-fmenu-panel {
+    width: min(300px, calc(100vw - 32px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gu-fmenu-panel {
+    animation: none;
+  }
+}

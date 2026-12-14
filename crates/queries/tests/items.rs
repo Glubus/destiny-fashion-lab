@@ -18,7 +18,7 @@ fn look(row: ActiveModel, key: &str, season: Option<i64>) -> ActiveModel {
 }
 
 async fn found(db: &sea_orm::DatabaseConnection, search: &Search<'_>) -> Vec<i64> {
-    items::search(db, search, 1, 100)
+    items::search(db, search, 1, 2000)
         .await
         .expect("search")
         .items
@@ -128,6 +128,26 @@ async fn a_class_filter_keeps_what_fits_every_class() {
 }
 
 #[tokio::test]
+async fn an_exotic_filter_keeps_the_exotics_or_the_others() {
+    let db = database().await;
+    let exotic = with(item(2, "Exotic helm"), |row| row.exotic = Set(true));
+    items::replace_all(&db, vec![item(1, "Helm"), exotic])
+        .await
+        .expect("seed");
+    let exotics = Search {
+        exotic: Some(true),
+        ..Search::default()
+    };
+    assert_eq!(found(&db, &exotics).await, [2]);
+    let others = Search {
+        exotic: Some(false),
+        ..Search::default()
+    };
+    assert_eq!(found(&db, &others).await, [1]);
+    assert_eq!(found(&db, &Search::default()).await, [2, 1]);
+}
+
+#[tokio::test]
 async fn a_name_search_matches_a_part_and_takes_wildcards_literally() {
     let db = database().await;
     items::replace_all(
@@ -226,4 +246,103 @@ async fn lookups_by_hash_leave_unknown_hashes_out() {
     );
     let files = items::assets_and_icons(&db).await.expect("files");
     assert_eq!(files.len(), 2);
+}
+
+fn shader(hash: i64, name: &str, dyes: serde_json::Value) -> ActiveModel {
+    with(item(hash, name), |row| {
+        row.kind = Set("shader".to_owned());
+        row.class = Set(None);
+        row.slot = Set(None);
+        row.dye_slots = Set(dyes);
+    })
+}
+
+#[tokio::test]
+async fn a_search_keeps_the_items_with_one_of_the_dyes() {
+    let db = database().await;
+    items::replace_all(
+        &db,
+        vec![
+            shader(1, "Moving", serde_json::json!({ "100": 0, "7": 1 })),
+            shader(2, "Still", serde_json::json!({ "8": 0, "7": 1 })),
+            shader(3, "Also moving", serde_json::json!({ "4000000000": 2 })),
+            // Hashes above `i32::MAX` and a row without dyes.
+            shader(4, "Bare", serde_json::json!({})),
+        ],
+    )
+    .await
+    .expect("seed");
+
+    let search = |dyes| Search {
+        dyes: Some(dyes),
+        ..Search::default()
+    };
+    assert_eq!(found(&db, &search(&[100, 4_000_000_000])).await, [3, 1]);
+    assert_eq!(found(&db, &search(&[7])).await, [1, 2]);
+    assert!(found(&db, &search(&[])).await.is_empty());
+    assert_eq!(found(&db, &Search::default()).await.len(), 4);
+}
+
+#[tokio::test]
+async fn colors_are_set_for_the_shaders_that_lack_them_and_filter_them() {
+    let db = database().await;
+    let rows: Vec<_> = (1..=10)
+        .map(|hash| shader(hash, &format!("Shader {hash:02}"), serde_json::json!({})))
+        .chain([item(5000, "Helm")])
+        .collect();
+    items::replace_all(&db, rows).await.expect("seed");
+
+    let lacking = items::shaders_without_colors(&db).await.expect("read");
+    assert_eq!(lacking.len(), 10, "armor has no colors to set");
+    assert_eq!(lacking[0].hash, 1);
+    assert_eq!(lacking[0].icon, None);
+
+    let palette = r#"{"plate":[]}"#;
+    let set = |hash, colors| items::Colors {
+        hash,
+        colors,
+        palette: None,
+    };
+    items::set_colors(
+        &db,
+        &[
+            items::Colors {
+                palette: Some(palette),
+                ..set(1, r#"["red","black"]"#)
+            },
+            set(2, r#"["red"]"#),
+            set(3, r#"["black","red"]"#),
+            set(4, "[]"),
+        ],
+    )
+    .await
+    .expect("set");
+    assert!(items::set_colors(&db, &[]).await.is_ok());
+
+    let left = items::shaders_without_colors(&db).await.expect("read");
+    assert_eq!(left.iter().map(|row| row.hash).min(), Some(5));
+    assert_eq!(left.len(), 6, "an empty set is computed, not missing");
+
+    let colors = |colors| Search {
+        colors,
+        ..Search::default()
+    };
+    assert_eq!(found(&db, &colors(&["red"])).await, [1, 2, 3]);
+    assert_eq!(found(&db, &colors(&["black"])).await, [1, 3]);
+    assert!(found(&db, &colors(&["green"])).await.is_empty());
+    // Two colors: both, in whatever order the shader lists them.
+    assert_eq!(found(&db, &colors(&["red", "black"])).await, [1, 3]);
+    assert_eq!(found(&db, &colors(&["black", "red"])).await, [1, 3]);
+    assert!(found(&db, &colors(&["red", "green"])).await.is_empty());
+    let both = Search {
+        colors: &["red"],
+        dyes: Some(&[1]),
+        ..Search::default()
+    };
+    assert!(found(&db, &both).await.is_empty());
+
+    let summaries = items::summaries(&db, &[1, 2]).await.expect("summaries");
+    let of = |hash| summaries.iter().find(|s| s.hash == hash).expect("found");
+    assert_eq!(of(1).palette.as_deref(), Some(palette));
+    assert_eq!(of(2).palette, None);
 }

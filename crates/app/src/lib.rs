@@ -15,8 +15,8 @@ use leptos_router::{
 };
 
 use pages::{
-    Creator, EditorPage, Gallery, ImportToast, Landing, LoadoutsPage, Look, MyOutfitsPage, NavBar,
-    NotFound, SITE_NAME, SavedPage, Shared,
+    ChangelogNotice, Creator, EditorPage, Gallery, ImportToast, Landing, LoadoutsPage, Look,
+    MyOutfitsPage, NavBar, NotFound, SITE_NAME, SavedPage, Shared,
 };
 use state::{account, outfit, owned, saved};
 /// Where the source code is published.
@@ -71,6 +71,19 @@ pub fn App() -> impl IntoView {
                 <p>"Not affiliated with Bungie. Destiny 2 and its content are trademarks and copyrights of Bungie, Inc."</p>
             </SiteFooter>
             <ImportToast/>
+            <ChangelogNotice version=env!("CARGO_PKG_VERSION")/>
         </Router>
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_newest_release_is_the_app_version() {
+        assert_eq!(
+            pages::RELEASES.first().map(|release| release.version),
+            Some(env!("CARGO_PKG_VERSION")),
+            "bump the version in crates/app/Cargo.toml with each release in pages::RELEASES"
+        );
     }
 }

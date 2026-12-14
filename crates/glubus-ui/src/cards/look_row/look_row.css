@@ -7,8 +7,10 @@
   list-style: none;
 }
 
+/* A piece takes the pointer even where its row lets it through (an outfit card's row, above the card's link). */
 .gu-look-piece {
   position: relative;
+  pointer-events: auto;
   flex: 1 1 0;
   min-width: 0;
   max-width: 44px;

@@ -1,0 +1,138 @@
+/* UpdateNotice */
+.gu-update {
+  position: fixed;
+  z-index: 50;
+  right: 16px;
+  bottom: 16px;
+  display: grid;
+  gap: 8px;
+  width: min(320px, calc(100vw - 24px));
+  padding: 12px 12px 14px 16px;
+  border: 1px solid var(--pv-border-strong);
+  border-radius: 12px;
+  background: var(--pv-plate-raised);
+  box-shadow: var(--pv-shadow-3);
+  color: var(--pv-text);
+  font-size: var(--pv-fs-sm);
+  animation: gu-update-in var(--pv-dur-3) var(--pv-ease-out);
+}
+
+@keyframes gu-update-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.gu-update-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gu-update-h h2 {
+  margin: 0;
+  font-size: var(--pv-fs-md);
+  font-weight: 600;
+}
+
+.gu-update-version {
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / .07);
+  color: var(--pv-text-2);
+  font-size: var(--pv-fs-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.gu-update-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--pv-text-3);
+  cursor: pointer;
+}
+
+.gu-update-close:hover {
+  background: rgb(255 255 255 / .08);
+  color: var(--pv-text);
+}
+
+.gu-update-close:focus-visible {
+  outline: 2px solid var(--pv-accent);
+  outline-offset: 1px;
+}
+
+.gu-update-body {
+  display: grid;
+  gap: 10px;
+  max-height: min(50vh, 360px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.gu-update-body section {
+  display: grid;
+  gap: 4px;
+}
+
+.gu-update-body h3 {
+  margin: 0;
+  color: var(--pv-text-3);
+  font-size: var(--pv-fs-meta);
+  font-weight: 600;
+}
+
+.gu-update-body ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gu-update-body li {
+  position: relative;
+  padding-left: 14px;
+  color: var(--pv-text-2);
+  line-height: 1.4;
+}
+
+.gu-update-body li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: .55em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--pv-accent);
+}
+
+/* On a phone it spans the foot of the screen, clear of its rounded corners. */
+@media (max-width: 760px) {
+  .gu-update {
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    width: auto;
+  }
+
+  .gu-update-close {
+    width: 40px;
+    height: 40px;
+    margin: -6px -6px -6px auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gu-update {
+    animation: none;
+  }
+}

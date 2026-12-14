@@ -41,6 +41,7 @@ pub const SHEETS: &[Sheet] = &[
     crate::sections::section_head::SHEET,
     crate::navigation::tabs::SHEET,
     crate::navigation::filter_bar::SHEET,
+    crate::navigation::filter_menu::SHEET,
     crate::navigation::chip::SHEET,
     crate::navigation::search_box::SHEET,
     crate::navigation::result_count::SHEET,
@@ -68,6 +69,8 @@ pub const SHEETS: &[Sheet] = &[
     crate::feedback::empty_state::SHEET,
     crate::feedback::status_list::SHEET,
     crate::feedback::toast::SHEET,
+    crate::feedback::tooltip::SHEET,
+    crate::feedback::update_notice::SHEET,
     crate::navigation::filter_tag::SHEET,
     crate::navigation::type_switch::SHEET,
     crate::navigation::sort_control::SHEET,
@@ -113,6 +116,7 @@ pub const SHEETS: &[Sheet] = &[
     crate::actions::action_button::SHEET,
     crate::actions::save_form::SHEET,
     crate::navigation::toggle::SHEET,
+    crate::navigation::swatches::SHEET,
 ];
 
 /// The Slate theme and the site-wide base the components are written on (`style/base.css`), minified: a site puts it before `stylesheet()`.

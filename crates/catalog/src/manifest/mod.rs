@@ -6,3 +6,4 @@ pub mod definitions;
 pub mod import;
 pub mod imports;
 pub mod placement;
+pub mod seasons;

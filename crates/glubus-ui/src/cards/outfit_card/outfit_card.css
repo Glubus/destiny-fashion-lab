@@ -132,8 +132,12 @@
   color: var(--pv-ok);
 }
 
-/* The look row under the picture, and what the viewer lacks of it. */
+/* The look row under the picture, and what the viewer lacks of it. Above the title's link so that each piece shows its card on hover; the gaps let the
+   pointer through to the link. */
 .gu-outfit-look {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
   display: flex;
   align-items: center;
   justify-content: space-between;

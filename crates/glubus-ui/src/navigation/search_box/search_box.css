@@ -7,7 +7,7 @@
   margin-left: auto;
 }
 
-.board-search svg {
+.board-search > svg {
   position: absolute;
   left: 12px;
   color: var(--pv-text-3);
@@ -33,6 +33,11 @@
 
 .board-search input::-webkit-search-cancel-button {
   display: none;
+}
+
+.search-trailing {
+  position: absolute;
+  right: 4px;
 }
 
 .search-clear {
@@ -71,4 +76,14 @@
 .board-search.gu-search-stacked {
   flex: none;
   max-width: none;
+}
+
+.board-search:has(.search-trailing) input {
+  padding-right: 42px;
+}
+
+@media (max-width: 760px) {
+  .board-search:has(.search-trailing) input {
+    padding-right: 52px;
+  }
 }

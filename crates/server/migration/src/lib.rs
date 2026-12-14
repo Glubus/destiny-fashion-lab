@@ -17,6 +17,7 @@ mod m20261213_160000_outfit_wears;
 mod m20261213_170000_outfit_wear_counts;
 mod m20261213_170100_seal_sessions;
 mod m20261214_120000_query_indexes;
+mod m20261214_150000_item_color;
 pub struct Migrator;
 
 #[async_trait::async_trait]
@@ -38,6 +39,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261213_170100_seal_sessions::Migration),
             Box::new(m20261213_170000_outfit_wear_counts::Migration),
             Box::new(m20261214_120000_query_indexes::Migration),
+            Box::new(m20261214_150000_item_color::Migration),
             // inject-above (do not remove this comment)
         ]
     }

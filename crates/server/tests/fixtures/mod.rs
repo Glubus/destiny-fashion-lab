@@ -193,6 +193,27 @@ pub async fn seed_reissue_and_collectibles(
     }
 }
 
+/// A table of the animated dyes that animates these dyes (investment
+/// hashes), for a test to put in the app's shared store before its first
+/// request (see `server::animated_dyes::of`).
+pub fn animating(hashes: &[u32]) -> cdn::AnimatedDyes {
+    let mut bytes = b"D2DA".to_vec();
+    let count = u32::try_from(hashes.len()).expect("few dyes");
+    for word in [1_u32, count] {
+        bytes.extend(word.to_le_bytes());
+    }
+    for hash in hashes {
+        bytes.extend(hash.to_le_bytes());
+        // Push constant 0, pop it into the primary emissive color.
+        bytes.extend([4, 0, 1, 0, 0x42, 0x00, 0x52, 0x04]);
+        bytes.extend([0_u8; 16]);
+    }
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("dye-animations.bin");
+    std::fs::write(&path, bytes).expect("table written");
+    cdn::AnimatedDyes::read(&path)
+}
+
 /// A WebP file's header, what the server checks read: the RIFF header,
 /// then a lossless (`VP8L`) chunk holding only the size. `padding` bytes
 /// of metadata come after, to make the file larger. It is not a picture a

@@ -39,6 +39,8 @@ cookie = "0.18"
 dotenvy = "0.15.7"
 # OpenAPI document of the public API, rendered by Scalar (`controllers::docs`).
 utoipa = "6"
+# Gear files, read for the shaders' dye tints.
+tgx = { path = "../tgx" }
 
 [[bin]]
 name = "server-cli"
@@ -46,7 +48,6 @@ path = "src/bin/main.rs"
 
 [dev-dependencies]
 loco-rs = { workspace = true, features = ["testing-core"] }
-tgx = { path = "../tgx" }
 serial_test = "3.1.1"
 tracing-subscriber = "0.3"
 serde_qs = "0.15"

@@ -2,6 +2,119 @@ use crate::outfit::Label;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+/// A color family of a shader, for the catalog's color filter
+/// (`colors=red,black`): a shader is in the families of its main dye tints
+/// and in the one its icon is mostly in. Stored per shader by the import.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum ShaderColor {
+    Red,
+    Orange,
+    Yellow,
+    Green,
+    Cyan,
+    Blue,
+    Purple,
+    Pink,
+    Brown,
+    White,
+    Gray,
+    Black,
+}
+
+impl ShaderColor {
+    /// Every family, in the order a color picker lists them: the hues
+    /// around the wheel, then brown and the neutrals from light to dark.
+    pub const ALL: [Self; 12] = [
+        Self::Red,
+        Self::Orange,
+        Self::Yellow,
+        Self::Green,
+        Self::Cyan,
+        Self::Blue,
+        Self::Purple,
+        Self::Pink,
+        Self::Brown,
+        Self::White,
+        Self::Gray,
+        Self::Black,
+    ];
+
+    /// The spelling the catalog stores and the API takes.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Red => "red",
+            Self::Orange => "orange",
+            Self::Yellow => "yellow",
+            Self::Green => "green",
+            Self::Cyan => "cyan",
+            Self::Blue => "blue",
+            Self::Purple => "purple",
+            Self::Pink => "pink",
+            Self::Brown => "brown",
+            Self::White => "white",
+            Self::Gray => "gray",
+            Self::Black => "black",
+        }
+    }
+
+    /// Readable name, for labels.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Red => "Red",
+            Self::Orange => "Orange",
+            Self::Yellow => "Yellow",
+            Self::Green => "Green",
+            Self::Cyan => "Cyan",
+            Self::Blue => "Blue",
+            Self::Purple => "Purple",
+            Self::Pink => "Pink",
+            Self::Brown => "Brown",
+            Self::White => "White",
+            Self::Gray => "Gray",
+            Self::Black => "Black",
+        }
+    }
+
+    /// A CSS color that stands for the family, for its swatch.
+    #[must_use]
+    pub const fn swatch(self) -> &'static str {
+        match self {
+            Self::Red => "#d9413d",
+            Self::Orange => "#ee8a2b",
+            Self::Yellow => "#eac534",
+            Self::Green => "#4caf5a",
+            Self::Cyan => "#3cc3cf",
+            Self::Blue => "#3f7fe0",
+            Self::Purple => "#8a5bd6",
+            Self::Pink => "#ec7fb6",
+            Self::Brown => "#8a5a34",
+            Self::White => "#e6e7ea",
+            Self::Gray => "#8a8d93",
+            Self::Black => "#18181b",
+        }
+    }
+
+    /// The family [`as_str`](Self::as_str) spells, as the catalog stores it.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|color| color.as_str() == name)
+    }
+}
+
+/// A shader's dye colors on armor, as CSS colors (`#rrggbb`): the primary
+/// and the secondary tint of each channel, in that order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct DyePalette {
+    pub plate: [String; 2],
+    pub cloth: [String; 2],
+    pub suit: [String; 2],
+}
+
 /// A catalog entry in a list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CatalogEntry {
@@ -15,6 +128,10 @@ pub struct CatalogEntry {
     /// Whether one of its dyes is animated in game.
     #[serde(default)]
     pub animated: bool,
+    /// A shader's dye colors; `null` for the rest, and until the import has
+    /// read them.
+    #[serde(default)]
+    pub palette: Option<DyePalette>,
 }
 
 impl CatalogEntry {
@@ -26,6 +143,7 @@ impl CatalogEntry {
             exotic: self.exotic,
             source: self.source.clone(),
             animated: self.animated,
+            palette: self.palette.clone(),
         }
     }
 }
@@ -72,6 +190,9 @@ pub struct ItemResponse {
     pub dye_slots: serde_json::Value,
     /// Whether one of the item's armor dyes is animated in game.
     pub animated: bool,
+    /// A shader's dye colors on armor; absent for the rest, and until the
+    /// import has read them.
+    pub palette: Option<DyePalette>,
 }
 
 impl ItemResponse {
@@ -84,6 +205,7 @@ impl ItemResponse {
             exotic: self.exotic,
             source: self.source.clone(),
             animated: self.animated,
+            palette: self.palette.clone(),
         }
     }
 
@@ -98,6 +220,19 @@ impl ItemResponse {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_color_family_round_trips_through_its_name() {
+        for color in ShaderColor::ALL {
+            assert_eq!(ShaderColor::from_name(color.as_str()), Some(color));
+            assert_eq!(
+                serde_json::to_value(color).expect("serializes"),
+                color.as_str()
+            );
+            assert!(color.swatch().starts_with('#'));
+        }
+        assert_eq!(ShaderColor::from_name("Red"), None);
+    }
 
     #[test]
     fn an_item_answer_gives_its_label_and_dye_channels() {

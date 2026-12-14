@@ -3,7 +3,8 @@
 use crate::{Icon, icon};
 use leptos::prelude::*;
 
-/// A form that reloads the page. `hidden` keeps the other choices; `clear_href` shows the "×" when a search is on.
+/// A form that reloads the page. `hidden` keeps the other choices; `clear_href` shows the "×" when a search is on; `trailing` sits at the right end of the
+/// field (a [`crate::FilterMenu`], say).
 #[component]
 pub fn SearchBox(
     #[prop(into)] action: String,
@@ -17,6 +18,7 @@ pub fn SearchBox(
     /// Searches as the text changes, in place: Enter reloads nothing and the callback gets the text.
     #[prop(optional)]
     on_input: Option<Callback<String>>,
+    #[prop(optional, into)] trailing: Option<ViewFn>,
 ) -> impl IntoView {
     view! {
         <form
@@ -39,6 +41,7 @@ pub fn SearchBox(
                 }
             }/>
             {clear_href.map(|href| view! { <a class="search-clear" href=href aria-label="Clear the search">"×"</a> })}
+            {trailing.map(|trailing| view! { <div class="search-trailing">{trailing.run()}</div> })}
         </form>
     }
 }

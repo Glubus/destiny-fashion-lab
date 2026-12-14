@@ -312,6 +312,9 @@ pub struct Label {
     /// Whether one of its dyes is animated in game.
     #[serde(default)]
     pub animated: bool,
+    /// A shader's dye colors on armor.
+    #[serde(default)]
+    pub palette: Option<crate::catalog::DyePalette>,
 }
 
 /// An outfit to save: what `POST /api/outfits` takes.

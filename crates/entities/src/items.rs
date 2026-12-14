@@ -25,6 +25,13 @@ pub struct Model {
     pub collectible_hash: Option<i64>,
     #[sea_orm(column_type = "Text", nullable)]
     pub source: Option<String>,
+    /// A shader's color families, a JSON array of names; `None` until the
+    /// import has read its icon and dyes, and for what is not a shader.
+    #[sea_orm(column_type = "Text", nullable)]
+    pub colors: Option<String>,
+    /// A shader's dye tints, as JSON (`DyePalette`); `None` like `colors`.
+    #[sea_orm(column_type = "Text", nullable)]
+    pub palette: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

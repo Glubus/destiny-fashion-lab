@@ -12,6 +12,7 @@ pub struct Entry {
     pub placement: Placement,
     pub name: String,
     pub icon: Option<String>,
+    /// The season number (23 is the Season of the Wish), see `Seasons`.
     pub season: Option<u32>,
     pub collectible_hash: Option<u32>,
     /// Where the item comes from, see [`clean_source`].

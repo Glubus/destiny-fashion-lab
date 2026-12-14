@@ -58,6 +58,13 @@ fn definitions() -> Value {
     ornament["collectibleHash"] = json!(9002);
     let mut shader = plug(3001, "shader");
     shader["collectibleHash"] = json!(9003);
+    shader["translationBlock"] = json!({
+        "customDyes": [
+            { "channelHash": 662_199_250, "dyeHash": 31 }, // armor plate
+            { "channelHash": 1_367_384_683, "dyeHash": 32 }, // armor cloth
+            { "channelHash": 218_592_586, "dyeHash": 33 }, // armor suit
+        ],
+    });
     let mut legendary = armor(HIGH_HASH, 5);
     legendary["collectibleHash"] = json!(9006);
     // What Eververse sells: a bundle (it also holds the raid exotic, whose
@@ -75,6 +82,13 @@ fn definitions() -> Value {
     };
     let mut redacted = armor(1009, 5);
     redacted["redacted"] = json!(true);
+    // A season pass reward: no season hash, a watermark the table does not
+    // know and the season's shelved one.
+    let mut seasonal = armor(1011, 5);
+    seasonal["seasonHash"] = Value::Null;
+    seasonal["iconWatermark"] = json!("/unknown.png");
+    seasonal["iconWatermarkShelved"] = json!("/wish-shelved.png");
+    seasonal["collectibleHash"] = json!(9007);
     let mut weapon = armor(5000, 5);
     weapon["itemType"] = json!(3);
     weapon["collectibleHash"] = json!(9004); // a collectible the manifest lacks
@@ -87,6 +101,7 @@ fn definitions() -> Value {
     let defs = [
         exotic,
         legendary,
+        seasonal,
         holding(7001, "Package", "Polar Wolf Set", &[3001, 1001]),
         holding(
             7002,
@@ -128,9 +143,10 @@ async fn gear_zip() -> Vec<u8> {
     .await
     .expect("create table");
     let no_geometry = json!({ "gear": ["g.js"], "content": [{ "geometry": [] }] });
-    let shader = json!({ "gear": ["s.js"], "content": [{ "textures": ["t.bin"] }] });
+    let shader = json!({ "gear": ["palette.js"], "content": [{ "textures": ["t.bin"] }] });
     let rows = [
         (1001, mesh()),
+        (1011, mesh()),
         (i64::from(HIGH_HASH as i32), mesh()),
         (1009, mesh()),
         (2001, mesh()),
@@ -168,6 +184,7 @@ async fn serve_bungie(version: &str) -> String {
         "jsonWorldComponentContentPaths": { "en": {
             "DestinyInventoryItemDefinition": "/defs.json",
             "DestinyCollectibleDefinition": "/collectibles.json",
+            "DestinySeasonDefinition": "/seasons.json",
             "DestinyLoadoutNameDefinition": "/loadout-names.json",
         } },
         "mobileGearAssetDataBases": [
@@ -185,14 +202,44 @@ async fn serve_bungie(version: &str) -> String {
             "9003": { "hash": 9003, "sourceString": "Eververse" },
             "9005": { "hash": 9005 },
             "9006": { "hash": 9006, "sourceString": "Source: Eververse" },
+            "9007": { "hash": 9007, "sourceString": "Source: Season Pass Reward" },
         })
         .to_string(),
     );
+    let seasons = Bytes::from(
+        json!({
+            "7": { "hash": 7, "seasonNumber": 22, "displayProperties": { "name": "Season of the Witch" } },
+            "8": { "hash": 8, "seasonNumber": 23, "displayProperties": { "name": "Season of the Wish" } },
+        })
+        .to_string(),
+    );
+    let watermarks = Bytes::from(json!({ "/wish-shelved.png": 23 }).to_string());
     let names = Bytes::from(
         json!({
             "10": { "name": "Alpha", "hash": 10 },
             "11": { "name": "", "hash": 11 },
         })
+        .to_string(),
+    );
+    // Linear tints: 0.6 encodes to 203 (`cb`) in sRGB.
+    let dye = |hash: u32, primary: [f64; 3], secondary: [f64; 3]| {
+        json!({
+            "investment_hash": hash,
+            "slot_type_index": 0,
+            "material_properties": {
+                "primary_albedo_tint": [primary[0], primary[1], primary[2], 1.0],
+                "secondary_albedo_tint": [secondary[0], secondary[1], secondary[2], 1.0],
+            },
+        })
+    };
+    let red = [0.6, 0.0, 0.0];
+    let black = [0.0, 0.0, 0.0];
+    let palette_gear = Bytes::from(
+        json!({ "custom_dyes": [
+            dye(31, red, black),
+            dye(32, black, red),
+            dye(33, red, black),
+        ] })
         .to_string(),
     );
     let app = Router::new()
@@ -201,12 +248,18 @@ async fn serve_bungie(version: &str) -> String {
             get(move || async move { collectibles }),
         )
         .route("/loadout-names.json", get(move || async move { names }))
+        .route("/seasons.json", get(move || async move { seasons }))
+        .route("/watermarks.json", get(move || async move { watermarks }))
         .route(
             "/Platform/Destiny2/Manifest/",
             get(move || async move { manifest }),
         )
         .route("/defs.json", get(move || async move { defs }))
-        .route("/gear.content", get(move || async move { gear }));
+        .route("/gear.content", get(move || async move { gear }))
+        .route(
+            "/common/destiny2_content/geometry/gear/palette.js",
+            get(move || async move { palette_gear }),
+        );
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
         .expect("bind");
@@ -220,8 +273,10 @@ async fn serve_bungie(version: &str) -> String {
 async fn imports_the_catalog_once_per_version() {
     let boot = boot_test::<App>().await.expect("boot");
     let mut ctx = boot.app_context.clone();
-    ctx.config.settings.as_mut().expect("test settings")["bungie_base_url"] =
-        json!(serve_bungie("v1").await);
+    let bungie = serve_bungie("v1").await;
+    let settings = ctx.config.settings.as_mut().expect("test settings");
+    settings["season_watermarks_url"] = json!(format!("{bungie}/watermarks.json"));
+    settings["bungie_base_url"] = json!(bungie);
     let name = "import_manifest".to_string();
     let vars = task::Vars::default();
     let import = || run_task::<App>(&ctx, Some(&name), &vars);
@@ -238,6 +293,7 @@ async fn imports_the_catalog_once_per_version() {
         kept,
         [
             (1001, "armor", true),
+            (1011, "armor", false),
             (2001, "ornament", true),
             (3001, "shader", false),
             (5000, "weapon", false),
@@ -246,7 +302,9 @@ async fn imports_the_catalog_once_per_version() {
     );
     assert_eq!(catalog[0].class.as_deref(), Some("titan"));
     assert_eq!(catalog[0].slot.as_deref(), Some("helmet"));
-    assert_eq!(catalog[0].season, Some(7));
+    // The season number: the season hash's, else the watermark's.
+    assert_eq!(catalog[0].season, Some(22));
+    assert_eq!(catalog[1].season, Some(23));
     assert_eq!(catalog[0].asset, mesh());
     assert_eq!(catalog[0].dye_slots, json!({ "11": 1, "13": 2 }));
     // The collectible's source, cleaned: prefix and padding gone, an empty
@@ -257,21 +315,30 @@ async fn imports_the_catalog_once_per_version() {
         sources,
         [
             Some("Raid \"Vault of Glass\""),
+            Some("Season Pass Reward (Season of the Wish)"),
             None,
             Some("Eververse (Polar Wolf Set)"),
             None,
             Some("Eververse (Bright Engrams)"),
         ]
     );
-    assert_eq!(catalog[3].class, None);
-    assert_eq!(catalog[3].dye_slots, json!({ "12": 0 }));
+    assert_eq!(catalog[4].class, None);
+    assert_eq!(catalog[4].dye_slots, json!({ "12": 0 }));
+    // The shader's colors and palette come from its gear file (no icon);
+    // what is not a shader has none.
+    assert_eq!(catalog[3].colors.as_deref(), Some(r#"["red","black"]"#));
+    let palette: Value = serde_json::from_str(catalog[3].palette.as_deref().expect("palette"))
+        .expect("palette JSON");
+    assert_eq!(palette["plate"], json!(["#cb0000", "#000000"]));
+    assert_eq!(palette["cloth"], json!(["#000000", "#cb0000"]));
+    assert_eq!(catalog[0].colors, None);
 
     let record = imports::Model::latest(&ctx.db)
         .await
         .expect("latest")
         .expect("an import");
     assert_eq!(record.version, "v1");
-    assert_eq!((record.armor, record.ornaments, record.shaders), (2, 1, 1));
+    assert_eq!((record.armor, record.ornaments, record.shaders), (3, 1, 1));
 
     // The loadout names and the bucket of the weapon.
     let mut definitions: Vec<(String, i64, String)> = definitions::Entity::find()
@@ -321,7 +388,7 @@ async fn imports_the_catalog_once_per_version() {
         .expect("forced import");
     assert_eq!(
         items::Entity::find().count(&ctx.db).await.expect("count"),
-        5
+        6
     );
     let imports = imports::Entity::find().count(&ctx.db).await.expect("count");
     assert_eq!(imports, 1);

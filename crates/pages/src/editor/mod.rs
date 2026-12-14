@@ -5,6 +5,7 @@
 mod page;
 mod picker;
 mod pose_panel;
+mod random;
 mod share;
 mod slots;
 mod stage_bar;

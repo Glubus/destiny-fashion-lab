@@ -241,6 +241,8 @@ mod tests {
             look_key: String::new(),
             collectible_hash: None,
             source: None,
+            colors: None,
+            palette: None,
         }
     }
 

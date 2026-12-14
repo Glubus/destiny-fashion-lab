@@ -1,23 +1,25 @@
-/* Toggle: an on/off filter. */
+/* Toggle: an on/off filter, as a chip. */
 .gu-toggle {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  align-self: start;
-  gap: 8px;
-  height: 30px;
-  padding: 0 12px 0 8px;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px 0 10px;
   border: 1px solid var(--pv-line);
   border-radius: 999px;
-  background: rgb(0 0 0 / .28);
+  background: var(--pv-plate);
   color: var(--pv-text-2);
   font: inherit;
   font-size: 13px;
   font-weight: 550;
   white-space: nowrap;
   cursor: pointer;
+  transition: background .14s, border-color .14s, color .14s;
 }
 
 .gu-toggle:hover {
+  background: var(--pv-plate-hover);
   color: var(--pv-text);
 }
 
@@ -26,22 +28,34 @@
   outline-offset: 2px;
 }
 
-.gu-toggle-box {
-  display: grid;
+.gu-toggle-mark {
+  display: inline-grid;
   place-items: center;
-  width: 16px;
-  height: 16px;
-  border: 1px solid rgb(255 255 255 / .3);
-  border-radius: 4px;
+  color: var(--pv-text-3);
+}
+
+.gu-toggle-mark:empty {
+  display: none;
 }
 
 .gu-toggle[aria-pressed="true"] {
-  border-color: var(--pv-accent);
+  border-color: color-mix(in srgb, var(--pv-accent) 55%, transparent);
+  background: var(--pv-plate-active);
   color: var(--pv-text);
 }
 
-.gu-toggle[aria-pressed="true"] .gu-toggle-box {
-  border-color: var(--pv-accent);
-  background: var(--pv-accent);
-  color: var(--pv-ink);
+.gu-toggle[aria-pressed="true"]:hover {
+  background: var(--pv-plate-active-hover);
+}
+
+.gu-toggle[aria-pressed="true"] .gu-toggle-mark {
+  color: var(--pv-accent);
+}
+
+/* The phone's touch target. */
+@media (max-width: 760px) {
+  .gu-toggle {
+    height: 44px;
+    padding: 0 16px 0 14px;
+  }
 }

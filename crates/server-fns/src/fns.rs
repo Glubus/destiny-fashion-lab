@@ -225,6 +225,7 @@ pub async fn wear(
 mod tests {
     use super::*;
     use dfl_types::{
+        catalog::ShaderColor,
         outfit::{Class, Kind, Slot},
         query::gallery::GallerySort,
     };
@@ -259,10 +260,34 @@ mod tests {
 
     #[test]
     fn a_catalog_query_survives_the_url() {
-        for (kind, slot, owned) in [
-            (Kind::Armor, Some(Slot::Arms), false),
-            (Kind::Weapon, None, true),
-            (Kind::Shader, None, false),
+        for (kind, slot, owned, effect, colors, exotic) in [
+            (Kind::Armor, Some(Slot::Arms), false, false, &[][..], None),
+            (
+                Kind::Ornament,
+                Some(Slot::Arms),
+                false,
+                false,
+                &[][..],
+                Some(false),
+            ),
+            (Kind::Weapon, None, true, false, &[][..], Some(true)),
+            (Kind::Shader, None, false, false, &[][..], None),
+            (
+                Kind::Shader,
+                None,
+                false,
+                true,
+                &[ShaderColor::Blue][..],
+                None,
+            ),
+            (
+                Kind::Shader,
+                None,
+                false,
+                false,
+                &[ShaderColor::Red, ShaderColor::Black][..],
+                None,
+            ),
         ] {
             let query = CatalogQuery {
                 kind,
@@ -271,6 +296,9 @@ mod tests {
                 text: " Rouge & or=é+[x]%20 ".to_owned(),
                 page: 2,
                 owned,
+                effect,
+                colors: colors.to_vec(),
+                exotic,
             };
             let back = through_the_query(&Catalog {
                 query: query.clone(),

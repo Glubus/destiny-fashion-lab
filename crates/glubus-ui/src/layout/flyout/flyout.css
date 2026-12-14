@@ -47,7 +47,8 @@
   text-overflow: ellipsis;
 }
 
-.gu-fly-close {
+.gu-fly-close,
+.gu-fly-tool {
   display: grid;
   place-items: center;
   width: 32px;
@@ -60,7 +61,8 @@
   cursor: pointer;
 }
 
-.gu-fly-close:hover {
+.gu-fly-close:hover,
+.gu-fly-tool:hover {
   background: rgb(255 255 255 / .08);
   color: #fff;
 }

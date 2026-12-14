@@ -17,6 +17,7 @@ use crate::{
         definitions::{self, Kind as Extra, ModelExt as _},
         imports::{self, ModelExt as _},
         placement::Placement,
+        seasons::{SeasonDefinition, Seasons},
     },
 };
 
@@ -25,6 +26,7 @@ const HTTP_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 const MANIFEST_PATH: &str = "/Platform/Destiny2/Manifest/";
 const DEFINITIONS: &str = "DestinyInventoryItemDefinition";
 const COLLECTIBLES: &str = "DestinyCollectibleDefinition";
+const SEASONS: &str = "DestinySeasonDefinition";
 const LANGUAGE: &str = "en";
 /// The source of what Eververse sells, cleaned (see [`clean_source`]).
 const EVERVERSE: &str = "Eververse";
@@ -40,12 +42,18 @@ const LOADOUT_DEFINITIONS: [(&str, &str, Extra); 1] =
 /// Replaces the catalog (and the loadout and weapon definitions beside it)
 /// with the manifest of the Bungie API at `base_url`, unless that version
 /// is already imported and the definitions are there; `force` imports it
-/// anyway.
+/// anyway. The seasons of the items come from the watermark table at
+/// `watermarks_url` (see [`WATERMARKS_URL`](super::seasons::WATERMARKS_URL)).
 ///
 /// # Errors
 /// When the manifest or the definitions cannot be downloaded or read, or
 /// on database errors.
-pub async fn import(db: &DatabaseConnection, base_url: &str, force: bool) -> Result<(), Error> {
+pub async fn import(
+    db: &DatabaseConnection,
+    base_url: &str,
+    watermarks_url: &str,
+    force: bool,
+) -> Result<(), Error> {
     let bungie = Bungie::new(base_url)?;
 
     let manifest = bungie.manifest().await?;
@@ -75,11 +83,13 @@ pub async fn import(db: &DatabaseConnection, base_url: &str, force: bool) -> Res
         })?
         .path;
 
+    let seasons = bungie.seasons(paths.get(SEASONS), watermarks_url).await?;
     let (candidates, bundles) = bungie.candidates(definitions_path).await?;
     let sources = bungie.sources(paths.get(COLLECTIBLES)).await?;
-    let (entries, mut extras) = bungie
-        .entries(gear_path, candidates, &sources, &bundles)
+    let (mut entries, mut extras) = bungie
+        .entries(gear_path, candidates, &sources, &bundles, &seasons)
         .await?;
+    share_sources(&mut entries);
     extras.extend(bungie.loadout_definitions(paths).await?);
     let weapons = entries
         .iter()
@@ -177,6 +187,37 @@ impl Bundles {
     }
 }
 
+/// Gives a copy of an item without a source (a reissue often has no
+/// collectible) the source of the newest copy of the same look that has one:
+/// the catalog shows one copy per look, the newest, which may be the one
+/// that lacks it.
+fn share_sources(entries: &mut [Entry]) {
+    let keys: Vec<String> = entries
+        .iter()
+        .map(|entry| crate::items::look_key(entry.placement, &entry.name, &entry.asset))
+        .collect();
+    let mut known: HashMap<&str, (Option<u32>, u32, String)> = HashMap::new();
+    for (entry, key) in entries.iter().zip(&keys) {
+        let Some(source) = &entry.source else {
+            continue;
+        };
+        let candidate = (entry.season, entry.hash, source.clone());
+        known
+            .entry(key.as_str())
+            .and_modify(|best| {
+                if (candidate.0, candidate.1) > (best.0, best.1) {
+                    best.clone_from(&candidate);
+                }
+            })
+            .or_insert(candidate);
+    }
+    for (entry, key) in entries.iter_mut().zip(&keys) {
+        if entry.source.is_none() {
+            entry.source = known.get(key.as_str()).map(|(_, _, source)| source.clone());
+        }
+    }
+}
+
 /// `sqlite:<path>?mode=ro`, with forward slashes: `sqlite://C:\…` is not a
 /// valid URL (`C` reads as a host) and sea-orm rejects it.
 fn read_only_sqlite_url(path: &Path) -> String {
@@ -204,7 +245,10 @@ impl Bungie {
     }
 
     async fn get(&self, path: &str) -> Result<Bytes, Error> {
-        let url = format!("{}{path}", self.base_url);
+        self.fetch(format!("{}{path}", self.base_url)).await
+    }
+
+    async fn fetch(&self, url: String) -> Result<Bytes, Error> {
         let download = async {
             self.client
                 .get(&url)
@@ -244,6 +288,31 @@ impl Bungie {
             })
             .collect();
         Ok((candidates, bundles))
+    }
+
+    /// The seasons of the manifest at `path`, and the table of watermark →
+    /// season at `watermarks_url`. Without a path (the manifest lists no
+    /// seasons) seasons have no names; without the table (it cannot be
+    /// read) items have the season their `seasonHash` says only.
+    async fn seasons(&self, path: Option<&String>, watermarks_url: &str) -> Result<Seasons, Error> {
+        let definitions: HashMap<String, SeasonDefinition> = match path {
+            Some(path) => serde_json::from_slice(&self.get(path).await?)?,
+            None => {
+                tracing::warn!("manifest lists no English DestinySeasonDefinition");
+                HashMap::new()
+            }
+        };
+        let watermarks = match self.fetch(watermarks_url.to_owned()).await {
+            Ok(body) => serde_json::from_slice(&body).unwrap_or_else(|error| {
+                tracing::warn!(%error, watermarks_url, "season watermark table unreadable");
+                HashMap::new()
+            }),
+            Err(error) => {
+                tracing::warn!(%error, "season watermark table unavailable");
+                HashMap::new()
+            }
+        };
+        Ok(Seasons::new(definitions.into_values(), watermarks))
     }
 
     /// Where each collectible says its item comes from, cleaned (see
@@ -295,6 +364,7 @@ impl Bungie {
         mut candidates: HashMap<u32, (Definition, Placement)>,
         sources: &HashMap<u32, String>,
         bundles: &Bundles,
+        seasons: &Seasons,
     ) -> Result<(Vec<Entry>, Vec<definitions::Row>), Error> {
         let zipped = self.get(path).await?;
         let dir = tempfile::tempdir()?;
@@ -321,11 +391,12 @@ impl Bungie {
             };
             let asset: serde_json::Value = serde_json::from_str(&json)?;
             let bucket = definition.inventory.bucket_type_hash;
-            if let Some(mut entry) = definition.into_entry(placement, asset) {
+            let season = seasons.of(&definition);
+            if let Some(mut entry) = definition.into_entry(placement, asset, season) {
                 entry.source = entry
                     .collectible_hash
                     .and_then(|collectible| sources.get(&collectible).cloned())
-                    .map(|source| bundles.detail(hash, source));
+                    .map(|source| seasons.detail(bundles.detail(hash, source), season));
                 if placement.kind == Kind::Weapon {
                     buckets.push(definitions::Row {
                         kind: Extra::WeaponBucket,
@@ -352,6 +423,53 @@ pub fn clean_source(raw: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn copy(hash: u32, name: &str, season: Option<u32>, source: Option<&str>) -> Entry {
+        Entry {
+            hash,
+            placement: Placement {
+                kind: Kind::Armor,
+                class: None,
+                slot: None,
+                exotic: false,
+            },
+            name: name.to_owned(),
+            icon: None,
+            season,
+            collectible_hash: None,
+            source: source.map(str::to_owned),
+            asset: serde_json::json!({ "content": [{ "geometry": ["m.tgxm"] }] }),
+            dye_slots: std::collections::BTreeMap::new(),
+        }
+    }
+
+    #[test]
+    fn a_copy_without_a_source_takes_the_newest_source_of_its_look() {
+        let mut entries = [
+            copy(
+                1,
+                "Helm",
+                Some(10),
+                Some("Season Pass Reward (Season of the Worthy)"),
+            ),
+            copy(2, "Helm", Some(12), Some("Eververse")),
+            copy(3, "Helm", Some(28), None),
+            copy(4, "Other", Some(28), None),
+            copy(5, "Helm", Some(28), Some("Raid")),
+        ];
+        share_sources(&mut entries);
+        let sources: Vec<Option<&str>> = entries.iter().map(|e| e.source.as_deref()).collect();
+        assert_eq!(
+            sources,
+            [
+                Some("Season Pass Reward (Season of the Worthy)"),
+                Some("Eververse"),
+                Some("Raid"),
+                None,
+                Some("Raid"),
+            ]
+        );
+    }
 
     #[test]
     fn source_loses_its_prefix_and_padding() {

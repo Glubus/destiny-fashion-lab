@@ -12,6 +12,8 @@ entities.workspace = true
 queries.workspace = true
 loco-rs = { workspace = true, features = ["with-db"] }
 sea-orm.workspace = true
+# The pixels of an icon, for the color of a shader; no codec.
+image = { version = "0.25", default-features = false }
 axum = "0.8"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "gzip", "json", "form"] }
 serde = { version = "1", features = ["derive"] }
@@ -22,6 +24,7 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 tempfile = "3"
 sha2 = "0.10"
 hex = "0.4"
+tgx = { path = "../tgx" }
 utoipa = { version = "6", optional = true }
 
 [features]

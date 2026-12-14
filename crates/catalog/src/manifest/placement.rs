@@ -68,10 +68,15 @@ impl Definition {
         ornament_placement(category)
     }
 
-    /// Builds the catalog row, or `None` when the gear asset has no 3D data
-    /// for this kind of object.
+    /// Builds the catalog row of season number `season`, or `None` when the
+    /// gear asset has no 3D data for this kind of object.
     #[must_use]
-    pub fn into_entry(self, placement: Placement, asset: serde_json::Value) -> Option<Entry> {
+    pub fn into_entry(
+        self,
+        placement: Placement,
+        asset: serde_json::Value,
+        season: Option<u32>,
+    ) -> Option<Entry> {
         if !has_render_data(placement.kind, &asset) {
             return None;
         }
@@ -81,7 +86,7 @@ impl Definition {
             placement,
             name: self.display_properties.name,
             icon: self.display_properties.icon,
-            season: self.season_hash,
+            season,
             collectible_hash: self.collectible_hash,
             source: None,
             asset,

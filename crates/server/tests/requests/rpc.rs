@@ -29,7 +29,7 @@ use super::{
 };
 use crate::fixtures::{
     SHADER, TITAN_ARMS, TITAN_ARMS_ORNAMENT, TITAN_EXOTIC_HELMET, TITAN_EXOTIC_HELMET_ORNAMENT,
-    TITAN_HELMET, seed_catalog, seed_default_outfit, webp,
+    TITAN_HELMET, animating, seed_catalog, seed_default_outfit, webp,
 };
 
 /// `GET /rpc/<name>` with `args` in the query as the browser writes them.
@@ -117,6 +117,30 @@ where
 #[serial]
 async fn every_read_gives_what_its_rest_route_gives() {
     let site = owning_site().await;
+    // The shader's dye (see `fixtures::entry`) is animated, and red.
+    site.ctx
+        .shared_store
+        .insert(std::sync::Arc::new(animating(&[SHADER + 10_000])));
+    let palette = dfl_types::catalog::DyePalette {
+        plate: ["#c81414".to_owned(), "#0f0f0f".to_owned()],
+        cloth: ["#0f0f0f".to_owned(), "#c81414".to_owned()],
+        suit: ["#c81414".to_owned(), "#0f0f0f".to_owned()],
+    };
+    <catalog::items::Model as catalog::items::ModelExt>::set_colors(
+        &site.ctx.db,
+        &[(
+            SHADER,
+            catalog::items::ShaderColors {
+                colors: vec![
+                    dfl_types::catalog::ShaderColor::Red,
+                    dfl_types::catalog::ShaderColor::Black,
+                ],
+                palette: Some(palette.clone()),
+            },
+        )],
+    )
+    .await
+    .expect("color set");
     let created = rest_save(&site, &outfit_body("Frost")).await;
     assert_eq!(created.status_code(), 201, "{}", created.text());
     let code = created.json::<Value>()["code"]
@@ -180,6 +204,42 @@ async fn every_read_gives_what_its_rest_route_gives() {
     )
     .await;
     assert_eq!(shaders.total_items, 1);
+    assert_eq!(shaders.items[0].palette, Some(palette));
+    for (filters, rest, total) in [
+        (json!({ "effect": true }), "effect=true", 1),
+        (json!({ "colors": ["red"] }), "colors=red", 1),
+        (json!({ "colors": ["blue"] }), "colors=blue", 0),
+        (json!({ "colors": ["red", "black"] }), "colors=red,black", 1),
+        (
+            json!({ "colors": ["black", "blue"] }),
+            "colors=black,blue",
+            0,
+        ),
+        (json!({ "exotic": false }), "exotic=false", 1),
+        (json!({ "exotic": true }), "exotic=true", 0),
+        (
+            json!({ "effect": true, "colors": ["blue"] }),
+            "effect=true&colors=blue",
+            0,
+        ),
+    ] {
+        let mut query = json!({
+            "kind": "shader", "class": "hunter", "slot": "arms",
+            "text": "", "page": 1, "owned": false,
+        });
+        query
+            .as_object_mut()
+            .expect("an object")
+            .extend(filters.as_object().expect("an object").clone());
+        let page: CatalogPage = same_answer(
+            &site,
+            "catalog",
+            &json!({ "query": query }),
+            &format!("/api/catalog?kind=shader&page=1&page_size=48&{rest}"),
+        )
+        .await;
+        assert_eq!(page.total_items, total, "{rest}");
+    }
 
     let item: ItemResponse = same_answer(
         &site,
