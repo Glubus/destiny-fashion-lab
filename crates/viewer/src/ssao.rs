@@ -5,6 +5,7 @@
 
 use std::{cell::RefCell, rc::Rc};
 
+use crate::Quality;
 use three_d::{
     Camera, ClearState, ColorTexture, Context, Cull, DepthTest, DepthTexture, DepthTexture2D,
     Effect, EffectMaterialId, Geometry, Interpolation, Light, Material, MaterialType, Program,
@@ -37,6 +38,8 @@ pub fn use_occlusion(program: &Program, occlusion: &SharedOcclusion) {
 
 pub struct Ssao {
     context: Context,
+    /// Samples around each pixel.
+    samples: i32,
     size: (u32, u32),
     depth: DepthTexture2D,
     raw: Texture2D,
@@ -45,9 +48,10 @@ pub struct Ssao {
 
 impl Ssao {
     #[must_use]
-    pub fn new(context: &Context) -> Self {
+    pub fn new(context: &Context, quality: Quality) -> Self {
         Self {
             context: context.clone(),
+            samples: quality.occlusion_samples(),
             size: (1, 1),
             depth: depth_texture(context, 1, 1),
             raw: occlusion_texture(context, 1, 1),
@@ -92,6 +96,7 @@ impl Ssao {
         self.raw.as_color_target(None).apply_screen_effect(
             &Occlusion {
                 tan_half_fov: (field_of_view_radians / 2.0).tan(),
+                samples: self.samples,
             },
             camera,
             &[],
@@ -162,6 +167,7 @@ impl Material for DepthOnly {
 /// Hemisphere sampling around each pixel's position, rebuilt from depth.
 struct Occlusion {
     tan_half_fov: f32,
+    samples: i32,
 }
 
 impl Effect for Occlusion {
@@ -206,6 +212,7 @@ impl Effect for Occlusion {
         program.use_uniform("zNear", viewer.z_near());
         program.use_uniform("zFar", viewer.z_far());
         program.use_uniform("radius", RADIUS);
+        program.use_uniform("samples", self.samples);
     }
 
     fn render_states(&self) -> RenderStates {

@@ -8,6 +8,7 @@ uniform float tanHalfFov;
 uniform float zNear;
 uniform float zFar;
 uniform float radius;
+uniform int samples;
 
 in vec2 uvs;
 
@@ -47,10 +48,9 @@ void main()
     vec3 tangent = normalize(random - normal * dot(random, normal));
     mat3 tbn = mat3(tangent, cross(normal, tangent), normal);
 
-    const int SAMPLES = 16;
     float occlusion = 0.0;
-    for (int i = 0; i < SAMPLES; i++) {
-        float t = (float(i) + 0.5) / float(SAMPLES);
+    for (int i = 0; i < samples; i++) {
+        float t = (float(i) + 0.5) / float(samples);
         // Golden-angle spiral over the hemisphere, denser near the center.
         float cosTheta = 1.0 - t;
         float sinTheta = sqrt(1.0 - cosTheta * cosTheta);
@@ -64,5 +64,5 @@ void main()
         occlusion += (surface >= point.z + 0.005 ? 1.0 : 0.0) * inRange;
     }
     // Raised to a power: the raw ratio leaves creases barely darker.
-    outColor = vec4(vec3(pow(1.0 - occlusion / float(SAMPLES), 2.5)), 1.0);
+    outColor = vec4(vec3(pow(1.0 - occlusion / float(samples), 2.5)), 1.0);
 }

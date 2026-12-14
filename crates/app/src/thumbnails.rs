@@ -837,7 +837,8 @@ mod browser {
     impl Renderer {
         fn new() -> Result<Self, String> {
             let canvas = new_canvas()?;
-            let scene = Scene::from_canvas(&canvas).map_err(|e| e.to_string())?;
+            let scene =
+                Scene::from_canvas(&canvas, viewer::Quality::Full).map_err(|e| e.to_string())?;
             Ok(Self {
                 scene,
                 canvas,

@@ -14,12 +14,14 @@ mod decoder;
 mod game;
 mod load;
 mod pose;
+mod quality;
 mod render;
 mod ssao;
 mod studio;
 
 pub use load::{CatalogItem, Cdn, Image, ItemGeometry, LoadedItem, Plates};
 pub use pose::{Joint, Pose, Rig};
+pub use quality::Quality;
 pub use render::{SLOTS, Scene, take_shader_error};
 pub use tgx::{Body, Clip, CoopTable, DyeAnimations, EffectTable, FRAME_RATE, Skeleton};
 pub use three_d::{Context, RenderTarget};
@@ -47,15 +49,18 @@ pub enum Error {
 
 #[cfg(target_arch = "wasm32")]
 impl Scene {
-    /// A scene drawing into `canvas` through WebGL2.
+    /// A scene drawing into `canvas` through WebGL2, as `quality` says.
     ///
     /// # Errors
     /// [`Error::WebGl`] when the browser gives no WebGL2 context.
-    pub fn from_canvas(canvas: &web_sys::HtmlCanvasElement) -> Result<Self, Error> {
+    pub fn from_canvas(
+        canvas: &web_sys::HtmlCanvasElement,
+        quality: Quality,
+    ) -> Result<Self, Error> {
         use wasm_bindgen::JsCast;
 
         let options = web_sys::WebGlContextAttributes::new();
-        options.set_antialias(true);
+        options.set_antialias(quality == Quality::Full);
         let webgl = canvas
             .get_context_with_context_options("webgl2", &options)
             .map_err(|e| Error::WebGl(format!("{e:?}")))?
@@ -69,7 +74,7 @@ impl Scene {
         )]
         let context = Context::from_gl_context(std::sync::Arc::new(gl))
             .map_err(|e| Error::WebGl(e.to_string()))?;
-        Ok(Self::new(context))
+        Ok(Self::new(context, quality))
     }
 
     /// Draws a frame on the canvas.

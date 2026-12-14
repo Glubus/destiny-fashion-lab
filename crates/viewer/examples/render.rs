@@ -198,7 +198,7 @@ fn main() {
         .expect("window");
     let window = Window::from_winit_window(hidden, event_loop, SurfaceSettings::default(), false)
         .expect("GL context");
-    let mut scene = Scene::new(window.gl());
+    let mut scene = Scene::new(window.gl(), viewer::Quality::Full);
     if let Some(path) = &args.iridescence {
         let bytes = std::fs::read(path).expect("iridescence lookup file");
         scene.set_iridescence_lookup(&Image::decode(&bytes).expect("iridescence lookup image"));

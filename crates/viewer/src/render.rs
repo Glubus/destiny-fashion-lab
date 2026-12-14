@@ -22,6 +22,7 @@ use three_d::{
 };
 use three_d::{ColorTexture, DepthTexture, Effect, InnerSpace, SquareMatrix};
 
+use crate::Quality;
 use crate::game::{self, GameInputs, GameMaterial, GameShared};
 use crate::load::{Image, LoadedItem, Plates, SHADER_HOLOGRAM, STAGE_TRANSPARENTS};
 use crate::pose::{BoneTexture, Rig, SharedBones};
@@ -1317,7 +1318,7 @@ impl Scene {
     }
 
     #[must_use]
-    pub fn new(context: Context) -> Self {
+    pub fn new(context: Context, quality: Quality) -> Self {
         let orbit = Orbit::default();
         let camera = Camera::new_perspective(
             Viewport::new_at_origo(1, 1),
@@ -1328,7 +1329,7 @@ impl Scene {
             0.05,
             50.0,
         );
-        let ssao = Ssao::new(&context);
+        let ssao = Ssao::new(&context, quality);
         Self {
             lights: studio::Lights::new(&context),
             backdrop: Backdrop::default(),

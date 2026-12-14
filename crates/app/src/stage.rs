@@ -190,7 +190,7 @@ pub(crate) mod browser {
         task::spawn_local,
         wasm_bindgen::{JsCast, closure::Closure},
     };
-    use viewer::{Cdn, Clip, Joint, LoadedItem, Pose, Rig, SLOTS, Scene, Skeleton};
+    use viewer::{Cdn, Clip, Joint, LoadedItem, Pose, Quality, Rig, SLOTS, Scene, Skeleton};
     use web_sys::HtmlCanvasElement;
 
     use super::{Markers, StageStatus};
@@ -201,6 +201,9 @@ pub(crate) mod browser {
         pose::{Drag, JointId, JointTip, PoseAngles},
     };
 
+    /// Phones: a touch screen in a window as narrow as the phone layout
+    /// (the breakpoint of `editor.css`).
+    const PHONE_QUERY: &str = "(pointer: coarse) and (max-width: 760px)";
     /// The server's copy of Bungie's CDN (`/cdn`), same origin.
     const CDN_PATH: &str = "/cdn";
     /// Zoom factor per pixel of wheel scroll.
@@ -268,6 +271,8 @@ pub(crate) mod browser {
     struct State {
         scene: Scene,
         canvas: HtmlCanvasElement,
+        /// How much the scene spends per frame, fixed with the scene.
+        quality: Quality,
         wanted: [Option<Want>; SLOTS],
         drag: Option<(i32, i32)>,
         frame_pending: bool,
@@ -422,6 +427,16 @@ pub(crate) mod browser {
         }
     }
 
+    /// The effort this screen is worth: [`Quality::Light`] on a phone.
+    fn screen_quality() -> Quality {
+        let phone = window()
+            .match_media(PHONE_QUERY)
+            .ok()
+            .flatten()
+            .is_some_and(|query| query.matches());
+        if phone { Quality::Light } else { Quality::Full }
+    }
+
     /// Starts a scene on `canvas`, replacing the one of a previous page.
     pub fn mount(
         canvas: HtmlCanvasElement,
@@ -431,12 +446,14 @@ pub(crate) mod browser {
         if STATE.with_borrow(|s| s.as_ref().is_some_and(|s| s.canvas == canvas)) {
             return;
         }
-        match Scene::from_canvas(&canvas) {
+        let quality = screen_quality();
+        match Scene::from_canvas(&canvas, quality) {
             Ok(scene) => {
                 observe_size(&canvas);
                 STATE.set(Some(State {
                     scene,
                     canvas,
+                    quality,
                     wanted: [None; SLOTS],
                     drag: None,
                     frame_pending: false,
@@ -1095,7 +1112,7 @@ pub(crate) mod browser {
         with_state(|state| {
             state.frame_pending = false;
             mounted = state.canvas.is_connected();
-            let ratio = window().device_pixel_ratio();
+            let ratio = state.quality.pixel_ratio(window().device_pixel_ratio());
             let width = (f64::from(state.canvas.client_width()) * ratio).round() as u32;
             let height = (f64::from(state.canvas.client_height()) * ratio).round() as u32;
             if width == 0 || height == 0 {
