@@ -18,6 +18,9 @@ Pure Rust, from the server to the WebGL renderer.
 | `crates/frontend` | The wasm entry point that hydrates the app. |
 | `crates/glubus-ui` | The UI components the app is built from. |
 | `crates/server` | [Loco] server: API, database, Bungie sign-in, the manifest import and a cache of Bungie's CDN. |
+| `crates/native-poc` | Proof of concept for the native shell: winit window and wgpu renderer over `viewer`'s decode. Not part of the web site. |
+
+Plans for the native desktop and Android clients, the local asset cache, model optimisation and the randomizer live in [roadmap.md](roadmap.md).
 
 The server imports the item catalog and the 3D asset database from the Bungie manifest. The browser downloads each piece's geometry and textures through the server's CDN cache, decodes them in wasm and renders them with the shader's dyes.
 

@@ -23,6 +23,8 @@ members = [
     "crates/viewer",
     "crates/glubus-ui",
     "crates/dfl-types",
+    # proof of concept: native shell on wgpu
+    "crates/native-poc",
 ]
 
 [workspace.package]
