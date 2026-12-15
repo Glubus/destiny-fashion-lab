@@ -100,6 +100,7 @@ pub fn want_weapon(pick: WeaponPick, body: Body, editor: Editor, status: RwSigna
                     }
                 });
                 redraw();
+                super::view::refit();
             }
             Err(error) => status.update(|s| s.error = Some(error)),
         }
@@ -142,6 +143,7 @@ pub fn want(
                     }
                 });
                 redraw();
+                super::view::refit();
             }
             Err(error) => status.update(|s| s.error = Some(error)),
         }

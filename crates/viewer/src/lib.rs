@@ -3,7 +3,8 @@
 //! - [`Cdn`] downloads an item's files and [`LoadedItem::from_files`]
 //!   decodes them: meshes, composed texture plates, dye textures.
 //! - [`Scene`] uploads loaded items into five armor slots, dyes them with a
-//!   shader, and draws them with the D2 gear materials.
+//!   shader, and draws them with the D2 gear materials; a
+//!   [`ViewShift`] moves the image on the canvas without moving the camera.
 //!
 //! Ported from [tgxm-loader](https://github.com/SolUnshadowed/tgxm-loader) (GPL-3.0).
 
@@ -23,7 +24,7 @@ mod textures;
 pub use load::{CatalogItem, Cdn, Image, ItemGeometry, LoadedItem, Plates};
 pub use pose::{Joint, Pose, Rig};
 pub use quality::Quality;
-pub use render::{SLOTS, Scene, take_shader_error};
+pub use render::{SLOTS, Scene, ViewShift, take_shader_error};
 pub use tgx::{Body, Clip, CoopTable, DyeAnimations, EffectTable, FRAME_RATE, Skeleton};
 pub use three_d::{Context, RenderTarget};
 

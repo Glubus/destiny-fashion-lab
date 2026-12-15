@@ -9,16 +9,28 @@ uniform float zNear;
 uniform float zFar;
 uniform float radius;
 uniform int samples;
+// The projection shift the canvas shows: where the camera's top-left
+// corner lands (y down) and how much the image is scaled.
+uniform vec2 viewOffset;
+uniform float viewScale;
 
 in vec2 uvs;
 
 layout (location = 0) out vec4 outColor;
 
+// The camera's own uv for a pixel of the shifted image; uv goes bottom up.
+vec2 camera_uv(vec2 uv)
+{
+    return vec2((uv.x - viewOffset.x) / viewScale,
+                (uv.y + viewOffset.y + viewScale - 1.0) / viewScale);
+}
+
 vec3 view_position(vec2 uv)
 {
     float z = sample_depth(uv) * 2.0 - 1.0;
     float distance = 2.0 * zNear * zFar / (zFar + zNear - z * (zFar - zNear));
-    return vec3((uv * 2.0 - 1.0) * vec2(tanHalfFov * aspect, tanHalfFov) * distance, -distance);
+    vec2 ndc = camera_uv(uv) * 2.0 - 1.0;
+    return vec3(ndc * vec2(tanHalfFov * aspect, tanHalfFov) * distance, -distance);
 }
 
 void main()
@@ -58,7 +70,9 @@ void main()
         vec3 direction = vec3(sinTheta * cos(phi), sinTheta * sin(phi), cosTheta);
         vec3 point = position + tbn * direction * radius * mix(0.15, 1.0, t * t);
 
-        vec2 uv = point.xy / (-point.z * vec2(tanHalfFov * aspect, tanHalfFov)) * 0.5 + 0.5;
+        vec2 camera = point.xy / (-point.z * vec2(tanHalfFov * aspect, tanHalfFov)) * 0.5 + 0.5;
+        vec2 uv = vec2(camera.x * viewScale + viewOffset.x,
+                       1.0 - viewScale + camera.y * viewScale - viewOffset.y);
         float surface = view_position(uv).z;
         float inRange = smoothstep(0.0, 1.0, radius / abs(position.z - surface));
         occlusion += (surface >= point.z + 0.005 ? 1.0 : 0.0) * inRange;

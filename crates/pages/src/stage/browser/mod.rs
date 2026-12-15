@@ -11,6 +11,7 @@ mod preview;
 mod render;
 mod scene;
 mod state;
+mod view;
 
 pub(crate) use self::{
     animation::set_animation,
@@ -21,4 +22,5 @@ pub(crate) use self::{
     pose::{frozen_pose, pose_of, set_pose},
     preview::preview,
     scene::{mount, unmount},
+    view::refit,
 };

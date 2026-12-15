@@ -1222,6 +1222,154 @@ impl Default for Orbit {
     }
 }
 
+/// Moves the image inside the canvas with the camera where the user left
+/// it: `offset` is where the camera's own top-left corner lands, as
+/// fractions of the canvas from its top-left corner (x right, y down),
+/// and `scale` is how much smaller the image is than the camera's.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ViewShift {
+    /// Where the camera's own top-left corner lands, as fractions of the
+    /// canvas.
+    pub offset: [f32; 2],
+    /// How much smaller the image is than the camera's.
+    pub scale: f32,
+}
+
+impl ViewShift {
+    /// The camera's own framing.
+    pub const NONE: Self = Self {
+        offset: [0.0, 0.0],
+        scale: 1.0,
+    };
+
+    /// Air left around `content` when it has to shrink, as a fraction of
+    /// the free room.
+    const AIR: f32 = 0.96;
+
+    /// The shift that centers `content` (x, y, width, height, as fractions
+    /// of the canvas from its top-left corner) in `free` (same), shrunk
+    /// whole into it when it is larger.
+    #[must_use]
+    pub fn framing(content: [f32; 4], free: [f32; 4]) -> Self {
+        let [cx, cy, width, height] = content;
+        let [fx, fy, free_width, free_height] = free;
+        if width <= 0.0 || height <= 0.0 || free_width <= 0.0 || free_height <= 0.0 {
+            return Self::NONE;
+        }
+        let fit = (free_width / width).min(free_height / height).min(1.0);
+        let scale = if fit < 1.0 { fit * Self::AIR } else { 1.0 };
+        let center = [cx + width / 2.0, cy + height / 2.0];
+        let free_center = [fx + free_width / 2.0, fy + free_height / 2.0];
+        Self {
+            offset: [
+                free_center[0] - scale * center[0],
+                free_center[1] - scale * center[1],
+            ],
+            scale,
+        }
+    }
+
+    /// The shift `progress` of the way (0 to 1) from `self` toward `to`.
+    #[must_use]
+    pub fn lerp(self, to: Self, progress: f32) -> Self {
+        if progress <= 0.0 {
+            return self;
+        }
+        if progress >= 1.0 {
+            return to;
+        }
+        Self {
+            offset: [
+                self.offset[0] + (to.offset[0] - self.offset[0]) * progress,
+                self.offset[1] + (to.offset[1] - self.offset[1]) * progress,
+            ],
+            scale: self.scale + (to.scale - self.scale) * progress,
+        }
+    }
+
+    /// `projection` moved as this shift says.
+    fn shifted(self, projection: Mat4) -> Mat4 {
+        let [x, y] = self.offset;
+        let scale = self.scale;
+        // The canvas goes down, the projection up: the vertical offset flips.
+        let translate = vec3(2.0 * x + scale - 1.0, 1.0 - scale - 2.0 * y, 0.0);
+        Mat4::from_translation(translate)
+            * Mat4::from_nonuniform_scale(scale, scale, 1.0)
+            * projection
+    }
+}
+
+/// The camera with a [`ViewShift`] applied to its projection.
+struct ShiftedViewer<'a> {
+    camera: &'a Camera,
+    projection: Mat4,
+}
+
+impl Viewer for ShiftedViewer<'_> {
+    fn position(&self) -> Vec3 {
+        self.camera.position()
+    }
+
+    fn view(&self) -> Mat4 {
+        self.camera.view()
+    }
+
+    fn projection(&self) -> Mat4 {
+        self.projection
+    }
+
+    fn viewport(&self) -> Viewport {
+        self.camera.viewport()
+    }
+
+    fn z_near(&self) -> f32 {
+        self.camera.z_near()
+    }
+
+    fn z_far(&self) -> f32 {
+        self.camera.z_far()
+    }
+
+    fn color_mapping(&self) -> ColorMapping {
+        self.camera.color_mapping()
+    }
+
+    fn tone_mapping(&self) -> ToneMapping {
+        self.camera.tone_mapping()
+    }
+}
+
+/// Custom id for the silhouette pass that measures the guardian.
+const SILHOUETTE_ID: u16 = 0x0130;
+
+/// Writes white where a part is, for measuring what the camera shows.
+struct Silhouette;
+
+impl Material for Silhouette {
+    fn fragment_shader_source(&self, _lights: &[&dyn Light]) -> String {
+        "layout (location = 0) out vec4 outColor;\nvoid main() { outColor = vec4(1.0); }".to_owned()
+    }
+
+    fn id(&self) -> EffectMaterialId {
+        EffectMaterialId(SILHOUETTE_ID)
+    }
+
+    fn use_uniforms(&self, _program: &Program, _viewer: &dyn Viewer, _lights: &[&dyn Light]) {}
+
+    fn render_states(&self) -> RenderStates {
+        RenderStates {
+            depth_test: DepthTest::Less,
+            write_mask: WriteMask::COLOR,
+            cull: Cull::None,
+            ..Default::default()
+        }
+    }
+
+    fn material_type(&self) -> MaterialType {
+        MaterialType::Opaque
+    }
+}
+
 /// Side of the key light's shadow map, in texels.
 const SHADOW_MAP_SIZE: u32 = 2048;
 
@@ -1236,6 +1384,8 @@ pub struct Scene {
     context: Context,
     camera: Camera,
     orbit: Orbit,
+    /// How the projection moves the image on the canvas.
+    view: ViewShift,
     lights: studio::Lights,
     backdrop: Backdrop,
     floor: Floor,
@@ -1323,6 +1473,7 @@ impl Scene {
             rest_bones: Rc::new(RefCell::new(BoneTexture::new(&context))),
             camera,
             orbit,
+            view: ViewShift::NONE,
             context,
         }
     }
@@ -1470,6 +1621,90 @@ impl Scene {
         self.orbit.target = point.into();
     }
 
+    /// Moves the image on the canvas as `view` says, the camera staying
+    /// where the user left it. Snapshots keep their own framing.
+    pub fn set_view_shift(&mut self, view: ViewShift) {
+        self.view = view;
+    }
+
+    /// The bounds of everything the camera shows, as fractions of the
+    /// canvas (x, y, width, height from its top-left corner), for fitting
+    /// it beside panels; `None` with nothing drawn.
+    ///
+    /// Drawn offscreen as a white silhouette at a small size: measuring
+    /// bounds from vertices would include effects the frame never shows.
+    #[must_use]
+    pub fn content_frame(&mut self) -> Option<[f32; 4]> {
+        const SIDE: u32 = 128;
+        let viewport = self.camera.viewport();
+        let (on_screen_width, on_screen_height) = (viewport.width, viewport.height);
+        if on_screen_width == 0 || on_screen_height == 0 {
+            return None;
+        }
+        let width = SIDE;
+        let height = (SIDE * on_screen_height / on_screen_width).max(1);
+        let color = Texture2D::new_empty::<[u8; 4]>(
+            &self.context,
+            width,
+            height,
+            Interpolation::Nearest,
+            Interpolation::Nearest,
+            None,
+            Wrapping::ClampToEdge,
+            Wrapping::ClampToEdge,
+        );
+        let depth = DepthTexture2D::new::<f32>(
+            &self.context,
+            width,
+            height,
+            Wrapping::ClampToEdge,
+            Wrapping::ClampToEdge,
+        );
+        let target = RenderTarget::new(color.as_color_target(None), depth.as_depth_target());
+        self.camera
+            .set_viewport(Viewport::new_at_origo(width, height));
+        let opaque = |part: &&GpuPart| {
+            part.geometry.drawn && matches!(part.material.material_type(), MaterialType::Opaque)
+        };
+        let geometry = shown(&self.slots, &self.weapon, &self.weapon_mount)
+            .filter(opaque)
+            .map(|part| &part.geometry as &dyn Geometry);
+        target
+            .clear(ClearState::color_and_depth(0.0, 0.0, 0.0, 0.0, 1.0))
+            .render_with_material(&Silhouette, &self.camera, geometry, &[]);
+        self.camera.set_viewport(viewport);
+        // Rows come back top-first, like the canvas.
+        let pixels: Vec<[u8; 4]> = target.read_color();
+        let mut frame: Option<(u32, u32, u32, u32)> = None;
+        for (index, pixel) in pixels.iter().enumerate() {
+            if pixel[0] <= 127 {
+                continue;
+            }
+            let Ok(index) = u32::try_from(index) else {
+                continue;
+            };
+            let x = index % width;
+            let y = index / width;
+            frame = Some(match frame {
+                None => (x, y, x, y),
+                Some((left, top, right, bottom)) => {
+                    (left.min(x), top.min(y), right.max(x), bottom.max(y))
+                }
+            });
+        }
+        let (left, top, right, bottom) = frame?;
+        #[expect(clippy::cast_precision_loss, reason = "a small mask")]
+        let [left, top, right, bottom] = [left as f32, top as f32, right as f32, bottom as f32];
+        #[expect(clippy::cast_precision_loss, reason = "a small mask")]
+        let (width, height) = (width as f32, height as f32);
+        Some([
+            left / width,
+            top / height,
+            (right - left + 1.0) / width,
+            (bottom - top + 1.0) / height,
+        ])
+    }
+
     /// Where `point` showed in the last frame, as fractions of the canvas
     /// width and height from its top-left corner; `None` behind the camera.
     #[must_use]
@@ -1478,7 +1713,11 @@ impl Scene {
         let in_front = (point - self.camera.position()).dot(self.camera.view_direction()) > 0.0;
         in_front.then(|| {
             let uv = self.camera.uv_coordinates_at_position(point);
-            [uv.u, 1.0 - uv.v]
+            let scale = self.view.scale;
+            [
+                scale * uv.u + self.view.offset[0],
+                scale * (1.0 - uv.v) + self.view.offset[1],
+            ]
         })
     }
 
@@ -1488,7 +1727,11 @@ impl Scene {
     #[must_use]
     pub fn point_under(&self, [x, y]: [f32; 2], through: [f32; 3]) -> Option<[f32; 3]> {
         let origin = self.camera.position();
-        let ray = self.camera.view_direction_at_uv_coordinates((x, 1.0 - y));
+        let [u, v] = [
+            (x - self.view.offset[0]) / self.view.scale,
+            (y - self.view.offset[1]) / self.view.scale,
+        ];
+        let ray = self.camera.view_direction_at_uv_coordinates((u, 1.0 - v));
         let normal = self.camera.view_direction();
         let along = ray.dot(normal);
         let distance = (Vec3::from(through) - origin).dot(normal) / along;
@@ -1515,6 +1758,7 @@ impl Scene {
         const K: u32 = SNAPSHOT_SUPERSAMPLING;
         let (big_width, big_height) = (width * K, height * K);
         let on_screen = self.camera.viewport();
+        let view = std::mem::replace(&mut self.view, ViewShift::NONE);
         let color = Texture2D::new_empty::<[u8; 4]>(
             &self.context,
             big_width,
@@ -1539,6 +1783,7 @@ impl Scene {
         // The next frame on screen sets its own viewport; until then keep
         // `screen_position` and `point_under` valid.
         self.camera.set_viewport(on_screen);
+        self.view = view;
 
         let (width, height) = (width as usize, height as usize);
         let k = K as usize;
@@ -1571,6 +1816,10 @@ impl Scene {
         let up = vec3(0.0, 1.0, 0.0);
         self.camera
             .set_view(self.orbit.eye(), self.orbit.target, up);
+        let viewer = ShiftedViewer {
+            camera: &self.camera,
+            projection: self.view.shifted(self.camera.projection()),
+        };
         if self.shadows_stale {
             self.shadows_stale = false;
             // Without a shadow map the key light still lights, unshadowed.
@@ -1592,16 +1841,20 @@ impl Scene {
             .filter(|part| matches!(part.material.material_type(), MaterialType::Opaque))
             .map(|part| &part.geometry as &dyn Geometry)
             .chain(std::iter::once(&self.floor.geometry as &dyn Geometry));
-        self.ssao
-            .update(&self.camera, FIELD_OF_VIEW_DEGREES.to_radians(), occluders);
+        self.ssao.update(
+            &viewer,
+            FIELD_OF_VIEW_DEGREES.to_radians(),
+            self.view,
+            occluders,
+        );
         let lights = self.lights.all();
         let objects = parts
             .map(|part| part as &dyn three_d::Object)
             .chain(std::iter::once(&self.floor as &dyn three_d::Object));
         target
             .clear(ClearState::depth(1.0))
-            .apply_screen_material(&self.backdrop, &self.camera, &[])
-            .render(&self.camera, objects, &lights);
+            .apply_screen_material(&self.backdrop, &viewer, &[])
+            .render(&viewer, objects, &lights);
     }
 }
 
@@ -1694,5 +1947,54 @@ mod tests {
             Shading::Emissive { alpha_clip: false }
         );
         assert_eq!(Shading::of(&part(&[1], 0x4000, 7)), Shading::Decal);
+    }
+
+    /// Where a shift puts a uv of the camera's image on the canvas (uv
+    /// bottom up, as the projection sees it).
+    fn image_of(view: ViewShift, uv: [f32; 2]) -> [f32; 2] {
+        let clip = view.shifted(Mat4::identity())
+            * three_d::vec4(2.0 * uv[0] - 1.0, 2.0 * uv[1] - 1.0, 0.0, 1.0);
+        [(clip.x + 1.0) / 2.0, (clip.y + 1.0) / 2.0]
+    }
+
+    #[test]
+    fn a_view_shift_moves_the_image_as_much_as_it_says() {
+        let view = ViewShift {
+            offset: [0.1, 0.2],
+            scale: 0.5,
+        };
+        let shown = image_of(view, [0.3, 0.7]);
+        assert!((shown[0] - (0.5 * 0.3 + 0.1)).abs() < 1e-6);
+        // The canvas measures y down, the projection up.
+        let screen_y = 0.5 * (1.0 - 0.7) + 0.2;
+        assert!((1.0 - shown[1] - screen_y).abs() < 1e-6);
+    }
+
+    #[test]
+    fn framing_centers_and_fits_the_content() {
+        let content = [0.3, 0.1, 0.4, 0.8];
+        let free = [0.6, 0.25, 0.4, 0.5];
+        let view = ViewShift::framing(content, free);
+        assert!((view.scale - 0.6).abs() < 1e-6);
+        let center = image_of(view, [0.5, 0.5]);
+        assert!((center[0] - 0.8).abs() < 1e-6);
+        assert!((center[1] - 0.5).abs() < 1e-6);
+    }
+
+    #[test]
+    fn framing_never_enlarges() {
+        let view = ViewShift::framing([0.4, 0.4, 0.2, 0.2], [0.0, 0.0, 1.0, 1.0]);
+        assert_eq!(view, ViewShift::NONE);
+    }
+
+    #[test]
+    fn a_lerp_between_shifts_ends_exactly() {
+        let from = ViewShift {
+            offset: [0.1, -0.2],
+            scale: 0.5,
+        };
+        assert_eq!(from.lerp(ViewShift::NONE, 0.0), from);
+        assert_eq!(from.lerp(ViewShift::NONE, 1.0), ViewShift::NONE);
+        assert!((from.lerp(ViewShift::NONE, 0.5).scale - 0.75).abs() < 1e-6);
     }
 }

@@ -17,8 +17,9 @@ pub fn redraw() {
 }
 
 fn draw() {
+    let now = js_sys::Date::now();
     let moving = PLAYBACK.with_borrow_mut(|playback| {
-        playback.settle(js_sys::Date::now());
+        playback.settle(now);
         playback.running()
     });
     if moving {
@@ -27,11 +28,15 @@ fn draw() {
     let mut shown = None;
     let mut failed = None;
     let mut mounted = false;
+    // The view keeps sliding for a moment, and only then rests.
+    let mut sliding = false;
     // A part that moves by itself keeps frames coming too.
     let mut alive = false;
     with_state(|state| {
         state.frame_pending = false;
         mounted = state.canvas.is_connected();
+        sliding = state.slide.follow(now);
+        state.scene.set_view_shift(state.slide.current);
         let ratio = state.quality.pixel_ratio(window().device_pixel_ratio());
         let width = (f64::from(state.canvas.client_width()) * ratio).round() as u32;
         let height = (f64::from(state.canvas.client_height()) * ratio).round() as u32;
@@ -60,7 +65,7 @@ fn draw() {
         markers.set(positions);
     }
     // Frames keep coming while something moves, and only then.
-    if (moving || alive) && mounted {
+    if (moving || alive || sliding) && mounted {
         redraw();
     }
 }

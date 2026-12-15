@@ -1,11 +1,16 @@
 use dfl_types::catalog::{DyePalette, ShaderColor};
-use dfl_types::outfit::{DEFAULT_WEAPON, Kind, Slot};
+use dfl_types::outfit::{DEFAULT_WEAPON, Kind, Label, Slot};
 use dfl_types::query::catalog::CatalogQuery;
 use glubus_ui::{
     FilterMenu, FilterRow, Flyout, FlyoutAction, Icon, ItemResults, ItemTile, NoteKind, PageNote,
     PaletteGroup, Placeholder, SearchBox, Segmented, Swatch, Swatches, TileSize, Toggle,
 };
 use leptos::prelude::*;
+#[cfg(feature = "hydrate")]
+use leptos::{
+    ev,
+    wasm_bindgen::{JsCast, JsValue},
+};
 use state::{
     api::icon_url,
     outfit::{Editor, PickerTarget},
@@ -62,6 +67,15 @@ pub(super) fn chosen(editor: Editor, target: PickerTarget) -> Option<u32> {
             }
         }
     }
+}
+
+/// Puts entry `hash` of a list on `target`, naming it in the editor first,
+/// as a press on its tile does.
+pub(super) fn wear(editor: Editor, target: PickerTarget, hash: u32, label: &Label) {
+    editor.labels.update(|labels| {
+        labels.insert(hash, label.clone());
+    });
+    editor.choose(target, Some(hash));
 }
 
 /// What the stage shows when `target` holds nothing: the class's default
@@ -215,6 +229,102 @@ fn picker_title(target: PickerTarget) -> String {
     }
 }
 
+/// The entry an arrow key steps to among `len` entries: with nothing chosen,
+/// the first going forward and the last going back; at either end it stays.
+#[cfg_attr(not(feature = "hydrate"), allow(dead_code))]
+fn step(len: usize, at: Option<usize>, forward: bool) -> Option<usize> {
+    if len == 0 {
+        return None;
+    }
+    let Some(at) = at else {
+        return Some(if forward { 0 } else { len - 1 });
+    };
+    let at = at.min(len - 1);
+    Some(if forward {
+        (at + 1).min(len - 1)
+    } else {
+        at.saturating_sub(1)
+    })
+}
+
+/// Where an arrow step lands: its place among the entries of the whole find,
+/// the page and the place the grid shows it on, and its hash and name when
+/// that page is already read.
+#[cfg(feature = "hydrate")]
+struct Landing {
+    at: Option<usize>,
+    to: usize,
+    page: u64,
+    place: usize,
+    entry: Option<(u32, Label)>,
+}
+
+/// Which way an arrow key steps: `None` for any other key, a held modifier,
+/// a press already handled and a visitor typing in a field.
+#[cfg(feature = "hydrate")]
+fn arrow(event: &ev::KeyboardEvent) -> Option<bool> {
+    let forward = match event.key().as_str() {
+        "ArrowRight" | "ArrowDown" => true,
+        "ArrowLeft" | "ArrowUp" => false,
+        _ => return None,
+    };
+    let held = event.ctrl_key() || event.alt_key() || event.meta_key() || event.shift_key();
+    (!held && !event.default_prevented() && !typing()).then_some(forward)
+}
+
+/// Whether focus is in something that keeps the arrows for its caret: an
+/// input, a textarea, a select or an editable element.
+#[cfg(feature = "hydrate")]
+fn typing() -> bool {
+    let Some(element) = web_sys::window()
+        .and_then(|window| window.document())
+        .and_then(|document| document.active_element())
+    else {
+        return false;
+    };
+    matches!(element.tag_name().as_str(), "INPUT" | "TEXTAREA" | "SELECT")
+        || element
+            .closest("[contenteditable]:not([contenteditable=\"false\"])")
+            .ok()
+            .flatten()
+            .is_some()
+}
+
+/// Scrolls the grid's chosen tile into view once it is drawn: a step may
+/// land past the edge of the list.
+#[cfg(feature = "hydrate")]
+fn reveal_chosen() {
+    glubus_ui::after(0, || {
+        let Some(tile) = web_sys::window()
+            .and_then(|window| window.document())
+            .and_then(|document| {
+                document
+                    .query_selector(".gu-item-results .gu-tile.sel")
+                    .ok()
+                    .flatten()
+            })
+        else {
+            return;
+        };
+        let options = js_sys::Object::new();
+        let _ = js_sys::Reflect::set(
+            &options,
+            &JsValue::from_str("block"),
+            &JsValue::from_str("nearest"),
+        );
+        let _ = js_sys::Reflect::set(
+            &options,
+            &JsValue::from_str("behavior"),
+            &JsValue::from_str("smooth"),
+        );
+        if let Ok(scroll) = js_sys::Reflect::get(&tile, &JsValue::from_str("scrollIntoView"))
+            && let Some(scroll) = scroll.dyn_ref::<js_sys::Function>()
+        {
+            let _ = scroll.call1(&tile, &options);
+        }
+    });
+}
+
 /// Catalog search for one slot (`None`: the weapon), as a flyout over the
 /// stage; its tabs switch the kind and keep the slot.
 #[component]
@@ -235,6 +345,8 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
     });
     let text = RwSignal::new(String::new());
     let page = RwSignal::new(1u64);
+    // A step onto a page the grid has not read yet: where its entry sits.
+    let stepping = RwSignal::new(None::<(u64, usize)>);
     let owned: Owned = expect_context();
     let only_owned = RwSignal::new(false);
     // "Owned only" asks the server for what the account owns. If it cannot
@@ -253,6 +365,7 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
         with_effect.track();
         colors.track();
         page.set(1);
+        stepping.set(None);
     });
     // "Owned only" is offered while the account can say what it owns.
     let can_own = move || owned.ready() && !refused.get();
@@ -302,6 +415,7 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
                     target.get_untracked(),
                     CatalogQuery { page: 1, ..query() },
                     move |hash, at| {
+                        stepping.set(None);
                         page.set(at);
                         flashed.set(Some(hash));
                         glubus_ui::after(super::random::REROLL_MS * 2, move || {
@@ -345,12 +459,119 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
         })
     };
 
+    // The arrow keys step through the list as a press on a tile does. A step
+    // onto another page waits for the grid to read that page, then takes the
+    // entry there.
+    #[cfg(feature = "hydrate")]
+    {
+        let listener = window_event_listener(ev::keydown, move |event| {
+            let Some(forward) = arrow(&event) else {
+                return;
+            };
+            if stepping.get_untracked().is_some() {
+                return;
+            }
+            let target = target.get_untracked();
+            let chosen = chosen(editor, target);
+            let shown = page.get_untracked();
+            let size = usize::try_from(CatalogQuery::PAGE_SIZE).unwrap_or(1);
+            let landing = results
+                .map(|found| {
+                    let found = found.as_ref().ok()?;
+                    // The grid shows the page before while it reads another.
+                    if found.page != shown {
+                        return None;
+                    }
+                    let total = usize::try_from(found.total_items).ok()?;
+                    let at = chosen.and_then(|hash| {
+                        let place = found.items.iter().position(|entry| entry.hash == hash)?;
+                        usize::try_from(found.page.saturating_sub(1))
+                            .ok()?
+                            .checked_mul(size)?
+                            .checked_add(place)
+                    });
+                    let to = step(total, at, forward)?;
+                    let on = u64::try_from(to / size + 1).unwrap_or(u64::MAX);
+                    let place = to % size;
+                    let entry = (on == found.page)
+                        .then(|| {
+                            found
+                                .items
+                                .get(place)
+                                .map(|entry| (entry.hash, entry.label()))
+                        })
+                        .flatten();
+                    Some(Landing {
+                        at,
+                        to,
+                        page: on,
+                        place,
+                        entry,
+                    })
+                })
+                .flatten();
+            let Some(Landing {
+                at,
+                to,
+                page: on,
+                place,
+                entry,
+            }) = landing
+            else {
+                return;
+            };
+            event.prevent_default();
+            if at == Some(to) {
+                // The end of the list: the choice stays where it is.
+                return;
+            }
+            if let Some((hash, label)) = entry {
+                wear(editor, target, hash, &label);
+                reveal_chosen();
+                return;
+            }
+            page.set(on);
+            stepping.set(Some((on, place)));
+        });
+        on_cleanup(move || listener.remove());
+        // The entry of the page just read: the last step's.
+        Effect::new(move |_| {
+            let Some((on, place)) = stepping.get() else {
+                return;
+            };
+            let arrived = results
+                .map(|found| match found {
+                    Ok(found) if found.page == on => Some(
+                        found
+                            .items
+                            .get(place)
+                            .map(|entry| (entry.hash, entry.label())),
+                    ),
+                    Ok(_) => None,
+                    // The read failed: the arrows are free again.
+                    Err(_) => Some(None),
+                })
+                .flatten();
+            let Some(entry) = arrived else {
+                return;
+            };
+            stepping.set(None);
+            if let Some((hash, label)) = entry {
+                wear(editor, target.get_untracked(), hash, &label);
+                reveal_chosen();
+            }
+        });
+    }
+
     let list = move || {
         results.get().map(|result| match result {
             Err(error) => view! { <PageNote kind=NoteKind::Alert>{error}</PageNote> }.into_any(),
             Ok(found) => {
                 let pick = move |hash: Option<u32>| {
-                    Callback::new(move |()| editor.choose(target.get_untracked(), hash))
+                    Callback::new(move |()| {
+                        editor.choose(target.get_untracked(), hash);
+                        stepping.set(None);
+                    })
                 };
                 let kind = target.get_untracked().kind;
                 // No ornament is the piece's own look: the game's "Default
@@ -390,10 +611,8 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
                         let name = entry.name;
                         let palette = palette_groups(entry.palette.as_ref());
                         let select = Callback::new(move |()| {
-                            editor.labels.update(|labels| {
-                                labels.insert(hash, label.clone());
-                            });
-                            editor.choose(target.get_untracked(), Some(hash));
+                            wear(editor, target.get_untracked(), hash, &label);
+                            stepping.set(None);
                         });
                         move || {
                             view! {
@@ -422,7 +641,10 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
                         count=format!("{} items", found.total_items)
                         page=at
                         pages
-                        on_page=Callback::new(move |to: u32| page.set(u64::from(to)))
+                        on_page=Callback::new(move |to: u32| {
+                            stepping.set(None);
+                            page.set(u64::from(to));
+                        })
                     >
                         {nothing} {entries}
                     </ItemResults>
@@ -475,6 +697,7 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
                 on_input=Callback::new(move |value: String| {
                     text.set(value);
                     page.set(1);
+                    stepping.set(None);
                 })
                 trailing=move || {
                     move || {
@@ -548,7 +771,34 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
 
 #[cfg(test)]
 mod tests {
-    use super::{ShaderColor, toggle_color};
+    use super::{ShaderColor, step, toggle_color};
+
+    #[test]
+    fn an_empty_list_has_no_entry_to_step_to() {
+        assert_eq!(step(0, None, true), None);
+        assert_eq!(step(0, Some(0), false), None);
+    }
+
+    #[test]
+    fn with_nothing_chosen_the_ends_are_taken() {
+        assert_eq!(step(3, None, true), Some(0));
+        assert_eq!(step(3, None, false), Some(2));
+    }
+
+    #[test]
+    fn a_step_moves_one_entry_each_way() {
+        assert_eq!(step(3, Some(1), true), Some(2));
+        assert_eq!(step(3, Some(1), false), Some(0));
+        assert_eq!(step(1, Some(0), true), Some(0));
+    }
+
+    #[test]
+    fn the_ends_hold_the_choice() {
+        assert_eq!(step(3, Some(2), true), Some(2));
+        assert_eq!(step(3, Some(0), false), Some(0));
+        // A place left over from a longer list stays inside it.
+        assert_eq!(step(3, Some(9), true), Some(2));
+    }
 
     #[test]
     fn a_third_color_lets_the_first_go() {

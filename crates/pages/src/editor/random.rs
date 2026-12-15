@@ -1,6 +1,8 @@
 //! Random picks: one item among what a catalog search finds (the picker's
 //! dice), and a whole random look (the stage bar's).
 
+#[cfg(feature = "hydrate")]
+use super::picker::wear;
 use state::outfit::Editor;
 
 #[cfg(feature = "hydrate")]
@@ -79,15 +81,6 @@ async fn draw(query: CatalogQuery) -> Option<(CatalogEntry, u64)> {
     (at < items.len()).then(|| (items.swap_remove(at), page))
 }
 
-/// Puts `entry` on `target`, naming it in the editor's labels first.
-#[cfg(feature = "hydrate")]
-fn wear(editor: Editor, target: PickerTarget, entry: &CatalogEntry) {
-    editor.labels.update(|labels| {
-        labels.insert(entry.hash, entry.label());
-    });
-    editor.choose(target, Some(entry.hash));
-}
-
 /// Puts a random entry of what `query` finds on `target`, then tells
 /// `drawn` its hash and the page of the search it is on. Nothing happens
 /// when the search finds nothing or the catalog cannot be read.
@@ -100,7 +93,7 @@ pub(super) fn pick_random(
 ) {
     leptos::task::spawn_local(async move {
         if let Some((entry, page)) = draw(query).await {
-            wear(editor, target, &entry);
+            wear(editor, target, entry.hash, &entry.label());
             drawn(entry.hash, page);
         }
     });
@@ -151,7 +144,7 @@ pub(super) fn random_look(editor: Editor) {
                 kind: Kind::Ornament,
             };
             match ornament {
-                Some((entry, _)) => wear(editor, target, &entry),
+                Some((entry, _)) => wear(editor, target, entry.hash, &entry.label()),
                 None => editor.choose(target, None),
             }
         }
@@ -163,7 +156,8 @@ pub(super) fn random_look(editor: Editor) {
                         slot,
                         kind: Kind::Shader,
                     },
-                    &shader,
+                    shader.hash,
+                    &shader.label(),
                 );
             }
         }

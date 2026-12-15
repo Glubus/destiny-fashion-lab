@@ -3,6 +3,8 @@
 
 mod component;
 mod input;
+#[cfg(any(feature = "hydrate", test))]
+mod overlay;
 
 #[cfg(feature = "hydrate")]
 pub(crate) mod browser;

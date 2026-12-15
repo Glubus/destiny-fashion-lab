@@ -5,6 +5,7 @@ use super::state::{
     CDN_CLIENT, COOP, DYE_ANIMATIONS, EFFECTS, IRIDESCENCE, PLAYBACK, POSE, RIGGING, Rigging,
     STATE, State, screen_quality, with_state,
 };
+use super::view::{ViewSlide, refit};
 use crate::{
     stage::{Markers, StageStatus},
     touch::Pointers,
@@ -37,6 +38,7 @@ pub fn mount(canvas: HtmlCanvasElement, status: RwSignal<StageStatus>, markers: 
                 markers,
                 status,
                 weapon: None,
+                slide: ViewSlide::rest(),
             }));
             apply_pose();
             if RIGGING.with_borrow(Option::is_none) {
@@ -66,14 +68,18 @@ pub fn mount(canvas: HtmlCanvasElement, status: RwSignal<StageStatus>, markers: 
 }
 
 /// Draws again whenever the canvas changes size: the window, or the
-/// panels around it folding.
+/// panels around it folding. The view refits to the picker at the new
+/// size.
 fn observe_size(canvas: &HtmlCanvasElement) {
-    let redraw = Closure::<dyn FnMut()>::new(redraw);
-    if let Ok(observer) = web_sys::ResizeObserver::new(redraw.as_ref().unchecked_ref()) {
+    let resized = Closure::<dyn FnMut()>::new(move || {
+        redraw();
+        refit();
+    });
+    if let Ok(observer) = web_sys::ResizeObserver::new(resized.as_ref().unchecked_ref()) {
         observer.observe(canvas);
     }
     // The observer calls it for as long as the canvas lives.
-    redraw.forget();
+    resized.forget();
 }
 
 /// Until the skeleton is in, and if it fails, the armor keeps the rest

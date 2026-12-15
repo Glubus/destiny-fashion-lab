@@ -1,5 +1,6 @@
 use super::cdn::cdn_base;
 use super::items::Want;
+use super::view::ViewSlide;
 use crate::{
     stage::{Markers, StageStatus},
     touch::Pointers,
@@ -30,6 +31,8 @@ pub(super) struct State {
     pub(super) status: RwSignal<StageStatus>,
     /// The weapon asked for.
     pub(super) weapon: Option<Want>,
+    /// The view sliding beside the open picker.
+    pub(super) slide: ViewSlide,
 }
 
 /// A joint marker being dragged: `anchor` moves as the pointer does,

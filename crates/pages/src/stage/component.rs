@@ -25,6 +25,11 @@ pub fn Stage(editor: Editor) -> impl IntoView {
                 mounted.set(true);
             }
         });
+        // The picker covers part of the stage: the guardian moves beside it.
+        Effect::new(move |_| {
+            editor.picker.get();
+            browser::refit();
+        });
         Effect::new(move |_| editor.pose.with(browser::set_pose));
         Effect::new(move |_| {
             browser::set_animation(editor.animation.get(), editor.playing.get(), status);

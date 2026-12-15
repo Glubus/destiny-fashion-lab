@@ -6,9 +6,10 @@
 use std::{cell::RefCell, rc::Rc};
 
 use crate::Quality;
+use crate::render::ViewShift;
 use three_d::{
-    Camera, ClearState, ColorTexture, Context, Cull, DepthTest, DepthTexture, DepthTexture2D,
-    Effect, EffectMaterialId, Geometry, Interpolation, Light, Material, MaterialType, Program,
+    ClearState, ColorTexture, Context, Cull, DepthTest, DepthTexture, DepthTexture2D, Effect,
+    EffectMaterialId, Geometry, Interpolation, Light, Material, MaterialType, Program,
     RenderStates, Texture2D, Viewer, Wrapping, WriteMask, vec2,
 };
 
@@ -73,14 +74,16 @@ impl Ssao {
         &self.blurred
     }
 
-    /// Recomputes the occlusion for `camera`, seeing `occluders`.
+    /// Recomputes the occlusion for `viewer`, seeing `occluders`; `view`
+    /// is the projection shift the canvas shows.
     pub fn update<'a>(
         &mut self,
-        camera: &Camera,
+        viewer: &dyn Viewer,
         field_of_view_radians: f32,
+        view: ViewShift,
         occluders: impl IntoIterator<Item = &'a dyn Geometry>,
     ) {
-        let viewport = camera.viewport();
+        let viewport = viewer.viewport();
         let size = (viewport.width.max(1), viewport.height.max(1));
         if size != self.size {
             self.size = size;
@@ -92,13 +95,14 @@ impl Ssao {
         self.depth
             .as_depth_target()
             .clear(ClearState::depth(1.0))
-            .render_with_material(&DepthOnly, camera, occluders, &[]);
+            .render_with_material(&DepthOnly, viewer, occluders, &[]);
         self.raw.as_color_target(None).apply_screen_effect(
             &Occlusion {
                 tan_half_fov: (field_of_view_radians / 2.0).tan(),
                 samples: self.samples,
+                view,
             },
-            camera,
+            viewer,
             &[],
             None,
             Some(DepthTexture::Single(&self.depth)),
@@ -106,7 +110,7 @@ impl Ssao {
         let blurred = self.blurred.borrow();
         blurred.as_color_target(None).apply_screen_effect(
             &Blur,
-            camera,
+            viewer,
             &[],
             Some(ColorTexture::Single(&self.raw)),
             None,
@@ -168,6 +172,8 @@ impl Material for DepthOnly {
 struct Occlusion {
     tan_half_fov: f32,
     samples: i32,
+    /// The projection shift the depth texture was drawn with.
+    view: ViewShift,
 }
 
 impl Effect for Occlusion {
@@ -213,6 +219,8 @@ impl Effect for Occlusion {
         program.use_uniform("zFar", viewer.z_far());
         program.use_uniform("radius", RADIUS);
         program.use_uniform("samples", self.samples);
+        program.use_uniform("viewOffset", vec2(self.view.offset[0], self.view.offset[1]));
+        program.use_uniform("viewScale", self.view.scale);
     }
 
     fn render_states(&self) -> RenderStates {
