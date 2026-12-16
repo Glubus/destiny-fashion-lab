@@ -1026,6 +1026,12 @@ impl Shell {
                 .text_color(tokens::TEXT_3)
                 .child(owned),
         )
+        .child(
+            div()
+                .text_size(px(tokens::FS_XS))
+                .text_color(tokens::TEXT_3)
+                .child("Save needs a Bungie sign-in"),
+        )
         .into_any_element()
     }
 
@@ -3197,7 +3203,7 @@ impl Shell {
             return "Nothing picked".to_owned();
         };
         if let Some(detail) = self.details.get(&hash) {
-            return detail.line();
+            return format!("{} · {}", detail.line(), "Save needs a Bungie sign-in");
         }
         let name = self
             .panel
@@ -3209,7 +3215,7 @@ impl Shell {
             .chain(self.panel.weapon.iter())
             .find(|entry| entry.hash == hash)
             .map_or("Item", |entry| entry.name.as_str());
-        format!("{name} · Season unknown · Owned: not checked")
+        format!("{name} · Season unknown · Owned: not checked · Save needs a Bungie sign-in")
     }
 
     /// The name of what a picker's target holds.
