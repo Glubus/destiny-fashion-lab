@@ -237,20 +237,20 @@ pub(super) fn StageBar(
             }),
         ),
         MenuAction::new(
-            "Export to DIM",
-            Callback::new(move |()| {
-                close_panels();
-                set_in_dim.run(());
-            }),
-        ),
-        MenuAction::new(
-            "Wear in game",
+            "Set on one of your loadouts",
             Callback::new(move |()| {
                 close_panels();
                 wear_open.set(true);
             }),
         )
         .when(Signal::derive(move || session.with(can_wear))),
+        MenuAction::new(
+            "Export to DIM",
+            Callback::new(move |()| {
+                close_panels();
+                set_in_dim.run(());
+            }),
+        ),
         MenuAction::new(
             "Delete",
             Callback::new(move |()| {
@@ -274,6 +274,27 @@ pub(super) fn StageBar(
         <FloatingBar>
             <NewOutfit editor open=new_open/>
             <IconAction label="Random look" which=Icon::Dice on_press=random_look/>
+            // The other body, the same outfit: the icon is the one it switches to.
+            {move || {
+                let female = editor.body.get() == dfl_types::outfit::Body::Female;
+                view! {
+                    <IconAction
+                        label=if female { "Switch to the male body" } else { "Switch to the female body" }
+                        which=if female { Icon::Mars } else { Icon::Venus }
+                        on_press=Callback::new(move |()| {
+                            editor
+                                .body
+                                .set(
+                                    if female {
+                                        dfl_types::outfit::Body::Male
+                                    } else {
+                                        dfl_types::outfit::Body::Female
+                                    },
+                                );
+                        })
+                    />
+                }
+            }}
             <RandomHistory editor history open=history_open/>
             <BarActions>
                 <ActionMenu label="Actions" items=actions/>

@@ -1,4 +1,4 @@
-//! "Wear in game": puts the looks and shaders of the outfit on screen on
+//! "Set on one of your loadouts": puts the looks and shaders of the outfit on screen on
 //! the armor a character of the signed-in account has equipped, through the
 //! server (`POST /api/me/characters/{id}/apply`), and shows each change as
 //! it is made: what goes where, the one being made, and how each went.
@@ -206,7 +206,8 @@ pub fn can_wear(me: &Option<Me>) -> bool {
     !characters_of(me).is_empty()
 }
 
-/// The "Wear in game" panel of the stage bar, opened from its Actions menu.
+/// The "Set on one of your loadouts" panel of the stage bar, opened from its Actions menu: on what the
+/// character has equipped, or saved into one of its in-game loadouts.
 /// Nothing for a visitor, or for an account without characters. `saved` is
 /// the share code of the outfit on screen, if it comes from a link.
 #[component]
@@ -409,7 +410,7 @@ pub fn WearInGame(editor: Editor, saved: Option<String>, open: RwSignal<bool>) -
                     <ActionButton kind=ActionKind::Primary on_press=into(index)>
                         "Save into " {label}
                     </ActionButton>
-                    <ActionButton on_press=on_gear>"Only wear it, keep the loadout"</ActionButton>
+                    <ActionButton on_press=on_gear>"Equipped only, keep the loadout"</ActionButton>
                     <ActionButton on_press=back>"Back"</ActionButton>
                 }
                 .into_any()
@@ -426,17 +427,19 @@ pub fn WearInGame(editor: Editor, saved: Option<String>, open: RwSignal<bool>) -
                 let has_slots = !known.is_empty();
                 view! {
                     <PageNote kind=NoteKind::Small>
-                        "Put the looks and shaders of this outfit on the armor and the kinetic weapon " {title}
-                        " wears now? The armor itself does not change: a legendary piece of the outfit goes on as its transmog, an exotic one has to be equipped. The character has to be in orbit or a social space."
+                        "Where does this outfit go on " {title} "? The armor itself does not change: a legendary piece of the outfit goes on as its transmog, an exotic one has to be equipped. The character has to be in orbit or a social space."
                     </PageNote>
                     <ActionButton kind=ActionKind::Primary on_press=on_gear>
-                        "Wear it"
+                        "Equipped"
                     </ActionButton>
+                    <PageNote kind=NoteKind::Small>
+                        "The armor and the kinetic weapon the character wears now. No loadout is saved."
+                    </PageNote>
                     {has_slots
                         .then(|| {
                             view! {
                                 <PageNote kind=NoteKind::Small>
-                                    "Or into one of this character's in-game loadouts: it is equipped first, then saved again."
+                                    "Or one of its in-game loadouts: it is equipped first, then saved again under the same name and icon."
                                 </PageNote>
                             }
                         })}

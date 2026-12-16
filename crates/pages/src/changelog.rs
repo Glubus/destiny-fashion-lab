@@ -20,11 +20,12 @@ pub const RELEASES: &[UpdateRelease] = &[
                 "Actions > Export to DIM opens an outfit's ornaments and shaders in DIM as a loadout.",
             ),
             Change::new(
-                "Save an outfit into one of your in-game loadouts: it equips the loadout, wears the outfit and saves it back into the same slot. Sign in with Bungie first.",
+                "Actions > Set on one of your loadouts: put an outfit on what a character has equipped, or save it into one of its in-game loadouts (it equips the loadout, wears the outfit and saves it back into the same slot). Replaces \"Wear in game\". Sign in with Bungie first.",
             ),
             Change::new(
                 "Open an in-game loadout in the editor straight from DIM, and see which pieces of a look you own.",
             ),
+            Change::new("A button next to the dice switches between the male and the female body, keeping the outfit."),
             Change::improved(
                 "Changing the page of the item picker keeps the list on screen instead of emptying it.",
             ),
