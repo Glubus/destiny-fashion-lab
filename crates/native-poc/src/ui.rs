@@ -170,6 +170,13 @@ pub struct Shell {
         std::sync::mpsc::Receiver<Result<panel::Detail, String>>,
         u32,
     )>,
+    /// The tile under the pointer, its card's place, and the window size
+    /// the card is clamped inside.
+    hover: Option<Entry>,
+    hover_at: (f32, f32),
+    window_size: (f32, f32),
+    /// The capture harness placed the card: mouse moves do not chase it.
+    hover_locked: bool,
 }
 
 impl Shell {
@@ -216,6 +223,10 @@ impl Shell {
             clip_loading: None,
             details: std::collections::HashMap::new(),
             detail_loading: None,
+            hover: None,
+            hover_at: (0.0, 0.0),
+            window_size: (0.0, 0.0),
+            hover_locked: false,
         }
     }
 
@@ -240,6 +251,7 @@ impl Shell {
     /// takes is what the selftest bounds.
     pub fn open_settings(&mut self) -> std::time::Duration {
         let started = std::time::Instant::now();
+        self.clear_hover();
         if !self.settings.open {
             self.settings = crate::settings::Settings::open(
                 &self.net.store,
@@ -755,6 +767,268 @@ impl Shell {
         }
     }
 
+    // ---- the hover cards ----
+
+    /// The hovered item's hash.
+    #[must_use]
+    pub fn hover_hash(&self) -> Option<u32> {
+        self.hover.as_ref().map(|entry| entry.hash)
+    }
+
+    /// The window size the hover card is clamped inside.
+    pub fn set_window_size(&mut self, size: (f32, f32)) {
+        self.window_size = size;
+    }
+
+    /// Points the hover card at `entry` at `at` (window pixels). Returns
+    /// whether anything changed, so a mouse move inside one tile does not
+    /// repaint.
+    pub fn hover_entry_at(&mut self, entry: Entry, at: (f32, f32)) -> bool {
+        if self.hover_locked {
+            return false;
+        }
+        let moved = (self.hover_at.0 - at.0).abs() >= 2.0 || (self.hover_at.1 - at.1).abs() >= 2.0;
+        let changed = self.hover.as_ref().map(|shown| shown.hash) != Some(entry.hash) || moved;
+        if changed {
+            self.ensure_detail(entry.hash);
+            self.hover = Some(entry);
+            self.hover_at = at;
+        }
+        changed
+    }
+
+    /// Drops the card when the pointer leaves the tile whose hash it shows.
+    pub fn leave_hover(&mut self, hash: u32) -> bool {
+        if self.hover_hash() == Some(hash) && !self.hover_locked {
+            self.hover = None;
+            return true;
+        }
+        false
+    }
+
+    pub fn clear_hover(&mut self) {
+        self.hover = None;
+        self.hover_locked = false;
+    }
+
+    /// The card's top-left: beside the cursor (never under it) and inside
+    /// the window, so the tile still gets the click.
+    #[must_use]
+    pub fn hover_rect(at: (f32, f32), window: (f32, f32), card: (f32, f32)) -> (f32, f32) {
+        let gap = tokens::INSET_LG;
+        let mut x = at.0 + gap;
+        if x + card.0 > window.0 - gap {
+            x = at.0 - card.0 - gap;
+        }
+        let mut y = at.1 + gap;
+        if y + card.1 > window.1 - gap {
+            y = at.1 - card.1 - gap;
+        }
+        (
+            x.clamp(gap, (window.0 - card.0 - gap).max(gap)),
+            y.clamp(gap, (window.1 - card.1 - gap).max(gap)),
+        )
+    }
+
+    /// The capture harness's hover: the picker's first tile, its card open.
+    pub fn demo_hover(&mut self, at: (f32, f32)) {
+        let entry = self.panel.shader.clone().or_else(|| {
+            self.panel
+                .filtered_entries()
+                .first()
+                .map(|entry| (*entry).clone())
+        });
+        if let Some(entry) = entry {
+            eprintln!(
+                "demo {} at {at:?} shader {:?}",
+                entry.name,
+                self.panel.shader.as_ref().map(|e| &e.name)
+            );
+            self.hover_entry_at(entry, at);
+            self.hover_locked = true;
+        } else {
+            eprintln!(
+                "demo: no entry, shader {:?}",
+                self.panel.shader.as_ref().map(|e| &e.name)
+            );
+        }
+    }
+
+    /// The floating card: icon, name, kind/slot, season, source, the
+    /// shader's palette and the owned state. No handlers, and never placed
+    /// under the cursor, so a click still lands on the tile.
+    fn hover_card(&self) -> gpui::AnyElement {
+        let Some(entry) = &self.hover else {
+            return div().hidden().into_any_element();
+        };
+        let detail = self.details.get(&entry.hash);
+        let mut kind = detail.map_or_else(
+            || "Item".to_owned(),
+            |detail| {
+                let mut kind = detail.kind.clone();
+                if let Some(first) = kind.get_mut(0..1) {
+                    first.make_ascii_uppercase();
+                }
+                match detail.slot.as_deref() {
+                    Some(slot) => format!("{kind} {slot}"),
+                    None => kind,
+                }
+            },
+        );
+        if kind == "Item"
+            && let Some(slot) = self
+                .panel
+                .picker
+                .and_then(|target| target.slot)
+                .map(|slot| panel::SLOTS[slot])
+        {
+            kind = format!(
+                "{} {}",
+                self.panel.picker.map_or("", |t| t.kind.label()),
+                slot
+            );
+        }
+        let season = detail.and_then(|detail| detail.season).map_or_else(
+            || "Season unknown".to_owned(),
+            |season| format!("Season {season}"),
+        );
+        let source = detail
+            .and_then(|detail| detail.source.clone())
+            .or_else(|| entry.source.clone())
+            .unwrap_or_else(|| "Source unknown".to_owned());
+        let owned = detail.and_then(|detail| detail.owned).map_or_else(
+            || "Owned: not checked".to_owned(),
+            |owned| {
+                if owned {
+                    "Owned".to_owned()
+                } else {
+                    "Not owned".to_owned()
+                }
+            },
+        );
+        let card = (
+            tokens::COL_W - 2.0 * tokens::PANEL_PAD,
+            tokens::COL_W * 0.82,
+        );
+        let (x, y) = Self::hover_rect(self.hover_at, self.window_size, card);
+        eprintln!(
+            "hover card at {x:.0},{y:.0} from {:?} window {:?}",
+            self.hover_at, self.window_size
+        );
+        let icon = entry.icon.as_deref().and_then(|icon| self.icon_path(icon));
+        let icon = match icon {
+            Some(path) => img(path)
+                .w(px(tokens::TILE_BIG))
+                .h(px(tokens::TILE_BIG))
+                .rounded(px(tokens::TILE_RADIUS))
+                .into_any_element(),
+            None => div()
+                .w(px(tokens::TILE_BIG))
+                .h(px(tokens::TILE_BIG))
+                .rounded(px(tokens::TILE_RADIUS))
+                .bg(tokens::PLATE_RAISED)
+                .into_any_element(),
+        };
+        let mut body = div()
+            .id("hover-card")
+            .absolute()
+            .left(px(x))
+            .top(px(y))
+            .flex()
+            .flex_col()
+            .gap(px(tokens::INSET_SM))
+            .p(px(tokens::PANEL_PAD))
+            .w(px(card.0))
+            .rounded(px(tokens::FLY_RADIUS))
+            .border_1()
+            .border_color(tokens::BORDER_STRONG)
+            .bg(tokens::FLY_BG)
+            .shadow(vec![
+                gpui::BoxShadow::new(
+                    px(0.0),
+                    px(tokens::SHADOW_3_Y),
+                    tokens::SHADOW_3_COLOR.into(),
+                )
+                .blur_radius(px(tokens::SHADOW_3_BLUR)),
+            ])
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .gap(px(tokens::INSET_MD))
+                    .child(icon)
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w_0()
+                            .gap(px(2.0))
+                            .child(
+                                div()
+                                    .text_size(px(tokens::CARD_NAME_FS))
+                                    .font_weight(tokens::weight(tokens::CARD_NAME_WEIGHT))
+                                    .font_family(tokens::FONT_DISPLAY)
+                                    .line_clamp(2)
+                                    .child(entry.name.clone()),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(tokens::FS_XS))
+                                    .text_color(tokens::TEXT_3)
+                                    .child(kind),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(tokens::FS_XS))
+                                    .text_color(tokens::TEXT_2)
+                                    .child(format!("{season} · {source}")),
+                            ),
+                    ),
+            );
+        if let Some(palette) = &entry.palette {
+            let rows = [
+                ("Plate", &palette.plate),
+                ("Cloth", &palette.cloth),
+                ("Suit", &palette.suit),
+            ];
+            let mut swatches = div()
+                .flex()
+                .flex_col()
+                .gap(px(2.0))
+                .text_size(px(tokens::FS_XS))
+                .text_color(tokens::TEXT_3);
+            for (label, tints) in rows {
+                let mut row = div()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap(px(tokens::INSET_SM))
+                    .child(div().w(px(tokens::CARD_LINE_LABEL_W)).child(label));
+                for tint in tints.iter() {
+                    row = row.child(
+                        div()
+                            .w(px(tokens::H_SM * 0.7))
+                            .h(px(tokens::H_SM * 0.7))
+                            .rounded(px(tokens::RADIUS_MD))
+                            .border_1()
+                            .border_color(tokens::BORDER_STRONG)
+                            .bg(tokens::hex(tint)),
+                    );
+                }
+                swatches = swatches.child(row);
+            }
+            body = body.child(swatches);
+        }
+        body.child(
+            div()
+                .text_size(px(tokens::FS_XS))
+                .text_color(tokens::TEXT_3)
+                .child(owned),
+        )
+        .into_any_element()
+    }
+
     // ---- the settings panel ----
 
     /// "Check for updates": the catalog refresh on its own thread.
@@ -880,6 +1154,7 @@ impl Shell {
                 true
             }
             "escape" => {
+                self.clear_hover();
                 if self.settings.open {
                     self.close_settings();
                 }
@@ -922,7 +1197,11 @@ impl Shell {
             .and_then(|snapshot| snapshot.entries_for(target, &self.panel.class));
         match entries {
             Some(entries) => {
-                self.set_picker(entries);
+                let len = entries.len();
+                self.panel.set_page(entries, Some((1, len as u64)));
+                if let Some(hash) = self.current_hash(target) {
+                    self.ensure_detail(hash);
+                }
                 true
             }
             None => false,
@@ -1412,6 +1691,7 @@ impl Shell {
                 cx.notify();
             }));
 
+        let hover_entry = worn.cloned();
         let mut card = div()
             .id(("card", slot))
             .flex()
@@ -1432,6 +1712,23 @@ impl Shell {
                 tokens::PLATE
             })
             .hover(|style| style.border_color(tokens::BORDER_STRONG));
+        if let Some(entry) = hover_entry {
+            let hash = entry.hash;
+            card = card
+                .on_mouse_move(cx.listener(
+                    move |this, event: &gpui::MouseMoveEvent, _window, cx| {
+                        let at = (event.position.x.into(), event.position.y.into());
+                        if this.hover_entry_at(entry.clone(), at) {
+                            cx.notify();
+                        }
+                    },
+                ))
+                .on_hover(cx.listener(move |this, hovered: &bool, _window, cx| {
+                    if !*hovered && this.leave_hover(hash) {
+                        cx.notify();
+                    }
+                }));
+        }
         if collapsed {
             card = card.items_center();
             return card.child(big).into_any_element();
@@ -2753,11 +3050,27 @@ impl Shell {
                 worn,
                 Some(&entry.name),
             );
+            let hovering = (*entry).clone();
+            let hover_hash = hovering.hash;
             let tile = div()
                 .id(("entry", entry.hash))
                 .cursor_pointer()
                 .child(tile)
+                .on_mouse_move(cx.listener(
+                    move |this, event: &gpui::MouseMoveEvent, _window, cx| {
+                        let at = (event.position.x.into(), event.position.y.into());
+                        if this.hover_entry_at(hovering.clone(), at) {
+                            cx.notify();
+                        }
+                    },
+                ))
+                .on_hover(cx.listener(move |this, hovered: &bool, _window, cx| {
+                    if !*hovered && this.leave_hover(hover_hash) {
+                        cx.notify();
+                    }
+                }))
                 .on_click(cx.listener(move |this, _event, _window, cx| {
+                    this.clear_hover();
                     if this.click_entry(index) {
                         if let Some(status) = this.begin_reload() {
                             this.status = status;
@@ -2768,9 +3081,10 @@ impl Shell {
                 }));
             grid = grid.child(tile);
         }
-        // A snapshot's list is one page with no totals: there is no next
-        // page to ask it for, so the button stays away.
-        let more = if self.panel.totals.is_some() && self.panel.has_more() {
+        // The last page was full and the catalog did not say it was the
+        // last: there may be more. A snapshot is complete for its class, so
+        // it never offers more; a short page never does either.
+        let more = if self.panel.has_more() {
             Self::action("Load more", false, true)
                 .on_click(cx.listener(|this, _event, _window, cx| {
                     this.load_more(cx);
@@ -2794,7 +3108,13 @@ impl Shell {
                     .map_or(entries.len() as u64, |(_, items)| items);
                 let pages = self.panel.totals.map_or_else(
                     || format!("page {}", self.panel.page + 1),
-                    |(pages, _)| format!("page {} of {pages}", self.panel.page + 1),
+                    |(pages, _)| {
+                        if pages <= 1 {
+                            format!("page {}", self.panel.page + 1)
+                        } else {
+                            format!("page {} of {pages}", self.panel.page + 1)
+                        }
+                    },
                 );
                 format!("{total} items · {pages}")
             })
@@ -3619,6 +3939,7 @@ impl Render for Shell {
         let bounds = window.bounds().size;
         let width: f32 = bounds.width.into();
         let height: f32 = bounds.height.into();
+        self.window_size = (width, height);
         let layout = self.rects(width, height);
         self.phone_now = !layout.wide;
         let scale = window.scale_factor();
@@ -3676,6 +3997,9 @@ impl Render for Shell {
             .text_size(px(tokens::FS_MD))
             .child(header)
             .child(body);
+        if !self.settings.open && self.hover.is_some() {
+            root = root.child(self.hover_card());
+        }
         if self.settings.open {
             let panel = self.settings_panel(&layout, cx);
             root = root.child(panel);
@@ -3785,6 +4109,8 @@ pub struct StartState {
     pub picker: Option<Target>,
     pub filters: bool,
     pub pose_tab: bool,
+    /// Open the hover card on the picker's first tile (captures).
+    pub hover: bool,
 }
 
 /// Runs the shell: a window, hidden and inactive unless `visible`.
@@ -3816,6 +4142,10 @@ pub fn run(
     if let Some(target) = start.picker {
         shell.show_picker(target);
         shell.panel.filters_open = start.filters;
+    }
+    if start.hover {
+        shell.set_window_size((size.0 as f32, size.1 as f32));
+        shell.demo_hover((size.0 as f32 * 0.32, size.1 as f32 * 0.52));
     }
     application().run(move |cx: &mut App| {
         let bounds = gpui::Bounds::new(

@@ -129,8 +129,9 @@ Owned: not checked, working/done/cancelled/failed.
 | Pose tab | presets, joints, all 72 emotes/dances with glyphs | presets pose the stage; all animations play/pause via clips; tiles use letters, no joint sliders | joint sliders + glyph art |
 | Share | Web Share sheet, copy link, X/Reddit/Bluesky | copy link + X/Reddit/Bluesky + `Wear in game` opening the look page | no native share sheet |
 | Item details | kind line, palette, source, owned | kind/slot, season, source, `Owned: not checked` | owned needs sign-in |
+| Pager | page p of N, Load more at the end | `page p of N` only when known; Load more shows only when the last page was full and the catalog did not say it was the last (a snapshot is complete and never offers it) | — |
 | Save / account | Bungie sign-in, save, gallery | Save is disabled; no sign-in | OAuth + outfit POST, ~1 slice |
-| Hover cards | preview card | not built | per-tile popover, ~half a slice |
+| Hover cards | preview card on a tile | floating card beside the cursor (icon, name, kind/slot, season, source, palette, owned), clamped inside the window, closed on leave/Escape, never under the click | — |
 | Gallery, changelog pages | yes | not built | out of the editor scope |
 
 ## Performance (release, 1600×1000 / 900×1000)

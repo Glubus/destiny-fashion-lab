@@ -5,9 +5,9 @@ below). Costs are working days for one person with this code base.
 
 | Gap | What is missing | Cost |
 |---|---|---|
+| ~~Hover cards~~ **closed** | picker tiles and slot cards open a floating card: icon, name, kind/slot, season, source, the shader's palette, `Owned: not checked`; beside the cursor, clamped inside the window, closed on leave/Escape, never under the click | — |
 | Save and Bungie sign-in | Save is disabled; the web signs in through Bungie, posts the outfit and its preview, and lists it in the gallery | 1 slice: OAuth callback, token store, `POST /api/outfits`, preview capture |
 | Owned filter and owned state | `Owned only` needs the account's collection; the details line says `Owned: not checked` | half a slice after sign-in |
-| Hover cards | the web's per-tile card (palette, source, adornments) | half a slice; data is already in `panel::Entry` |
 | Pose joint sliders | presets pose the stage and every animation plays, but no per-joint controls or dragging on the stage | 1–2 days for `AxisSlider`/`FacetGroup` parity |
 | Pose tile figures | the web draws a glyph SVG per pose/animation; the shell shows the first letter | half a day: the glyph paths are in `dfl_types::glyphs` |
 | Saved outfit pages, gallery, changelog | the shell is the editor only | out of scope for the desktop shell |

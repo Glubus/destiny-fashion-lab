@@ -103,6 +103,8 @@ struct Args {
     ui_picker: bool,
     ui_filters: bool,
     ui_pose: bool,
+    /// Open the picker with the hover card on its first tile (capture).
+    ui_hover: bool,
     /// Measure the stage's frame times: drag p50/p95, the release's refine
     /// and click-to-image, at 1600×1000 and 900×1000.
     ui_perf: bool,
@@ -155,6 +157,7 @@ fn parse_args() -> Args {
     let mut ui_picker = false;
     let mut ui_filters = false;
     let mut ui_pose = false;
+    let mut ui_hover = false;
     let mut ui_perf = false;
     let mut args = std::env::args().skip(1);
     let mut pending: Option<String> = None;
@@ -218,6 +221,10 @@ fn parse_args() -> Args {
                 ui_filters = true;
             }
             "--ui-pose" => ui_pose = true,
+            "--ui-hover" => {
+                ui_hover = true;
+                ui_picker = true;
+            }
             "--ui-perf" => ui_perf = true,
             "--ui-download" => {
                 ui_download = true;
@@ -303,6 +310,7 @@ fn parse_args() -> Args {
         ui_picker,
         ui_filters,
         ui_pose,
+        ui_hover,
         ui_perf,
     }
 }
@@ -438,6 +446,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             }),
             filters: args.ui_filters,
             pose_tab: args.ui_pose,
+            hover: args.ui_hover,
         };
         return ui::run(
             scene,
@@ -1550,6 +1559,45 @@ fn selftest(args: &Args) -> Result<(), Box<dyn Error>> {
         "pose: a clip plays and its time moves the stage",
         posing.animating() && at_two != 0 && at_six != at_two,
         &format!("wave {at_two:016x} -> {at_six:016x}"),
+    );
+
+    // ---- hover cards: placed beside the cursor, inside the window ----
+    let mut hover_shell = ui::Shell::new(
+        store::net().clone(),
+        panel::Panel::new(&args.class, Vec::new(), None, std::array::from_fn(|_| None)),
+    );
+    hover_shell.panel.open(panel::Target {
+        slot: Some(0),
+        kind: dfl_types::outfit::Kind::Shader,
+    });
+    hover_shell
+        .panel
+        .set_page(shaders.clone(), Some((1, shaders.len() as u64)));
+    hover_shell.set_window_size((1600.0, 1000.0));
+    let hovered = shaders.first().cloned().expect("a shader");
+    let pointer = (500.0f32, 400.0f32);
+    let card = (
+        tokens::COL_W - 2.0 * tokens::PANEL_PAD,
+        tokens::COL_W * 0.82,
+    );
+    let (card_x, card_y) = ui::Shell::hover_rect(pointer, (1600.0, 1000.0), card);
+    let off_cursor = pointer.0 < card_x
+        || pointer.0 > card_x + card.0
+        || pointer.1 < card_y
+        || pointer.1 > card_y + card.1;
+    let inside =
+        card_x >= 0.0 && card_y >= 0.0 && card_x + card.0 <= 1600.0 && card_y + card.1 <= 1000.0;
+    hover_shell.hover_entry_at(hovered.clone(), pointer);
+    let pointed = hover_shell.hover_hash() == Some(hovered.hash);
+    let escaped = hover_shell.key("escape") && hover_shell.hover_hash().is_none();
+    check(
+        &mut log,
+        "hover: a card beside the cursor, inside the window, escape closes",
+        pointed && escaped && off_cursor && inside,
+        &format!(
+            "{:#x} at {:.0},{:.0} on {:.0}x{:.0}, card {card_x:.0},{card_y:.0}",
+            hovered.hash, pointer.0, pointer.1, card.0, card.1
+        ),
     );
 
     // ---- the Settings panel: opening, a download, clear cache ----
