@@ -21,7 +21,9 @@ mod ssao;
 mod studio;
 mod textures;
 
-pub use load::{CatalogItem, Cdn, Image, ItemGeometry, LoadedItem, Plates};
+pub use load::{
+    CatalogItem, Cdn, DownloadStore, Image, ItemGeometry, LoadedItem, Plates, Prefetch,
+};
 pub use pose::{Joint, Pose, Rig};
 pub use quality::Quality;
 pub use render::{SLOTS, Scene, ViewShift, take_shader_error};
@@ -34,6 +36,8 @@ pub enum Error {
     Http(String, #[source] reqwest::Error),
     #[error("malformed bundle: {0}")]
     Bundle(String),
+    #[error("offline: {0} is not in the local store")]
+    Offline(String),
     #[error("item has no mobile content")]
     NoMobileContent,
     #[error("item has no gear file")]

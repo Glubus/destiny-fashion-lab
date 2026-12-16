@@ -51,6 +51,9 @@ pub struct Summary {
     pub dye_slots: Json,
     /// A shader's dye tints, as JSON (see [`set_colors`]).
     pub palette: Option<String>,
+    /// A shader's color families, a JSON array of names (see
+    /// [`set_colors`]).
+    pub colors: Option<String>,
 }
 
 /// What a catalog search asks for; every part that is `Some` narrows it.

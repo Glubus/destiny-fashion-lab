@@ -8,6 +8,8 @@ description = "Native shell proof of concept: wgpu renders a Destiny item decode
 
 [dependencies]
 viewer = { path = "../viewer" }
+# The catalog's own types: slots, classes, poses, and the share payload.
+dfl-types = { path = "../dfl-types" }
 tgx = { path = "../tgx" }
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 wgpu = "30.0.2"
@@ -19,3 +21,11 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 tokio = { version = "1", features = ["rt"] }
+# The game materials: DXBC translated to GLSL by tgx, then to WGSL here.
+naga = { version = "30.0.2", features = ["glsl-in", "wgsl-out"] }
+# The editor's shell: Zed's GPUI (crates.io release; its own renderer, not
+# our wgpu device: the bridge between the two is what the probe checks).
+gpui = "0.3.0"
+gpui_platform = "0.3.0"
+# The image element takes its frames in a smallvec.
+smallvec = "1"

@@ -361,6 +361,39 @@ fn bundle_path(folder: &str, file: &str) -> String {
     format!("{}{file}", folder.trim_start_matches('/'))
 }
 
+/// Where a native host keeps downloads: one file per URL, read before the
+/// network and written after it. The browser's counterpart is the Cache API
+/// (`cache.rs`), which the web keeps using; a `Cdn` without a store is the
+/// web's.
+pub trait DownloadStore: std::fmt::Debug + Send + Sync {
+    /// The bytes already on disk for `url`.
+    fn read(&self, url: &str) -> Option<Vec<u8>>;
+    /// Keeps `bytes` for `url`, atomically.
+    fn write(&self, url: &str, bytes: &[u8]);
+    /// Whether `url` is already kept, without reading its bytes.
+    fn contains(&self, url: &str) -> bool {
+        self.read(url).is_some()
+    }
+    /// A miss is an error: the shell was asked to stay off the network.
+    fn offline(&self) -> bool {
+        false
+    }
+}
+
+/// What downloading an item's files did: the requests it makes, how many of
+/// them the store already answered, and the bytes read from the network.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Prefetch {
+    /// URLs the item's files come from.
+    pub files: usize,
+    /// URLs fetched from the network.
+    pub downloaded: usize,
+    /// URLs the store already had.
+    pub skipped: usize,
+    /// Bytes fetched (not what the store already held).
+    pub bytes: usize,
+}
+
 /// Downloads item files from Bungie's CDN.
 #[derive(Debug, Clone)]
 pub struct Cdn {
@@ -368,6 +401,8 @@ pub struct Cdn {
     base_url: String,
     /// Whether the origin is the server's copy, which bundles files.
     bundles: bool,
+    /// The native shell's disk store; the web has none.
+    store: Option<std::sync::Arc<dyn DownloadStore>>,
 }
 
 impl Cdn {
@@ -378,6 +413,7 @@ impl Cdn {
             client: reqwest::Client::new(),
             base_url: base_url.trim_end_matches('/').to_owned(),
             bundles: false,
+            store: None,
         }
     }
 
@@ -390,6 +426,15 @@ impl Cdn {
             bundles: true,
             ..Self::new(base_url)
         }
+    }
+
+    /// Reads and writes every download through `store`: a file fetched once
+    /// is served from disk next time, and with the store offline a miss
+    /// fails instead of reaching the network.
+    #[must_use]
+    pub fn with_store(mut self, store: std::sync::Arc<dyn DownloadStore>) -> Self {
+        self.store = Some(store);
+        self
     }
 
     /// Downloads a CDN file.
@@ -427,6 +472,14 @@ impl Cdn {
         if let Some(bytes) = crate::cache::get(&url).await {
             return Ok(bytes);
         }
+        if let Some(store) = &self.store {
+            if let Some(bytes) = store.read(&url) {
+                return Ok(bytes);
+            }
+            if store.offline() {
+                return Err(Error::Offline(url));
+            }
+        }
         let response = self
             .client
             .get(&url)
@@ -441,7 +494,75 @@ impl Cdn {
             .into();
         #[cfg(target_arch = "wasm32")]
         crate::cache::put(&url, &bytes);
+        if let Some(store) = &self.store {
+            store.write(&url, &bytes);
+        }
         Ok(bytes)
+    }
+
+    /// Fetches an item's files into the store without decoding them: what
+    /// "download all" needs, at no CPU beyond the transfer.
+    ///
+    /// # Errors
+    /// [`Error::NoMobileContent`] or [`Error::NoGear`] for unusable assets,
+    /// a download failure.
+    pub async fn prefetch(&self, item: &CatalogItem, body: Body) -> Result<Prefetch, Error> {
+        let files = item.asset.files(body).ok_or(Error::NoMobileContent)?;
+        let gear_file = item.asset.gear.first().ok_or(Error::NoGear)?;
+        let mut prefetch = Prefetch::default();
+        if self.bundles {
+            // The same grouping `load` asks for: the item's own files in one
+            // bundle, the dyes most armor shares in another.
+            let mut dyes = item.asset.dye_textures();
+            dyes.sort_unstable();
+            let own: Vec<String> = std::iter::once(bundle_path(GEAR_PATH, gear_file))
+                .chain(files.geometry.iter().map(|f| bundle_path(GEOMETRY_PATH, f)))
+                .chain(
+                    files
+                        .textures
+                        .iter()
+                        .filter(|f| dyes.binary_search(f).is_err())
+                        .map(|f| bundle_path(TEXTURE_PATH, f)),
+                )
+                .collect();
+            let dyes: Vec<String> = dyes.iter().map(|f| bundle_path(TEXTURE_PATH, f)).collect();
+            for paths in [own, dyes] {
+                if paths.is_empty() {
+                    continue;
+                }
+                prefetch.files += 1;
+                let url = format!("{}/bundle?files={}", self.base_url, paths.join(","));
+                if self.held(&url) {
+                    prefetch.skipped += 1;
+                    continue;
+                }
+                let bytes = self.get_url(url).await?;
+                prefetch.downloaded += 1;
+                prefetch.bytes += bytes.len();
+            }
+            return Ok(prefetch);
+        }
+        let own: Vec<String> = std::iter::once(bundle_path(GEAR_PATH, gear_file))
+            .chain(files.geometry.iter().map(|f| bundle_path(GEOMETRY_PATH, f)))
+            .chain(files.textures.iter().map(|f| bundle_path(TEXTURE_PATH, f)))
+            .collect();
+        for path in own {
+            prefetch.files += 1;
+            let url = format!("{}{path}", self.base_url);
+            if self.held(&url) {
+                prefetch.skipped += 1;
+                continue;
+            }
+            prefetch.bytes += self.get_url(url).await?.len();
+            prefetch.downloaded += 1;
+        }
+        Ok(prefetch)
+    }
+
+    /// Whether `url` is already in the store (or, without one, the browser
+    /// cache knows nothing of it).
+    fn held(&self, url: &str) -> bool {
+        self.store.as_ref().is_some_and(|store| store.contains(url))
     }
 
     /// Downloads the guardian skeleton, which poses armor.

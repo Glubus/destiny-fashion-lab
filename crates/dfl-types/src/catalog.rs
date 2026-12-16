@@ -132,6 +132,11 @@ pub struct CatalogEntry {
     /// read them.
     #[serde(default)]
     pub palette: Option<DyePalette>,
+    /// The color families the catalog's `colors` filter matches, in the
+    /// import's order; empty for the rest, and until the import has read
+    /// them.
+    #[serde(default)]
+    pub colors: Vec<ShaderColor>,
 }
 
 impl CatalogEntry {

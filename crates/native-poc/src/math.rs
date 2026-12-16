@@ -14,6 +14,32 @@ pub fn perspective_rh_zo(fovy_rad: f32, aspect: f32, near: f32, far: f32) -> Mat
     ]
 }
 
+/// Right-handed orthographic projection onto the depth range `0..1`.
+#[must_use]
+pub fn orthographic_rh_zo(
+    left: f32,
+    right: f32,
+    bottom: f32,
+    top: f32,
+    near: f32,
+    far: f32,
+) -> Mat4 {
+    let width = right - left;
+    let height = top - bottom;
+    let depth = far - near;
+    [
+        [2.0 / width, 0.0, 0.0, 0.0],
+        [0.0, 2.0 / height, 0.0, 0.0],
+        [0.0, 0.0, -1.0 / depth, 0.0],
+        [
+            -(right + left) / width,
+            -(top + bottom) / height,
+            -near / depth,
+            1.0,
+        ],
+    ]
+}
+
 #[must_use]
 pub fn look_at_rh(eye: [f32; 3], target: [f32; 3], up: [f32; 3]) -> Mat4 {
     let f = normalize(sub(target, eye));
@@ -25,6 +51,62 @@ pub fn look_at_rh(eye: [f32; 3], target: [f32; 3], up: [f32; 3]) -> Mat4 {
         [s[2], u[2], -f[2], 0.0],
         [-dot(s, eye), -dot(u, eye), dot(f, eye), 1.0],
     ]
+}
+
+/// A quaternion `(x, y, z, w)` as a rotation matrix, column-major.
+#[must_use]
+pub fn quat_to_mat4(rotation: [f32; 4]) -> Mat4 {
+    let [x, y, z, w] = rotation;
+    [
+        [
+            1.0 - 2.0 * (y * y + z * z),
+            2.0 * (x * y + z * w),
+            2.0 * (x * z - y * w),
+            0.0,
+        ],
+        [
+            2.0 * (x * y - z * w),
+            1.0 - 2.0 * (x * x + z * z),
+            2.0 * (y * z + x * w),
+            0.0,
+        ],
+        [
+            2.0 * (x * z + y * w),
+            2.0 * (y * z - x * w),
+            1.0 - 2.0 * (x * x + y * y),
+            0.0,
+        ],
+        [0.0, 0.0, 0.0, 1.0],
+    ]
+}
+
+/// A bone's rest frame: its rest translation, then its rotation, the way
+/// `viewer` builds it (the weapon mount reads the same frames).
+#[must_use]
+pub fn rest_frame(translation: [f32; 3], rotation: [f32; 4]) -> Mat4 {
+    let mut frame = quat_to_mat4(rotation);
+    frame[3] = [translation[0], translation[1], translation[2], 1.0];
+    frame
+}
+
+/// `m * p`, with `p` a point.
+#[must_use]
+pub fn transform_point(m: &Mat4, p: [f32; 3]) -> [f32; 3] {
+    let mut out = [0.0; 3];
+    for (row, value) in out.iter_mut().enumerate() {
+        *value = m[0][row] * p[0] + m[1][row] * p[1] + m[2][row] * p[2] + m[3][row];
+    }
+    out
+}
+
+/// The rotation part of `m` applied to a direction.
+#[must_use]
+pub fn transform_direction(m: &Mat4, d: [f32; 3]) -> [f32; 3] {
+    let mut out = [0.0; 3];
+    for (row, value) in out.iter_mut().enumerate() {
+        *value = m[0][row] * d[0] + m[1][row] * d[1] + m[2][row] * d[2];
+    }
+    out
 }
 
 #[must_use]
@@ -79,6 +161,7 @@ pub fn normalize(a: [f32; 3]) -> [f32; 3] {
 
 pub const FOV: f32 = 0.55;
 
+#[derive(Clone, Copy, Debug)]
 pub struct Camera {
     pub yaw: f32,
     pub pitch: f32,
@@ -136,11 +219,24 @@ impl Camera {
         add(self.target, offset)
     }
 
+    /// Near plane, in meters: the depth reconstruction of the occlusion
+    /// pass reads the same values the projection uses.
+    #[must_use]
+    pub fn near(&self) -> f32 {
+        (self.radius * 0.04).max(0.005)
+    }
+
+    /// Far plane, in meters.
+    #[must_use]
+    pub fn far(&self) -> f32 {
+        self.distance + self.radius * 6.0
+    }
+
     #[must_use]
     pub fn view_proj(&self, aspect: f32) -> Mat4 {
         let eye = self.eye();
-        let near = (self.radius * 0.04).max(0.005);
-        let far = self.distance + self.radius * 6.0;
+        let near = self.near();
+        let far = self.far();
         let projection = perspective_rh_zo(FOV, aspect, near, far);
         let view = look_at_rh(eye, self.target, [0.0, 1.0, 0.0]);
         multiply(projection, view)

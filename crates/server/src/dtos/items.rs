@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use cdn::AnimatedDyes;
-use dfl_types::catalog::{CatalogEntry, CatalogPage, DyePalette, ItemResponse};
+use dfl_types::catalog::{CatalogEntry, CatalogPage, DyePalette, ItemResponse, ShaderColor};
 
 use super::common::Page;
 
@@ -34,11 +34,24 @@ pub struct CatalogItem {
     /// A shader's dye tints on armor; absent for the rest, and until the
     /// import has read them.
     pub palette: Option<DyePalette>,
+    /// The shader's color families, as the catalog's `colors` filter names
+    /// them (`red,black`); empty for the rest, and until the import has read
+    /// them.
+    #[serde(default)]
+    pub colors: Vec<ShaderColor>,
 }
 
 /// The palette stored as JSON; a row that does not read has none.
 fn palette(stored: Option<&str>) -> Option<DyePalette> {
     serde_json::from_str(stored?).ok()
+}
+
+/// The color families stored as a JSON array; a row that does not read has
+/// none.
+fn families(stored: Option<&str>) -> Vec<ShaderColor> {
+    stored
+        .and_then(|stored| serde_json::from_str(stored).ok())
+        .unwrap_or_default()
 }
 
 impl CatalogItem {
@@ -56,6 +69,7 @@ impl CatalogItem {
             exotic: item.exotic,
             source: item.source,
             palette: palette(item.palette.as_deref()),
+            colors: families(item.colors.as_deref()),
         }
     }
 }
@@ -97,6 +111,7 @@ pub fn catalog_page(page: Page<CatalogItem>) -> CatalogPage {
                     source: item.source,
                     animated: item.animated,
                     palette: item.palette,
+                    colors: item.colors,
                 })
             })
             .collect(),

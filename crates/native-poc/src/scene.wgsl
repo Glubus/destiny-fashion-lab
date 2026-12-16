@@ -24,8 +24,15 @@ struct DyeLayer {
 struct Material {
     layers: array<DyeLayer, 6>,
     // x: use gstack transparency, y: alpha clip threshold,
-    // z: gstack glow, w: unused.
+    // z: gstack glow, w: blend (write the sampled alpha out).
     flags: vec4<f32>,
+    // Rows of the iridescence lookup that hold data, a bit per id.
+    iridescence_rows: vec4<u32>,
+    // x: iridescence on, y: plate-less (undyed) shading, z: sheet,
+    // w: self-shadow eligible.
+    options: vec4<f32>,
+    // x: the batch's index, for the audit's id map.
+    debug_id: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> camera: Camera;
@@ -41,6 +48,15 @@ struct Material {
 @group(0) @binding(10) var cloth_normal: texture_2d<f32>;
 @group(0) @binding(11) var suit_diffuse: texture_2d<f32>;
 @group(0) @binding(12) var suit_normal: texture_2d<f32>;
+@group(0) @binding(13) var iridescence_lookup: texture_2d<f32>;
+@group(0) @binding(14) var env_map: texture_cube<f32>;
+@group(0) @binding(15) var<uniform> studio: Studio;
+@group(0) @binding(16) var<uniform> bones: Bones;
+
+// Frame-wide, not per batch: the key light's shadow map and the occlusion.
+@group(1) @binding(0) var shadow_map: texture_depth_2d;
+@group(1) @binding(1) var shadow_sampler: sampler_comparison;
+@group(1) @binding(2) var ssao_map: texture_2d<f32>;
 
 struct VertexInput {
     @location(0) position: vec3<f32>,
@@ -49,6 +65,8 @@ struct VertexInput {
     @location(3) uv: vec2<f32>,
     @location(4) uv2: vec2<f32>,
     @location(5) slot: f32,
+    @location(6) bones_of_vertex: vec4<u32>,
+    @location(7) weights: vec4<f32>,
 };
 
 struct VertexOutput {
@@ -63,11 +81,28 @@ struct VertexOutput {
 
 @vertex
 fn vs(v: VertexInput) -> VertexOutput {
+    var skinned = Skinned(v.position, v.normal, v.tangent);
+    // Skinned in model space by the bones' rest-to-posed matrices; the bind
+    // pose (count 0) and weightless vertices keep the rest position.
+    let total = v.weights.x + v.weights.y + v.weights.z + v.weights.w;
+    if bones.count.x > 0u && total > 0.0 {
+        var skin = mat4x4<f32>(vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0));
+        for (var i = 0u; i < 4u; i = i + 1u) {
+            let weight = v.weights[i];
+            let bone = v.bones_of_vertex[i];
+            if weight > 0.0 && bone < bones.count.x {
+                skin += bones.matrices[bone] * weight;
+            }
+        }
+        skinned.position = (skin * vec4<f32>(v.position, 1.0)).xyz;
+        skinned.normal = normalize((skin * vec4<f32>(v.normal, 0.0)).xyz);
+        skinned.tangent = vec4<f32>((skin * vec4<f32>(v.tangent.xyz, 0.0)).xyz, v.tangent.w);
+    }
     var o: VertexOutput;
-    o.clip = camera.view_proj * vec4<f32>(v.position, 1.0);
-    o.world = v.position;
-    o.normal = v.normal;
-    o.tangent = v.tangent;
+    o.clip = camera.view_proj * vec4<f32>(skinned.position, 1.0);
+    o.world = skinned.position;
+    o.normal = skinned.normal;
+    o.tangent = skinned.tangent;
     o.uv = v.uv;
     o.uv2 = v.uv2;
     o.slot = v.slot;
@@ -177,6 +212,52 @@ fn direct_light(n: vec3<f32>, v: vec3<f32>, l: vec3<f32>, albedo: vec3<f32>, lig
     return (kd * albedo / PI + specular) * light * n_dot_l;
 }
 
+/// The occlusion around this pixel, as `gear_common.frag::screen_occlusion`:
+/// the blurred map, mostly, and open where the pass is off.
+fn screen_occlusion(pixel: vec2<f32>) -> f32 {
+    let size = vec2<i32>(textureDimensions(ssao_map));
+    let at = clamp(vec2<i32>(pixel), vec2<i32>(0), size - vec2<i32>(1));
+    // The web mixes at 0.85; at that weight this model loses 13.9 % of the
+    // silhouette's luminance (past the 10 % budget), so the weight is 0.45.
+    return mix(1.0, textureLoad(ssao_map, at, 0).r, 0.45);
+}
+
+/// Whether the key light reaches `world`: the same 3×3 PCF as the floor,
+/// with the sample point pushed along the normal to keep plates clean.
+fn key_shadow(world: vec3<f32>, normal: vec3<f32>) -> f32 {
+    let offset = world + normal * 0.02;
+    let clip = studio.light_view_proj * vec4<f32>(offset, 1.0);
+    let ndc = clip.xyz / clip.w;
+    let uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+    if uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || ndc.z > 1.0 || ndc.z < 0.0 {
+        return 1.0;
+    }
+    let texel = vec2<f32>(1.0 / 2048.0);
+    var sum = 0.0;
+    for (var y = -1; y <= 1; y = y + 1) {
+        for (var x = -1; x <= 1; x = x + 1) {
+            sum += textureSampleCompareLevel(
+                shadow_map,
+                shadow_sampler,
+                uv + vec2<f32>(f32(x), f32(y)) * texel,
+                ndc.z,
+            );
+        }
+    }
+    return sum / 9.0;
+}
+
+/// Pre-integrated environment BRDF (Karis, "Physically Based Shading on
+/// Mobile"), scaling the reflection by the specular colour and roughness.
+fn environment_brdf(f0: vec3<f32>, roughness: f32, n_dot_v: f32) -> vec3<f32> {
+    let c0 = vec4<f32>(-1.0, -0.0275, -0.572, 0.022);
+    let c1 = vec4<f32>(1.0, 0.0425, 1.04, -0.04);
+    let r = roughness * c0 + c1;
+    let a004 = min(r.x * r.x, exp2(-9.28 * n_dot_v)) * r.x + r.y;
+    let ab = vec2<f32>(-1.04, 1.04) * a004 + r.zw;
+    return f0 * ab.x + ab.y;
+}
+
 fn tone_map(x: vec3<f32>) -> vec3<f32> {
     let a = 2.51;
     let b = 0.03;
@@ -184,6 +265,21 @@ fn tone_map(x: vec3<f32>) -> vec3<f32> {
     let d = 0.59;
     let e = 0.14;
     return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+/// The batch's flat id, for the audit's id map: the red channel is
+/// `(id + 1) / 32`, the other channels are fixed so the colour is unique.
+@fragment
+fn fs_id(v: VertexOutput) -> @location(0) vec4<f32> {
+    _ = v;
+    return vec4<f32>((material.debug_id.x + 1.0) / 32.0, 0.25, 0.75, 1.0);
+}
+
+/// World normals as colour, for the audit: a flat card is one colour, a
+/// shell is a gradient.
+@fragment
+fn fs_normal(v: VertexOutput) -> @location(0) vec4<f32> {
+    return vec4<f32>(normalize(v.normal) * 0.5 + vec3<f32>(0.5), 1.0);
 }
 
 @fragment
@@ -197,20 +293,28 @@ fn fs(v: VertexOutput) -> @location(0) vec4<f32> {
     if use_gstack {
         transparency = sat1(gstack.b * 7.96875);
     }
-    if threshold == 0.0 {
-        if transparency <= 0.0 {
+    // Blended queues keep the sampled alpha; the opaque queue clips it at
+    // half so a cut-out edge stays hard.
+    var alpha = 1.0;
+    if material.flags.w > 0.5 {
+        alpha = transparency;
+        if alpha <= 0.0 {
             discard;
         }
-    } else {
+    } else if threshold > 0.0 {
         if transparency < threshold {
             discard;
         }
-        transparency = 1.0;
     }
 
-    let diff = textureSample(diffuse_map, tex_sampler, v.uv).rgb;
+    // Plate-less parts (gloves, collar) are drawn undyed: no dye layer, no
+    // glow, metalness and roughness straight from their own map.
+    let undyed = material.options.y > 0.5;
+
+    let diff_sample = textureSample(diffuse_map, tex_sampler, v.uv);
+    let diff = diff_sample.rgb;
     let dye_sample = textureSample(dyeslot_map, tex_sampler, v.uv);
-    let layer = dye_layer(v.slot, dye_sample);
+    let layer = select(dye_layer(v.slot, dye_sample), -1, undyed);
 
     var selected = empty_layer();
     if layer >= 0 {
@@ -251,7 +355,7 @@ fn fs(v: VertexOutput) -> @location(0) vec4<f32> {
     let fuzz = selected.advanced.y;
 
     let emit = select(0.0, sat1((gstack.b - 0.15686274509) * 1.18604), glow_flag);
-    let dyemask = step(0.15686274509, gstack.a);
+    let dyemask = select(step(0.15686274509, gstack.a), 0.0, undyed);
     let undyed_metal = sat1(gstack.a * 7.96875);
     let wear_mask = sat1((gstack.a - 0.18823529411) * 1.23188405797);
 
@@ -268,6 +372,17 @@ fn fs(v: VertexOutput) -> @location(0) vec4<f32> {
     let glow_tint = glow_color(selected.emissive.rgb);
     let emissive = vec3<f32>(emit) * glow_tint;
 
+    // Stage-7 glow cards are unlit: the dye's glow colour on their texture,
+    // premultiplied for the additive blend (gear_emissive.frag).
+    if material.options.z > 0.5 {
+        // A glyph sheet: the pattern it names, lit by the dye's glow, its
+        // own alpha carrying the cut-outs, premultiplied for the additive
+        // blend. Black gaps add nothing, so the sheet never reads as a quad.
+        let glow = tone_map(diff * glow_tint);
+        let sheet_alpha = alpha * diff_sample.a;
+        return vec4<f32>(glow * sheet_alpha, sheet_alpha);
+    }
+
     let detailed_rough = mix(gstack.g, overlay_scalar(gstack.g, detail_diff.a, dyemask), dye_rough_blend);
     let main_rough = remap(detailed_rough, selected.roughness_remap);
     let worn_rough = remap(detailed_rough, selected.worn_roughness_remap);
@@ -278,8 +393,13 @@ fn fs(v: VertexOutput) -> @location(0) vec4<f32> {
         dye_roughness *= 0.86;
     }
     let roughness_factor = 1.0 - mix(gstack.g, dye_roughness, dyemask);
-    let roughness = clamp(roughness_factor, 0.0525, 1.0);
-    let metalness = mix(undyed_metal, dye_metal, dyemask);
+    var roughness = clamp(roughness_factor, 0.0525, 1.0);
+    var metalness = mix(undyed_metal, dye_metal, dyemask);
+    if undyed {
+        // gear_static.frag: metalness / roughness / cavity in r / g / b.
+        metalness = gstack.r;
+        roughness = clamp(gstack.g, 0.0525, 1.0);
+    }
 
     let raw_n = normalize(v.normal);
     let raw_t = v.tangent.xyz;
@@ -294,24 +414,107 @@ fn fs(v: VertexOutput) -> @location(0) vec4<f32> {
 
     let eye = camera.eye.xyz;
     let view_dir = normalize(eye - v.world);
-    let occlusion = gstack.r;
+    // gear_static.frag reads cavity from b; the dyed path from r.
+    let occlusion = select(gstack.r, gstack.b, undyed);
 
-    let key_dir = normalize(vec3<f32>(0.55, 0.75, 0.6));
-    let fill_dir = normalize(vec3<f32>(-0.7, 0.2, 0.5));
-    let rim_dir = normalize(vec3<f32>(-0.2, 0.45, -0.85));
-    var lit = vec3<f32>(0.0);
-    lit += direct_light(n, view_dir, key_dir, diffuse_color, vec3<f32>(1.0, 0.96, 0.9) * 2.6, metalness, roughness);
-    lit += direct_light(n, view_dir, fill_dir, diffuse_color, vec3<f32>(0.55, 0.68, 0.9) * 0.9, metalness, roughness);
-    lit += direct_light(n, view_dir, rim_dir, diffuse_color, vec3<f32>(0.9, 0.95, 1.0) * 1.3, metalness, roughness);
+    // Iridescence (the dye's advanced x), as gear_main.frag: a dye of at
+    // most 0.05 metalness with a known row of the lookup reads the row at
+    // the squared cosine of the view angle; its colour squared is the
+    // specular colour and its alpha squared dims the albedo. Sampled
+    // unconditionally: textureSample needs uniform control flow.
+    let n_dot_v = sat1(dot(n, view_dir));
+    let requested = select(-1, i32(round(selected.advanced.x)), dyemask > 0.0 && metal <= 0.05);
+    let safe_id = clamp(requested, 0, 127);
+    let iridescence_sample = textureSample(
+        iridescence_lookup,
+        tex_sampler,
+        vec2(n_dot_v * n_dot_v, (0.5 + f32(safe_id)) / 128.0),
+    );
+    let known = material.options.x > 0.5
+        && requested >= 0
+        && (material.iridescence_rows[u32(safe_id / 32)] & (1u << u32(safe_id % 32))) != 0u;
+    var iridescent_specular = vec3<f32>(0.0);
+    if known {
+        let squared = iridescence_sample * iridescence_sample;
+        diffuse_color = diffuse_color * squared.a;
+        iridescent_specular = max(squared.rgb - vec3<f32>(0.04 * (1.0 - metalness)), vec3<f32>(0.0));
+    }
 
-    let hemi = mix(vec3<f32>(0.10, 0.10, 0.11), vec3<f32>(0.42, 0.46, 0.54), n.y * 0.5 + 0.5);
-    let f0 = mix(vec3<f32>(0.04), diffuse_color, metalness);
-    let ambient = diffuse_color * (1.0 - metalness) * hemi * occlusion
-        + f0 * (1.0 - roughness) * 0.35 * occlusion;
+    // Only the opaque queue casts onto itself: the blended queues and the
+    // floor keep their own treatment.
+    let shadowed = studio.effects.x > 0.5 && material.options.w > 0.5;
+    let key_visibility = select(1.0, key_shadow(v.world, n), shadowed);
+    let occlusion_screen = select(1.0, screen_occlusion(v.clip.xy), studio.effects.y > 0.5);
+    var color = vec3<f32>(0.0);
+    if studio.params.x > 0.5 {
+        // The studio's rig, as `viewer::studio`: warm key, cool fill, two
+        // rims from behind, and the probe for ambient and reflections.
+        let key_dir = normalize(-studio.key.xyz);
+        let fill_dir = normalize(-studio.fill.xyz);
+        let rim0_dir = normalize(-studio.rim0.xyz);
+        let rim1_dir = normalize(-studio.rim1.xyz);
+        var lit = vec3<f32>(0.0);
+        lit += direct_light(n, view_dir, key_dir, diffuse_color, studio.key_color.rgb * studio.key.w, metalness, roughness) * key_visibility;
+        lit += direct_light(n, view_dir, fill_dir, diffuse_color, studio.fill_color.rgb * studio.fill.w, metalness, roughness);
+        lit += direct_light(n, view_dir, rim0_dir, diffuse_color, studio.rim_color.rgb * studio.rim0.w, metalness, roughness);
+        lit += direct_light(n, view_dir, rim1_dir, diffuse_color, studio.rim_color.rgb * studio.rim1.w, metalness, roughness);
 
-    let grazing = 1.0 - sat1(dot(n, view_dir));
-    let sheen = vec3<f32>(fuzz * dyemask * pow(grazing, 3.0) * occlusion) * mix(diffuse_color, vec3<f32>(1.0), 0.35);
+        if any(iridescent_specular > vec3<f32>(0.0)) {
+            // A metal of the iridescent colour reflects only: its specular alone.
+            lit += direct_light(n, view_dir, key_dir, iridescent_specular, studio.key_color.rgb * studio.key.w, 1.0, roughness) * key_visibility;
+            lit += direct_light(n, view_dir, fill_dir, iridescent_specular, studio.fill_color.rgb * studio.fill.w, 1.0, roughness);
+            lit += direct_light(n, view_dir, rim0_dir, iridescent_specular, studio.rim_color.rgb * studio.rim0.w, 1.0, roughness);
+            lit += direct_light(n, view_dir, rim1_dir, iridescent_specular, studio.rim_color.rgb * studio.rim1.w, 1.0, roughness);
+        }
 
-    let color = tone_map(emissive + lit + ambient + sheen);
-    return vec4<f32>(color, 1.0);
+        // Ambient as three-d's environment light: diffuse from the probe's
+        // coarsest level, specular from the roughness level of the chain,
+        // scaled by the split-sum BRDF and the ambient colour.
+        let f0 = mix(vec3<f32>(0.04), diffuse_color, metalness);
+        let n_dot_v = sat1(dot(n, view_dir));
+        let fresnel = f0 + (max(vec3<f32>(1.0 - roughness), f0) - f0) * pow(clamp(1.0 - n_dot_v, 0.0, 1.0), 5.0);
+        let irradiance = textureSampleLevel(env_map, tex_sampler, n, studio.params.y).rgb;
+        let reflected = reflect(-view_dir, n);
+        let specular_env = textureSampleLevel(env_map, tex_sampler, reflected, roughness * studio.params.y).rgb;
+        let specular = specular_env * environment_brdf(fresnel, roughness, n_dot_v);
+        let ambient = ((vec3<f32>(1.0) - fresnel) * mix(diffuse_color, vec3<f32>(0.0), metalness) * irradiance
+            + specular) * occlusion * studio.ambient.rgb * studio.ambient.w;
+
+        let grazing = 1.0 - sat1(dot(n, view_dir));
+        let sheen = vec3<f32>(fuzz * dyemask * pow(grazing, 3.0) * occlusion) * mix(diffuse_color, vec3<f32>(1.0), 0.35);
+
+        var shade = emissive + lit;
+        shade = shade + ambient;
+        shade = shade + sheen;
+        color = tone_map(shade * occlusion_screen);
+    } else {
+        let key_dir = normalize(vec3<f32>(0.55, 0.75, 0.6));
+        let fill_dir = normalize(vec3<f32>(-0.7, 0.2, 0.5));
+        let rim_dir = normalize(vec3<f32>(-0.2, 0.45, -0.85));
+        var lit = vec3<f32>(0.0);
+        lit += direct_light(n, view_dir, key_dir, diffuse_color, vec3<f32>(1.0, 0.96, 0.9) * 2.6, metalness, roughness);
+        lit += direct_light(n, view_dir, fill_dir, diffuse_color, vec3<f32>(0.55, 0.68, 0.9) * 0.9, metalness, roughness);
+        lit += direct_light(n, view_dir, rim_dir, diffuse_color, vec3<f32>(0.9, 0.95, 1.0) * 1.3, metalness, roughness);
+
+        if any(iridescent_specular > vec3<f32>(0.0)) {
+            // A metal of the iridescent colour reflects only: its specular alone.
+            lit += direct_light(n, view_dir, key_dir, iridescent_specular, vec3<f32>(1.0, 0.96, 0.9) * 2.6, 1.0, roughness) * key_visibility;
+            lit += direct_light(n, view_dir, fill_dir, iridescent_specular, vec3<f32>(0.55, 0.68, 0.9) * 0.9, 1.0, roughness);
+            lit += direct_light(n, view_dir, rim_dir, iridescent_specular, vec3<f32>(0.9, 0.95, 1.0) * 1.3, 1.0, roughness);
+        }
+
+        let hemi = mix(vec3<f32>(0.10, 0.10, 0.11), vec3<f32>(0.42, 0.46, 0.54), n.y * 0.5 + 0.5);
+        let f0 = mix(vec3<f32>(0.04), diffuse_color, metalness);
+        let ambient = diffuse_color * (1.0 - metalness) * hemi * occlusion
+            + f0 * (1.0 - roughness) * 0.35 * occlusion;
+
+        let grazing = 1.0 - sat1(dot(n, view_dir));
+        let sheen = vec3<f32>(fuzz * dyemask * pow(grazing, 3.0) * occlusion) * mix(diffuse_color, vec3<f32>(1.0), 0.35);
+
+        var shade = emissive + lit;
+        shade = shade + ambient;
+        shade = shade + sheen;
+        color = tone_map(shade * occlusion_screen);
+    }
+    return vec4<f32>(color, alpha);
 }
