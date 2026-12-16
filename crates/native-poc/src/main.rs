@@ -33,11 +33,12 @@ mod shell;
 mod ssao;
 mod store;
 mod studio;
-mod tokens;
 mod ui;
 
 use std::error::Error;
 use std::process::ExitCode;
+
+use glubus_ui::gpui::tokens;
 
 struct Args {
     class: String,
@@ -1032,32 +1033,34 @@ fn selftest(args: &Args) -> Result<(), Box<dyn Error>> {
     let click_blocked = std::time::Instant::now();
     let started = async_shell.begin_reload();
     let click_ms = click_blocked.elapsed().as_secs_f64() * 1e3;
-    // A click while one is in flight is ignored, not queued.
+    // A click while one is in flight does not start a second load: it stays
+    // owed and starts when the first lands.
     async_shell.click_random(slots.clone(), 3);
-    let ignored = async_shell.begin_reload().is_none();
+    let queued = async_shell.begin_reload().is_none();
     let wait = std::time::Instant::now();
     let mut installed = None;
-    while wait.elapsed().as_secs_f32() < 30.0 && installed.is_none() {
-        installed = async_shell.poll_reload();
-        if installed.is_none() {
-            std::thread::sleep(std::time::Duration::from_millis(50));
+    while wait.elapsed().as_secs_f32() < 60.0 && async_shell.is_loading() {
+        match async_shell.poll_reload() {
+            Some(status) => installed = Some(status),
+            None => std::thread::sleep(std::time::Duration::from_millis(50)),
         }
     }
     let total_s = wait.elapsed().as_secs_f32();
     check(
         &mut log,
         "reload: the click returns at once, the load finishes later",
-        started.is_some() && ignored && click_ms < 50.0 && installed.is_some(),
-        &format!(
-            "click {click_ms:.3} ms, load {total_s:.1} s, {:?}",
-            installed
-        ),
+        started.is_some() && queued && click_ms < 50.0 && installed.is_some(),
+        &format!("click {click_ms:.3} ms, loads {total_s:.1} s, {installed:?}"),
     );
     check(
         &mut log,
-        "reload: the rail shows loading while the thread runs",
-        !async_shell.is_loading() && installed.is_some(),
-        "loading cleared once installed",
+        "reload: a click during a load runs once that load lands",
+        !async_shell.is_loading()
+            && async_shell.take_reload().is_none()
+            && installed
+                .as_deref()
+                .is_some_and(|status| status != "loading…"),
+        "nothing owed, nothing loading, the last outfit landed",
     );
     // The cache: a first load goes to the network, the same outfit again
     // installs from memory, and coming back to it later still hits.
@@ -1358,8 +1361,8 @@ fn selftest(args: &Args) -> Result<(), Box<dyn Error>> {
         check(
             &mut log,
             &format!("layout: the three columns meet at {width:.0}"),
-            layout.left.right + crate::tokens::EDITOR_GAP == layout.stage.left
-                && layout.stage.right + crate::tokens::EDITOR_GAP == layout.right.left,
+            layout.left.right + tokens::EDITOR_GAP == layout.stage.left
+                && layout.stage.right + tokens::EDITOR_GAP == layout.right.left,
             &format!(
                 "armor {:.0}..{:.0}, stage {:.0}..{:.0}, outfit {:.0}..{:.0}",
                 layout.left.left,

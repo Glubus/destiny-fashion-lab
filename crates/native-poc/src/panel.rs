@@ -10,7 +10,7 @@ use dfl_types::motion::Animation;
 use dfl_types::outfit::{Body, Class, Kind, Payload, Piece, Slot, WeaponPiece};
 use dfl_types::pose::Preset;
 
-use crate::tokens;
+use glubus_ui::gpui::tokens;
 
 /// A catalog entry the panel shows: an item or a shader.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

@@ -34,16 +34,16 @@ Software Vulkan (no GPU): `VK_DRIVER_FILES=/run/opengl-driver/share/vulkan/icd.d
 
 ## Design tokens and the editor's layout
 
-`build.rs` reads the web app's own design system and generates
-`OUT_DIR/tokens.rs`: the `:root { --pv-* }` custom properties of
-`crates/glubus-ui/style/base.css` (colours as `gpui::Rgba`, lengths and type
-sizes as `f32`, font stacks as `&'static str`, `color-mix()` resolved
-against the tokens), the values the editor's component sheets spell out
-(`crates/glubus-ui/src/{layout,cards,navigation,actions}/…`), the column
-widths of `crates/pages/src/editor/mod.rs` and the picker's `inset_top`. A
-token the shell uses but the sheets lack fails the build; `cargo test -p
-native-poc` re-reads the sheets and fails on any drifted value. `src/ui.rs`
-has no colour, radius, length or type-size literal.
+The shell's components and tokens come from GlubusUI's `gpui` feature
+(`glubus_ui::gpui`): `ActionButton`, `Segmented`, `ItemTile`, `SlotCard`,
+`ColumnHead`, `Switch`, … each in `crates/glubus-ui/src/<kind>/<component>/gpui.rs`
+beside its Leptos code and sheet. `crates/glubus-ui/build/gpui_tokens.rs`
+generates `glubus_ui::gpui::tokens` from the same sheets: the `:root { --pv-* }`
+custom properties of `style/base.css` (colours as `gpui::Rgba`, lengths and
+type sizes as `f32`, font stacks as `&'static str`, `color-mix()` resolved),
+the values the component sheets spell out, the column widths of
+`crates/pages/src/editor/mod.rs` and the picker's `inset_top`. A token the
+shell uses but the sheets lack fails the build.
 
 The layout is `EditorLayout`'s: the site header (57 px) over three columns
 that meet at 16 px gaps with 14/20/18 page padding, or the phone layout
@@ -155,6 +155,15 @@ the table.
 
 ## Running it
 
+The build embeds `game-assets/` (git-ignored) at the repository root: `coop.bin`,
+`dye-animations.bin`, `iridescence-lookup.png`, and `effects.bin` for the game
+shaders. The deployed site serves the same files:
+
+```sh
+mkdir -p game-assets && for f in coop.bin dye-animations.bin iridescence-lookup.png effects.bin; do
+  curl -fsSo game-assets/$f https://d2fl.prism.am/pkg/$f; done
+```
+
 Headless (the default output is a few lines; `--verbose` restores the detail):
 
 ```sh
@@ -194,21 +203,5 @@ cargo run -p native-poc --release -- --windowed --weapon --clip emote_victory_wa
 | `--refresh-catalog` | refresh `<data-dir>/catalog.json` and print the version gate |
 | `--offline`, `--data-dir DIR`, `--store-stats` | the local store: no network, its directory, and what it holds per category |
 | `--gpui-probe` | open a hidden GPUI window and quit (platform probe) |
-| `--gpui-probe` | a hidden GPUI window, opened and closed: the crate's own probe |
-| `--ui` | the GPUI shell over the panel (hidden and inactive; add `--windowed` to see it) |
-| `--ui-selftest` | the panel's actions through the real catalog and renderer, no window: `target/native-poc/after12/selftest.log` |
 
 Try the shell: `cargo run -p native-poc --release -- --ui --windowed`.
-
-What you get today: the rail on the left (the three classes with the worn one
-marked, the current shader, the filter line, the five slots with their item
-names, the open slot's entry list, the stage-redraw count, `Random look`) sized
-by the window through `panel::layout`, and the stage area beside it. The rail is
-**display only for now**: the class rows, shader rows, slot rows, ornament rows
-and `Random look` do not respond to clicks yet, and the stage is not yet fed by
-the bridge (`--bridge-bench` measures that hand-off: 4.27 ms at 1200x750,
-0 readbacks when idle). `cargo test -p native-poc` and `--ui-selftest` exercise
-every rule those controls will call. Without `--windowed` the window is created
-hidden and inactive.
-The bridge is measured with `--bridge-bench`; the panel's rules are tested by
-`cargo test -p native-poc` and `--ui-selftest`.

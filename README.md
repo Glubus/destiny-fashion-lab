@@ -16,7 +16,7 @@ Pure Rust, from the server to the WebGL renderer.
 | `crates/pages` | The pages: editor, gallery, loadouts, the 3D stage and its thumbnails. |
 | `crates/state` | What the pages share: the outfit and pose models, the server calls, the signed-in visitor. |
 | `crates/frontend` | The wasm entry point that hydrates the app. |
-| `crates/glubus-ui` | The UI components the app is built from. |
+| `crates/glubus-ui` | The UI components the app is built from: Leptos, and with the `gpui` feature the same components and design tokens for the native shell (`<kind>/<component>/gpui.rs` beside the Leptos code). |
 | `crates/server` | [Loco] server: API, database, Bungie sign-in, the manifest import and a cache of Bungie's CDN. |
 | `crates/native-poc` | Proof of concept for the native shell: winit window and wgpu renderer over `viewer`'s decode. Not part of the web site. |
 

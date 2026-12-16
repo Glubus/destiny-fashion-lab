@@ -10,6 +10,8 @@ description = "Native shell proof of concept: wgpu renders a Destiny item decode
 viewer = { path = "../viewer" }
 # The catalog's own types: slots, classes, poses, and the share payload.
 dfl-types = { path = "../dfl-types" }
+# The components and design tokens, the GPUI side of the site's own.
+glubus-ui = { path = "../glubus-ui", features = ["gpui"] }
 tgx = { path = "../tgx" }
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 wgpu = "30.0.2"
