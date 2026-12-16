@@ -232,6 +232,23 @@ impl Camera {
         self.distance + self.radius * 6.0
     }
 
+    /// Where a model-space point lands on a `aspect` view, as fractions of
+    /// the viewport's width and height (0..1), or `None` behind the eye.
+    #[must_use]
+    pub fn project(&self, point: [f32; 3], aspect: f32) -> Option<[f32; 2]> {
+        let m = self.view_proj(aspect);
+        let v = [point[0], point[1], point[2], 1.0];
+        let mut clip = [0.0f32; 4];
+        for (row, out) in clip.iter_mut().enumerate() {
+            *out = m[0][row] * v[0] + m[1][row] * v[1] + m[2][row] * v[2] + m[3][row] * v[3];
+        }
+        if clip[3] <= 0.0 {
+            return None;
+        }
+        let ndc = [clip[0] / clip[3], clip[1] / clip[3]];
+        Some([ndc[0].mul_add(0.5, 0.5), (-ndc[1]).mul_add(0.5, 0.5)])
+    }
+
     #[must_use]
     pub fn view_proj(&self, aspect: f32) -> Mat4 {
         let eye = self.eye();

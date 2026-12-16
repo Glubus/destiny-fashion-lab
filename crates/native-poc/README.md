@@ -126,11 +126,12 @@ Owned: not checked, working/done/cancelled/failed.
 | Shader color filter | swatches, up to two, AND | yes; families from the API `colors`, or derived from `DyePalette` when absent, cached in `snapshot.json` | server deploy of `colors` |
 | In-game effect filter | yes | yes | — |
 | Sort | SortControl: order name + reverse | Name / Rarity / Source + A→Z/Z→A | camera/owned orders not offered |
-| Pose tab | presets, joints, all 72 emotes/dances with glyphs | presets pose the stage; all animations play/pause via clips; tiles use letters, no joint sliders | joint sliders + glyph art |
+| Pose tab | presets, joint sliders/drag, all 72 emotes/dances with glyphs | presets pose the stage; all animations play/pause via clips; tiles draw the web's generated stick figures; joint handles on the stage turn a joint by dragging | — |
+| Pose joint dragging | `.joint` markers, 44 px touch target, drag turns a joint | 14 px handles on the stage, 44 px hit area, a drag turns only that joint and keeps the orbit away from handles; presets reset the angles | joint list/sliders in the side panel (stage drag is the native control) |
 | Share | Web Share sheet, copy link, X/Reddit/Bluesky | copy link + X/Reddit/Bluesky + `Wear in game` opening the look page | no native share sheet |
 | Item details | kind line, palette, source, owned | kind/slot, season, source, `Owned: not checked` | owned needs sign-in |
 | Pager | page p of N, Load more at the end | `page p of N` only when known; Load more shows only when the last page was full and the catalog did not say it was the last (a snapshot is complete and never offers it) | — |
-| Save / account | Bungie sign-in, save, gallery | Save is disabled; no sign-in | OAuth + outfit POST, ~1 slice |
+| Save / account | Bungie sign-in, save, gallery | Save is disabled; its reason is in the details/hover line. Design: loopback OAuth + session bearer (no schema change, ~90–120 server lines, ~120–180 native lines, needs one run with real Bungie credentials) | not funded |
 | Hover cards | preview card on a tile | floating card beside the cursor (icon, name, kind/slot, season, source, palette, owned), clamped inside the window, closed on leave/Escape, never under the click | — |
 | Gallery, changelog pages | yes | not built | out of the editor scope |
 

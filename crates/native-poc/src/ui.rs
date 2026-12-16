@@ -27,6 +27,7 @@ use crate::panel::{self, Entry, Layout, Panel, PhoneTab, Tab, Target};
 use crate::store::{self, Net};
 use crate::tokens::{self, px};
 use dfl_types::outfit::Kind;
+use dfl_types::pose::{JointId, PoseAngles};
 
 /// The shell's scene cache key: the class, the shader and the sorted item
 /// hashes (order-independent).
@@ -177,6 +178,15 @@ pub struct Shell {
     window_size: (f32, f32),
     /// The capture harness placed the card: mouse moves do not chase it.
     hover_locked: bool,
+    /// The generated stick figures, drawn once per key.
+    glyphs: std::cell::RefCell<std::collections::HashMap<&'static str, Arc<RenderImage>>>,
+    /// The joint angles turned by hand, their world positions and the one
+    /// a drag holds. The stage's rect is for hit-testing (window pixels).
+    joint_angles: PoseAngles,
+    joint_points: Vec<(JointId, [f32; 3])>,
+    joint_drag: Option<JointId>,
+    stage_origin: (f32, f32),
+    stage_size: (f32, f32),
 }
 
 impl Shell {
@@ -227,6 +237,12 @@ impl Shell {
             hover_at: (0.0, 0.0),
             window_size: (0.0, 0.0),
             hover_locked: false,
+            glyphs: std::cell::RefCell::new(std::collections::HashMap::new()),
+            joint_angles: PoseAngles::preset(dfl_types::pose::Preset::DEFAULT),
+            joint_points: Vec::new(),
+            joint_drag: None,
+            stage_origin: (0.0, 0.0),
+            stage_size: (0.0, 0.0),
         }
     }
 
@@ -557,8 +573,7 @@ impl Shell {
     // ---- the pose tab: a preset, or a clip playing ----
 
     /// The pose the stage stands in, as the viewer takes it.
-    fn stage_pose(preset: dfl_types::pose::Preset) -> Option<viewer::Pose> {
-        let angles = dfl_types::pose::PoseAngles::preset(preset);
+    fn angles_pose(angles: &PoseAngles) -> Option<viewer::Pose> {
         let joints: Vec<viewer::Joint> = angles
             .bones()
             .map(|(bone, degrees)| viewer::Joint {
@@ -567,6 +582,109 @@ impl Shell {
             })
             .collect();
         (!joints.is_empty()).then_some(viewer::Pose { joints })
+    }
+
+    /// The joints whose markers the web always shows: everything but the
+    /// fingers, their bundle and the weapon grip.
+    fn marker_joints() -> Vec<JointId> {
+        JointId::all()
+            .into_iter()
+            .filter(|joint| {
+                let label = joint.label();
+                !label.contains("finger") && !label.contains("Thumb") && !label.contains("grip")
+            })
+            .collect()
+    }
+
+    /// Where every marker stands in the model, for the current angles.
+    fn rebuild_joints(&mut self) {
+        self.joint_points.clear();
+        let Some(scene) = &self.scene else {
+            return;
+        };
+        let Some(skeleton) = &scene.skeleton else {
+            return;
+        };
+        let Some(pose) = Self::angles_pose(&self.joint_angles) else {
+            return;
+        };
+        let rig = viewer::Rig::new(skeleton, &pose);
+        for joint in Self::marker_joints() {
+            if let Some(index) = skeleton.index(&joint.marker_bone()) {
+                self.joint_points.push((joint, rig.position(index)));
+            }
+        }
+    }
+
+    /// The stage's rect in window pixels: the joint dots live inside it.
+    pub fn set_stage_geometry(&mut self, origin: (f32, f32), size: (f32, f32)) {
+        self.stage_origin = origin;
+        self.stage_size = size;
+    }
+
+    /// Where a joint's marker is on the stage, in stage pixels.
+    #[must_use]
+    pub fn joint_point(&self, joint: JointId) -> Option<(f32, f32)> {
+        let camera = self.camera?;
+        let point = self
+            .joint_points
+            .iter()
+            .find(|(known, _)| *known == joint)?
+            .1;
+        let aspect = self.stage_size.0 / self.stage_size.1.max(1.0);
+        let at = camera.project(point, aspect)?;
+        Some((at[0] * self.stage_size.0, at[1] * self.stage_size.1))
+    }
+
+    /// The joint whose 44 px touch target holds `local`.
+    #[must_use]
+    pub fn joint_under(&self, local: (f32, f32)) -> Option<JointId> {
+        Self::marker_joints()
+            .into_iter()
+            .filter_map(|joint| {
+                let point = self.joint_point(joint)?;
+                let distance = (point.0 - local.0).powi(2) + (point.1 - local.1).powi(2);
+                (distance <= 22.0 * 22.0).then_some((distance, joint))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, joint)| joint)
+    }
+
+    /// Turns `joint` by a pointer delta, in degrees: horizontal on the
+    /// rest pose's first axis, vertical on the second. Only that joint's.
+    pub fn drag_joint(&mut self, joint: JointId, dx: f32, dy: f32) {
+        let mut angles = self.joint_angles.get(joint);
+        angles[0] += dx * 0.6;
+        angles[1] += dy * 0.6;
+        self.joint_angles.turn(joint, angles, false);
+        self.pose = Self::angles_pose(&self.joint_angles);
+        if let Some(scene) = &mut self.scene {
+            scene.pose.clone_from(&self.pose);
+        }
+        for (_, stage) in &mut self.stages {
+            stage.set_pose(self.pose.clone());
+        }
+        self.rebuild_joints();
+        self.stage_dirty = true;
+    }
+
+    /// The camera's yaw, for the test that an orbit still works.
+    #[must_use]
+    pub fn camera_yaw(&self) -> Option<f32> {
+        self.camera.map(|camera| camera.yaw)
+    }
+
+    /// The angles of a joint, as a test reads them.
+    #[must_use]
+    pub fn joint_angles_of(&self, joint: JointId) -> [f32; 3] {
+        self.joint_angles.get(joint)
+    }
+
+    /// The capture harness's joint: the weapon arm's elbow, turned.
+    pub fn demo_joint(&mut self) {
+        let joint = JointId::default_choice();
+        self.joint_drag = Some(joint);
+        self.drag_joint(joint, 18.0, 6.0);
     }
 
     /// A press on a pose tile: the stage stands in the pose, the animation
@@ -578,7 +696,9 @@ impl Shell {
         self.playing = false;
         self.clip = None;
         self.clip_time = 0.0;
-        self.pose = Self::stage_pose(preset);
+        self.joint_angles = PoseAngles::preset(preset);
+        self.pose = Self::angles_pose(&self.joint_angles);
+        self.rebuild_joints();
         if let Some(scene) = &mut self.scene {
             scene.pose.clone_from(&self.pose);
             scene.clip = None;
@@ -599,6 +719,7 @@ impl Shell {
         self.playing = true;
         self.pose = None;
         self.clip_time = 0.0;
+        self.joint_drag = None;
         if let Some(scene) = &mut self.scene {
             scene.pose = None;
         }
@@ -2112,6 +2233,16 @@ impl Shell {
             )
     }
 
+    /// The stick figure of a pose or animation, rasterised once.
+    fn glyph(&self, key: &'static str) -> Arc<RenderImage> {
+        if let Some(image) = self.glyphs.borrow().get(key) {
+            return image.clone();
+        }
+        let image = crate::glyph::image(key);
+        self.glyphs.borrow_mut().insert(key, image.clone());
+        image
+    }
+
     /// The Pose tab: the ready-made poses as tiles, the play control and
     /// every animation the web lists, gestures then dances. A press poses
     /// the stage or plays a clip; the list scrolls in the column.
@@ -2122,52 +2253,51 @@ impl Shell {
             / 3.0)
             .max(tokens::TILES_MIN)
             - tokens::HAIRLINE;
-        let tile =
-            |id: (&'static str, usize), label: &'static str, selected: bool, playing: bool| {
-                let mut tile = div()
-                    .id(id)
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .gap(px(tokens::POSE_GAP))
-                    .w(px(width))
-                    .py(px(tokens::POSE_PAD_Y))
-                    .rounded(px(tokens::POSE_RADIUS))
-                    .border_1()
-                    .border_color(if selected {
-                        tokens::ACCENT
-                    } else {
-                        tokens::TILE_LINE
-                    })
-                    .bg(tokens::TILE_BG)
-                    .cursor_pointer()
-                    .text_size(px(tokens::TILE_NAME_FS))
-                    .text_color(if selected {
-                        tokens::TEXT
-                    } else {
-                        tokens::TEXT_2
-                    })
-                    .hover(|style| style.border_color(tokens::TILE_LINE_HOVER))
-                    .child(
-                        div()
-                            .text_size(px(tokens::FS_XL))
-                            .text_color(if selected {
-                                tokens::ACCENT
-                            } else {
-                                tokens::TEXT_2
-                            })
-                            .child(monogram(label)),
-                    )
-                    .child(if playing {
-                        format!("{label} ▶")
-                    } else {
-                        label.to_owned()
-                    });
-                if selected {
-                    tile = tile.bg(tokens::PLATE_ACTIVE);
-                }
-                tile
-            };
+        let tile = |id: (&'static str, usize),
+                    label: &'static str,
+                    key: &'static str,
+                    selected: bool,
+                    playing: bool| {
+            let mut tile = div()
+                .id(id)
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(px(tokens::POSE_GAP))
+                .w(px(width))
+                .py(px(tokens::POSE_PAD_Y))
+                .rounded(px(tokens::POSE_RADIUS))
+                .border_1()
+                .border_color(if selected {
+                    tokens::ACCENT
+                } else {
+                    tokens::TILE_LINE
+                })
+                .bg(tokens::TILE_BG)
+                .cursor_pointer()
+                .text_size(px(tokens::TILE_NAME_FS))
+                .text_color(if selected {
+                    tokens::TEXT
+                } else {
+                    tokens::TEXT_2
+                })
+                .hover(|style| style.border_color(tokens::TILE_LINE_HOVER))
+                .child(
+                    img(self.glyph(key))
+                        .w(px(tokens::FS_XL * 1.75))
+                        .h(px(tokens::FS_XL * 2.4))
+                        .opacity(if selected { 1.0 } else { 0.72 }),
+                )
+                .child(if playing {
+                    format!("{label} ▶")
+                } else {
+                    label.to_owned()
+                });
+            if selected {
+                tile = tile.bg(tokens::PLATE_ACTIVE);
+            }
+            tile
+        };
         let mut poses = div()
             .flex()
             .flex_row()
@@ -2176,12 +2306,14 @@ impl Shell {
         for (index, preset) in dfl_types::pose::Preset::ALL.into_iter().enumerate() {
             let label = preset.label();
             let selected = self.panel.pose == preset && self.panel.animation.is_none();
-            poses = poses.child(tile(("pose", index), label, selected, false).on_click(
-                cx.listener(move |this, _event, _window, cx| {
-                    this.choose_pose(preset);
-                    cx.notify();
-                }),
-            ));
+            poses = poses.child(
+                tile(("pose", index), label, preset.key(), selected, false).on_click(cx.listener(
+                    move |this, _event, _window, cx| {
+                        this.choose_pose(preset);
+                        cx.notify();
+                    },
+                )),
+            );
         }
         let playing = self.panel.playing;
         let play = Self::action(
@@ -2211,22 +2343,27 @@ impl Shell {
             let label = animation.label();
             let selected = self.panel.animation == Some(animation);
             let playing = selected && self.panel.playing;
-            let cell = tile(("animation", index), label, selected, playing).on_click(cx.listener(
-                move |this, _event, _window, cx| {
-                    if this.panel.animation == Some(animation) {
-                        let playing = !this.panel.playing;
-                        this.set_playing(playing);
-                        if playing {
-                            Self::run_clock(cx);
-                        }
-                    } else {
-                        this.choose_animation(animation);
+            let cell = tile(
+                ("animation", index),
+                label,
+                animation.id(),
+                selected,
+                playing,
+            )
+            .on_click(cx.listener(move |this, _event, _window, cx| {
+                if this.panel.animation == Some(animation) {
+                    let playing = !this.panel.playing;
+                    this.set_playing(playing);
+                    if playing {
                         Self::run_clock(cx);
-                        Self::watch_workers(cx);
                     }
-                    cx.notify();
-                },
-            ));
+                } else {
+                    this.choose_animation(animation);
+                    Self::run_clock(cx);
+                    Self::watch_workers(cx);
+                }
+                cx.notify();
+            }));
             if animation.is_dance() {
                 dances = dances.child(cell);
             } else {
@@ -2407,6 +2544,7 @@ impl Shell {
     fn stage(
         &self,
         frame: Option<Arc<RenderImage>>,
+        width: f32,
         height: f32,
         focus: &FocusHandle,
         picker: Option<gpui::Div>,
@@ -2427,6 +2565,15 @@ impl Shell {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, event: &gpui::MouseDownEvent, _window, _cx| {
+                    let local = (
+                        f32::from(event.position.x) - this.stage_origin.0,
+                        f32::from(event.position.y) - this.stage_origin.1,
+                    );
+                    this.joint_drag = if this.panel.animation.is_none() {
+                        this.joint_under(local)
+                    } else {
+                        None
+                    };
                     this.dragging = true;
                     this.last_point = Some(event.position);
                 }),
@@ -2435,6 +2582,7 @@ impl Shell {
                 MouseButton::Left,
                 cx.listener(|this, _event: &gpui::MouseUpEvent, _window, cx| {
                     this.dragging = false;
+                    this.joint_drag = None;
                     this.last_point = None;
                     // The drag rendered at half resolution: the release
                     // refines it at the stage's own size.
@@ -2448,7 +2596,11 @@ impl Shell {
                         if let Some(last) = this.last_point {
                             let dx: f32 = (event.position.x - last.x).into();
                             let dy: f32 = (event.position.y - last.y).into();
-                            this.drag(dx * 0.01, dy * 0.01);
+                            if let Some(joint) = this.joint_drag {
+                                this.drag_joint(joint, dx, dy);
+                            } else {
+                                this.drag(dx * 0.01, dy * 0.01);
+                            }
                             cx.notify();
                         }
                         this.last_point = Some(event.position);
@@ -2482,6 +2634,37 @@ impl Shell {
                     .bottom(px(0.0))
                     .child(img(frame).w_full().h_full()),
             );
+        }
+        if self.panel.tab == Tab::Pose
+            && self.panel.animation.is_none()
+            && let Some(camera) = self.camera
+        {
+            let mut handles = div();
+            for (joint, point) in &self.joint_points {
+                let Some(at) = camera.project(*point, width / height.max(1.0)) else {
+                    continue;
+                };
+                let (x, y) = (at[0] * width, at[1] * height);
+                let active = self.joint_drag == Some(*joint);
+                handles = handles.child(
+                    div()
+                        .absolute()
+                        .left(px(x - 7.0))
+                        .top(px(y - 7.0))
+                        .w(px(14.0))
+                        .h(px(14.0))
+                        .rounded_full()
+                        .border_1()
+                        .border_color(tokens::INK)
+                        .bg(if active {
+                            tokens::ACCENT
+                        } else {
+                            tokens::TEXT_2
+                        })
+                        .opacity(0.9),
+                );
+            }
+            stage = stage.child(handles);
         }
         let stage = stage.child(self.floating_bar(cx)).child(
             div()
@@ -3840,7 +4023,7 @@ impl Shell {
         } else {
             stage_bottom - stage_top
         };
-        let stage = self.stage(frame, stage_h, focus, None, cx);
+        let stage = self.stage(frame, layout.stage.width(), stage_h, focus, None, cx);
         let below = if let Some(target) = self.panel.open_target() {
             div()
                 .flex_1()
@@ -3967,7 +4150,8 @@ impl Render for Shell {
                 .panel
                 .open_target()
                 .map(|target| self.picker(target, stage_w, &search, cx));
-            let stage = self.stage(frame, column_h, &focus, picker, cx);
+            self.set_stage_geometry((layout.stage.left, layout.columns_y.0), (stage_w, column_h));
+            let stage = self.stage(frame, stage_w, column_h, &focus, picker, cx);
             div()
                 .flex()
                 .flex_row()
@@ -3990,6 +4174,10 @@ impl Render for Shell {
                 (stage_w * scale).max(1.0) as u32,
                 ((stage_bottom - stage_top) * scale).max(1.0) as u32,
             ]);
+            self.set_stage_geometry(
+                (tokens::INSET_SM, stage_top),
+                (stage_w, (stage_bottom - stage_top).max(1.0)),
+            );
             self.phone(&layout, frame, &focus, &search, cx)
         };
         let mut root = div()
@@ -4088,14 +4276,6 @@ struct DetailDocument {
     source: Option<String>,
 }
 
-/// The first letter of an item's name, for a tile whose icon is not on disk
-/// yet (or that has none).
-fn monogram(name: &str) -> String {
-    name.chars()
-        .next()
-        .map_or_else(|| "?".to_owned(), |c| c.to_uppercase().to_string())
-}
-
 /// The share encoding, shared with the web: the same file, so a link made
 /// here is a link `/look/…` there.
 #[path = "../../state/src/link.rs"]
@@ -4117,6 +4297,8 @@ pub struct StartState {
     pub pose_tab: bool,
     /// Open the hover card on the picker's first tile (captures).
     pub hover: bool,
+    /// Turn a joint and show its accent (captures).
+    pub joint: bool,
 }
 
 /// Runs the shell: a window, hidden and inactive unless `visible`.
@@ -4152,6 +4334,10 @@ pub fn run(
     if start.hover {
         shell.set_window_size((size.0 as f32, size.1 as f32));
         shell.demo_hover((size.0 as f32 * 0.32, size.1 as f32 * 0.52));
+    }
+    if start.joint {
+        shell.panel.tab = Tab::Pose;
+        shell.demo_joint();
     }
     application().run(move |cx: &mut App| {
         let bounds = gpui::Bounds::new(

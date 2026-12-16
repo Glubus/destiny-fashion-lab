@@ -6,10 +6,10 @@ below). Costs are working days for one person with this code base.
 | Gap | What is missing | Cost |
 |---|---|---|
 | ~~Hover cards~~ **closed** | picker tiles and slot cards open a floating card: icon, name, kind/slot, season, source, the shader's palette, `Owned: not checked`; beside the cursor, clamped inside the window, closed on leave/Escape, never under the click | — |
-| Save and Bungie sign-in | Save is disabled; the web signs in through Bungie, posts the outfit and its preview, and lists it in the gallery | 1 slice: OAuth callback, token store, `POST /api/outfits`, preview capture |
+| Save and Bungie sign-in | Save is disabled; the web signs in through Bungie, posts the outfit and its preview, and lists it in the gallery. Design (chosen, not built): loopback redirect + server→localhost delivery of the existing session token + `Authorization: Bearer` fallback in `Caller`, no schema change; token lives in the session row (Bungie refresh expiry), revocation is `POST /auth/logout`; CSRF stays as is because native requests carry no browser origin. | ~300–390 lines total: 90–120 server, 60–90 test, 120–180 native, plus WebP preview; needs one end-to-end run with real Bungie credentials |
 | Owned filter and owned state | `Owned only` needs the account's collection; the details line says `Owned: not checked` | half a slice after sign-in |
-| Pose joint sliders | presets pose the stage and every animation plays, but no per-joint controls or dragging on the stage | 1–2 days for `AxisSlider`/`FacetGroup` parity |
-| Pose tile figures | the web draws a glyph SVG per pose/animation; the shell shows the first letter | half a day: the glyph paths are in `dfl_types::glyphs` |
+| ~~Pose joint dragging~~ **closed** | 22 markers on the stage (14 px, 44 px touch target), nearest wins, a drag turns only that joint through `PoseAngles`; orbit away from a handle still works. The side panel's joint sliders are not ported — dragging is the native control | sliders: 1 day |
+| ~~Pose tile figures~~ **closed** | the web's generated stick figures (`dfl_types::glyphs`, M/L paths) are rasterised once per key and drawn in every pose/emote tile; no letters, nothing downloaded | — |
 | Saved outfit pages, gallery, changelog | the shell is the editor only | out of scope for the desktop shell |
 | Web Share sheet | the native Share menu copies the link and opens the three sites; no OS share sheet | hours (platform API) |
 | Owned shader colors before deploy | the deployed API does not send `colors` yet; the shell derives families from `DyePalette` and caches them in the snapshot | none once the server is deployed |
