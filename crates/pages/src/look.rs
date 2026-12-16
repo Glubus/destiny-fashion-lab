@@ -23,17 +23,26 @@ pub fn hue_of(class: &str) -> u16 {
         .map_or(208, hue)
 }
 
-/// The class's glyph, for the square of an emblem banner.
+/// The class's in-game glyph, filled with the text color: from
+/// [destiny-icons](https://github.com/justrealmilk/destiny-icons) (CC0).
 #[component]
 pub fn ClassGlyph(class: Class) -> impl IntoView {
-    let paths = match class {
+    let path = match class {
         Class::Titan => {
-            r#"<path d="M12 3 20 6v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M12 8v8M8 11h8"/>"#
+            "m14.839 15.979-13.178-7.609v15.218zm2.322 0 13.178 7.609v-15.218zm5.485-12.175-6.589-3.804-13.178 7.609 13.178 7.609 13.179-7.609zm0 16.784-6.589-3.805-13.178 7.609 13.178 7.608 13.179-7.608-6.59-3.805z"
         }
-        Class::Hunter => r#"<path d="M12 3 21 20l-9-5-9 5z"/>"#,
-        Class::Warlock => r#"<path d="M4 13.5 12 6l8 7.5M4 19.5 12 12l8 7.5"/>"#,
+        Class::Hunter => {
+            "m9.055 10.446 6.945-.023-6.948 10.451 6.948-.024-7.412 11.15h-7.045l7.036-10.428h-7.036l7.032-10.422h-7.032l7.507-11.126 6.95-.024zm13.89 0-6.945-10.446 6.95.024 7.507 11.126h-7.032l7.032 10.422h-7.036l7.036 10.428h-7.045l-7.412-11.15 6.948.024-6.948-10.451z"
+        }
+        Class::Warlock => {
+            "m5.442 23.986 7.255-11.65-2.71-4.322-9.987 15.972zm5.986 0 4.28-6.849-2.717-4.333-6.992 11.182zm7.83-11.611 7.316 11.611h5.426l-10.015-15.972zm-7.26 11.611h8.004l-4.008-6.392zm6.991-11.182-2.703 4.324 4.302 6.858h5.413zm-5.707-.459 2.71-4.331 2.71 4.331-2.703 4.326z"
+        }
     };
-    view! { <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" inner_html=paths></svg> }
+    view! {
+        <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+            <path d=path></path>
+        </svg>
+    }
 }
 
 #[cfg(test)]

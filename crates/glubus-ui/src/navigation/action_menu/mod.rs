@@ -1,8 +1,8 @@
 //! `ActionMenu`: one button that opens a short list of what a page can do, each a menu item.
 
+use crate::ActionButton;
 use crate::dom::while_mounted;
 use crate::navigation::segmented::index_after_key;
-use crate::{ActionButton, ActionKind};
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
 
@@ -89,15 +89,10 @@ pub fn ActionMenu(#[prop(into)] label: String, items: Vec<MenuAction>) -> impl I
         }
     };
     let menu_label = label.clone();
+    let toggle = Callback::new(move |()| open.update(|open| *open = !*open));
     view! {
         <div class="gu-amenu" node_ref=root>
-            <ActionButton
-                kind=ActionKind::Primary
-                expanded=open
-                on_press=Callback::new(move |()| open.update(|open| *open = !*open))
-            >
-                {label}
-            </ActionButton>
+            <ActionButton expanded=open on_press=toggle>{label}</ActionButton>
             <div class="gu-amenu-panel" role="menu" aria-label=menu_label hidden=move || !open.get() on:keydown=on_keydown>
                 {items
                     .into_iter()

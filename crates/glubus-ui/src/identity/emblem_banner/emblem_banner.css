@@ -132,11 +132,7 @@ button.gu-emblem:disabled {
 .gu-emblem-glyph svg {
   width: 28px;
   height: 28px;
-  fill: none;
-  stroke: #fff;
-  stroke-width: 1.7;
-  stroke-linejoin: round;
-  stroke-linecap: round;
+  fill: #fff;
   filter: drop-shadow(0 1px 4px rgb(0 0 0 / .5));
 }
 

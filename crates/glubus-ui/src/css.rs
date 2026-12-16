@@ -102,6 +102,7 @@ pub const SHEETS: &[Sheet] = &[
     crate::cards::slot_card::SHEET,
     crate::cards::pose_tile::SHEET,
     crate::cards::look_row::SHEET,
+    crate::cards::look_pick::SHEET,
     crate::cards::loadout_card::SHEET,
     crate::navigation::segmented::SHEET,
     crate::navigation::action_menu::SHEET,
@@ -116,6 +117,7 @@ pub const SHEETS: &[Sheet] = &[
     crate::layout::dropdown::SHEET,
     crate::actions::action_button::SHEET,
     crate::actions::save_form::SHEET,
+    crate::actions::link_field::SHEET,
     crate::navigation::toggle::SHEET,
     crate::navigation::swatches::SHEET,
 ];

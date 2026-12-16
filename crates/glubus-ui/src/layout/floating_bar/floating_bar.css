@@ -1,4 +1,4 @@
-/* FloatingBar, BarActions */
+/* FloatingBar, BarActions, BarPanel */
 .gu-floatbar {
   position: absolute;
   z-index: 20;
@@ -24,8 +24,10 @@
   pointer-events: none;
 }
 
-.gu-floatbar-phone {
-  display: none;
+/* Out of its group's box: it hangs from the bar itself. */
+.gu-floatbar-panel {
+  right: 0;
+  max-width: calc(100vw - 16px);
 }
 
 @media (max-width: 760px) {
@@ -33,9 +35,5 @@
     left: 8px;
     right: 8px;
     top: 8px;
-  }
-
-  .gu-floatbar-phone {
-    display: block;
   }
 }

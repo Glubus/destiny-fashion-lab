@@ -32,6 +32,7 @@ pub enum Icon {
     Shirt,
     Sparkles,
     Dice,
+    History,
 }
 
 pub fn icon(which: Icon, size: u32) -> impl IntoView {
@@ -44,6 +45,7 @@ pub fn icon(which: Icon, size: u32) -> impl IntoView {
         Icon::Plus => r#"<path d="M5 12h14"/><path d="M12 5v14"/>"#,
         Icon::MoveVertical => r#"<path d="M12 2v20"/><path d="m8 18 4 4 4-4"/><path d="m8 6 4-4 4 4"/>"#,
         Icon::RotateCcw => r#"<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>"#,
+        Icon::History => r#"<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>"#,
         Icon::Mouse => r#"<rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/>"#,
         Icon::Search => r#"<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>"#,
         Icon::Account => r#"<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>"#,

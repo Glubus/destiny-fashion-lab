@@ -9,7 +9,7 @@ use dfl_types::{
     wear::{Event, Outcome, PartKind, PlanPart, Status},
 };
 use glubus_ui::{
-    ActionButton, ActionKind, Dropdown, EmblemList, NoteKind, PageNote, StatusItem, StatusList,
+    ActionButton, ActionKind, BarPanel, EmblemList, NoteKind, PageNote, StatusItem, StatusList,
     StatusState,
 };
 use leptos::prelude::*;
@@ -158,10 +158,9 @@ pub fn can_wear(me: &Option<Me>) -> bool {
     !characters_of(me).is_empty()
 }
 
-/// The "Wear in game" button of the stage bar and its panel. Nothing for a
-/// visitor, or for an account without characters. `saved` is the share
-/// code of the outfit on screen, if it comes from a link. `open` is whether
-/// the panel is: the bar's phone menu opens it too.
+/// The "Wear in game" panel of the stage bar, opened from its Actions menu.
+/// Nothing for a visitor, or for an account without characters. `saved` is
+/// the share code of the outfit on screen, if it comes from a link.
 #[component]
 pub fn WearInGame(editor: Editor, saved: Option<String>, open: RwSignal<bool>) -> impl IntoView {
     let saved = StoredValue::new(saved);
@@ -290,22 +289,7 @@ pub fn WearInGame(editor: Editor, saved: Option<String>, open: RwSignal<bool>) -
 
     view! {
         <Show when=move || !characters.get().is_empty()>
-            <Dropdown
-                open
-                entry=true
-                trigger=move || {
-                    view! {
-                        <ActionButton
-                            expanded=open
-                            on_press=Callback::new(move |()| open.update(|open| *open = !*open))
-                        >
-                            "Wear in game"
-                        </ActionButton>
-                    }
-                }
-            >
-                {panel}
-            </Dropdown>
+            <BarPanel open>{panel}</BarPanel>
         </Show>
     }
 }

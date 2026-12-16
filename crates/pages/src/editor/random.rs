@@ -102,8 +102,9 @@ pub(super) fn pick_random(
 /// A random look for the guardian shown: a random ornament (not an
 /// exotic's) on each legendary piece, and one random shader on every piece
 /// and on the weapon, so that the colors go together. The pieces, an exotic
-/// piece's ornament and the weapon stay.
-pub(super) fn random_look(editor: Editor) {
+/// piece's ornament and the weapon stay. The look drawn goes first in
+/// `history`.
+pub(super) fn random_look(editor: Editor, history: RwSignal<Vec<super::history::Rolled>>) {
     #[cfg(feature = "hydrate")]
     leptos::task::spawn_local(async move {
         let class = editor.class.get_untracked();
@@ -161,9 +162,10 @@ pub(super) fn random_look(editor: Editor) {
                 );
             }
         }
+        super::history::record(history, editor);
     });
     #[cfg(not(feature = "hydrate"))]
-    let _ = editor;
+    let _ = (editor, history);
 }
 
 #[cfg(test)]

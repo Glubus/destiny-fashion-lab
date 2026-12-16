@@ -19,6 +19,11 @@
   backdrop-filter: blur(14px);
 }
 
+.gu-drop.wide .gu-drop-panel {
+  width: 380px;
+  max-width: calc(100vw - 16px);
+}
+
 .gu-drop.leftward .gu-drop-panel {
   right: auto;
   left: 0;
@@ -31,20 +36,4 @@
 /* The trigger's box vanishes: the button is the dropdown's own child. */
 .gu-drop-trigger {
   display: contents;
-}
-
-@media (max-width: 760px) {
-  .gu-drop.entry {
-    display: contents;
-  }
-
-  .gu-drop.entry > .gu-drop-trigger {
-    display: none;
-  }
-
-  .gu-drop.entry .gu-drop-panel {
-    left: auto;
-    right: 0;
-    max-width: calc(100vw - 16px);
-  }
 }

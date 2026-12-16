@@ -1,7 +1,9 @@
 use super::index_of;
 use super::picker::{PickTile, chosen, shown_name};
 use dfl_types::outfit::{Body, Class, Kind, Slot};
-use glubus_ui::{ActionButton, ActionKind, Dropdown, Segmented, SlotCard, SlotLine, TileSize};
+use glubus_ui::{
+    ActionButton, ActionKind, Dropdown, LinkField, Segmented, SlotCard, SlotLine, TileSize,
+};
 use leptos::prelude::*;
 use state::outfit::{Editor, PickerTarget};
 
@@ -126,11 +128,35 @@ pub(super) fn NewOutfit(editor: Editor, open: RwSignal<bool>) -> impl IntoView {
         }
     });
     let toggle = Callback::new(move |()| open.update(|open| *open = !*open));
+    let dim_link = RwSignal::new(String::new());
+    let importing = RwSignal::new(false);
+    let dim_error = RwSignal::new(None::<String>);
+    #[cfg(feature = "hydrate")]
+    let state::account::ImportNotice(notice) = expect_context();
+    let import_dim = Callback::new(move |()| {
+        #[cfg(feature = "hydrate")]
+        {
+            importing.set(true);
+            dim_error.set(None);
+            let link = dim_link.get_untracked();
+            leptos::task::spawn_local(async move {
+                match state::api::import_dim(link).await {
+                    Ok(imported) => {
+                        editor.load(&imported.payload);
+                        notice.set(state::account::Notice::Imported(imported.skipped));
+                        dim_link.set(String::new());
+                        open.set(false);
+                    }
+                    Err(message) => dim_error.set(Some(message)),
+                }
+                importing.set(false);
+            });
+        }
+    });
     view! {
         <Dropdown
             open
             leftward=true
-            entry=true
             trigger=move || {
                 view! {
                     <ActionButton expanded=open on_press=toggle>
@@ -164,6 +190,16 @@ pub(super) fn NewOutfit(editor: Editor, open: RwSignal<bool>) -> impl IntoView {
             <ActionButton kind=ActionKind::Primary on_press=start>
                 "Start"
             </ActionButton>
+            <LinkField
+                heading="Or import from DIM"
+                value=dim_link
+                placeholder="dim.gg/… or a DIM loadout link"
+                label="DIM loadout link"
+                action="Import"
+                busy=importing
+                error=dim_error
+                on_submit=import_dim
+            />
         </Dropdown>
     }
 }

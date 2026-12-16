@@ -6,6 +6,7 @@ pub mod item_results;
 pub mod item_tile;
 pub mod key_badges;
 pub mod loadout_card;
+pub mod look_pick;
 pub mod look_row;
 pub mod map_card;
 pub mod marathon_card;

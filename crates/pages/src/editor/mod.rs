@@ -2,6 +2,7 @@
 //! outfit/pose panel and the item picker that flies out of the slot being
 //! edited.
 
+mod history;
 mod page;
 mod picker;
 mod pose_panel;

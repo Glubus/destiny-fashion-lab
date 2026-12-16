@@ -3,8 +3,7 @@
 //! own page. Read in the browser, with the visitor's cookie.
 
 use glubus_ui::{
-    ActionButton, ButtonKind, ConfirmDialog, EmptyState, FlowGrid, LinkButton, Loading, Page,
-    PageHead, Pager,
+    ButtonKind, ConfirmDialog, EmptyState, FlowGrid, LinkButton, Loading, Page, PageHead, Pager,
 };
 use leptos::{portal::Portal, prelude::*};
 use leptos_meta::{Meta, Title};
@@ -237,16 +236,21 @@ fn Outfits(listing: MyOutfitsPage, pending: RwSignal<Option<(String, String)>>) 
     .into_any()
 }
 
-/// The "Delete" action of an outfit's own page: there only when the visitor
-/// made the outfit, and, once confirmed, it takes them to `/me/outfits`.
+/// The confirmation of an outfit page's "Delete" action, shown while `open`
+/// is set. It sets `mine` once it knows the visitor made the outfit (the
+/// action is offered only then), and a confirmed delete takes them to
+/// `/me/outfits`.
 #[component]
-pub fn DeleteOutfit(code: String, name: String) -> impl IntoView {
+pub fn DeleteOutfit(
+    code: String,
+    name: String,
+    open: RwSignal<bool>,
+    mine: RwSignal<bool>,
+) -> impl IntoView {
     let Session(me) = expect_context();
     let ImportNotice(notice) = expect_context();
     let code = StoredValue::new(code);
     let name = StoredValue::new(name);
-    let mine = RwSignal::new(false);
-    let open = RwSignal::new(false);
     let busy = RwSignal::new(false);
     // Whose it is is asked once, when the visitor is known to be signed in.
     #[cfg(feature = "hydrate")]
@@ -271,7 +275,7 @@ pub fn DeleteOutfit(code: String, name: String) -> impl IntoView {
         false
     });
     #[cfg(not(feature = "hydrate"))]
-    let _ = me;
+    let _ = (me, mine);
     #[cfg(feature = "hydrate")]
     let navigate = leptos_router::hooks::use_navigate();
     let finished = Callback::new(move |ok: bool| {
@@ -287,9 +291,6 @@ pub fn DeleteOutfit(code: String, name: String) -> impl IntoView {
         delete(code.get_value(), name.get_value(), notice, busy, finished);
     });
     view! {
-        <Show when=move || mine.get()>
-            <ActionButton on_press=Callback::new(move |()| open.set(true))>"Delete"</ActionButton>
-        </Show>
         {move || {
             open.get()
                 .then(|| {

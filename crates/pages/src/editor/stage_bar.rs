@@ -1,11 +1,11 @@
-use super::slots::NewOutfit;
+use super::{history::RandomHistory, slots::NewOutfit};
 use crate::{
     editor::wear::{WearInGame, can_wear},
     my_outfits::DeleteOutfit,
 };
 use glubus_ui::{
-    ActionButton, ActionKind, ActionMenu, BarActions, ButtonKind, Chip, ChipRow, Dropdown,
-    FloatingBar, LinkButton, MenuAction, NoteKind, PageNote, SaveForm,
+    ActionButton, ActionKind, ActionMenu, BarActions, BarPanel, ButtonKind, Chip, ChipRow,
+    Dropdown, FloatingBar, Icon, IconAction, LinkButton, MenuAction, NoteKind, PageNote, SaveForm,
 };
 use leptos::prelude::*;
 use state::{
@@ -13,9 +13,10 @@ use state::{
     outfit::Editor,
 };
 
-/// The slim bar over the stage: new outfit, share and save. A signed-out
-/// visitor stores nothing: Share links to the outfit as it stands (see
-/// [`state::link`]), and Save asks to sign in.
+/// The slim bar over the stage: at the left what replaces the outfit (New, a
+/// random look), at the right an Actions menu (share, DIM, wear in game,
+/// delete) and Save. A signed-out visitor stores nothing: Share links to the
+/// outfit as it stands (see [`state::link`]), and Save asks to sign in.
 #[component]
 pub(super) fn StageBar(
     editor: Editor,
@@ -45,6 +46,8 @@ pub(super) fn StageBar(
     let wear_open = RwSignal::new(false);
     let save_open = RwSignal::new(false);
     let share_open = RwSignal::new(false);
+    let delete_open = RwSignal::new(false);
+    let mine = RwSignal::new(false);
     let has_link = saved.is_some();
     // A stored outfit shares its own page; any other, the link that holds it.
     let share_href = move || {
@@ -111,6 +114,23 @@ pub(super) fn StageBar(
         }
     });
 
+    // DIM in a new tab, holding this look's ornaments and shaders for the armor the player wears.
+    let set_in_dim = Callback::new(move |()| {
+        #[cfg(feature = "hydrate")]
+        if let Some(window) = web_sys::window() {
+            let title = name.get_untracked();
+            let title = if title.trim().is_empty() {
+                "Destiny Fashion Lab"
+            } else {
+                title.trim()
+            };
+            let _ = window.open_with_url_and_target(
+                &dfl_types::dim::fashion_url(&editor.payload(), title),
+                "_blank",
+            );
+        }
+    });
+
     // The browser's share sheet when it has one, else a menu of sites.
     let share = Callback::new(move |()| {
         save_open.set(false);
@@ -134,35 +154,42 @@ pub(super) fn StageBar(
         }
     });
 
-    let toggle_save = Callback::new(move |()| {
-        share_open.set(false);
-        save_open.update(|open| *open = !*open);
-    });
-    let share_shown = Signal::derive(move || has_link || signed_out.get());
-
-    // The phone's Actions menu runs the handlers of the buttons it stands
-    // for, after closing the other panels: there they all hang from the
-    // same corner.
+    // The panels at the right all hang from the same corner: one at a time.
     let close_panels = move || {
-        for panel in [new_open, wear_open, save_open, share_open] {
+        for panel in [wear_open, save_open, share_open] {
             panel.set(false);
         }
     };
-    // A button on phones too, beside the menu: one press away.
+    let toggle_save = Callback::new(move |()| {
+        let was_open = save_open.get_untracked();
+        close_panels();
+        save_open.set(!was_open);
+    });
+    let share_shown = Signal::derive(move || has_link || signed_out.get());
+
     let rolling = RwSignal::new(false);
+    // Filled once hydrated: the server knows nothing of it.
+    let history = RwSignal::new(Vec::new());
+    let history_open = RwSignal::new(false);
+    #[cfg(feature = "hydrate")]
+    Effect::new(move |_| history.set(super::history::stored()));
+    // New and the history hang from the same corner: one at a time.
+    Effect::new(move |_| {
+        if new_open.get() {
+            history_open.set(false);
+        }
+    });
+    Effect::new(move |_| {
+        if history_open.get() {
+            new_open.set(false);
+        }
+    });
     let random_look = Callback::new(move |()| {
         if super::random::start_rolling(rolling) {
-            super::random::random_look(editor);
+            super::random::random_look(editor, history);
         }
     });
     let actions = vec![
-        MenuAction::new(
-            "New",
-            Callback::new(move |()| {
-                close_panels();
-                new_open.set(true);
-            }),
-        ),
         MenuAction::new(
             "Share",
             Callback::new(move |()| {
@@ -172,10 +199,10 @@ pub(super) fn StageBar(
         )
         .when(share_shown),
         MenuAction::new(
-            "Save",
+            "Set in DIM",
             Callback::new(move |()| {
                 close_panels();
-                toggle_save.run(());
+                set_in_dim.run(());
             }),
         ),
         MenuAction::new(
@@ -186,6 +213,14 @@ pub(super) fn StageBar(
             }),
         )
         .when(Signal::derive(move || session.with(can_wear))),
+        MenuAction::new(
+            "Delete",
+            Callback::new(move |()| {
+                close_panels();
+                delete_open.set(true);
+            }),
+        )
+        .when(mine),
     ];
 
     // Opening the save popup puts the cursor in the name.
@@ -200,26 +235,18 @@ pub(super) fn StageBar(
     view! {
         <FloatingBar>
             <NewOutfit editor open=new_open/>
-            <BarActions phone=move || view! { <ActionMenu label="Actions" items=actions.clone()/> }>
-                <ActionButton disabled=rolling on_press=random_look>"Random look"</ActionButton>
+            <IconAction label="Random look" which=Icon::Dice on_press=random_look/>
+            <RandomHistory editor history open=history_open/>
+            <BarActions>
+                <ActionMenu label="Actions" items=actions/>
                 <WearInGame editor saved=saved.clone() open=wear_open/>
                 {saved
                     .clone()
                     .map(|code| {
-                        view! { <DeleteOutfit code name=shown_name/> }
+                        view! { <DeleteOutfit code name=shown_name open=delete_open mine/> }
                     })}
                 <Show when=move || share_shown.get()>
-                    <Dropdown
-                        open=share_open
-                        entry=true
-                        trigger=move || {
-                            view! {
-                                <ActionButton expanded=share_open on_press=share>
-                                    "Share"
-                                </ActionButton>
-                            }
-                        }
-                    >
+                    <BarPanel open=share_open>
                         {move || {
                             share_open
                                 .get()
@@ -243,11 +270,10 @@ pub(super) fn StageBar(
                                     }
                                 })
                         }}
-                    </Dropdown>
+                    </BarPanel>
                 </Show>
                 <Dropdown
                     open=save_open
-                    entry=true
                     trigger=move || {
                         view! {
                             <ActionButton
