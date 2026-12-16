@@ -16,3 +16,4 @@ __pycache__/
 /crates/server/README.md
 # Extracted from the game: shipped in the image, not published
 /game-assets/
+/extensions/dim/dist/

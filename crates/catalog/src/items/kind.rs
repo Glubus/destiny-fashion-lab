@@ -74,17 +74,22 @@ impl Slot {
         Self::ALL.into_iter().find(|slot| slot.as_str() == name)
     }
 
+    /// The inventory bucket of the slot's armor, its `inventory.bucketTypeHash`.
+    #[must_use]
+    pub const fn bucket(self) -> u32 {
+        match self {
+            Self::Helmet => 3_448_274_439,
+            Self::Arms => 3_551_918_588,
+            Self::Chest => 14_239_492,
+            Self::Legs => 20_886_954,
+            Self::ClassItem => 1_585_787_867,
+        }
+    }
+
     /// Slot of an armor piece, from `inventory.bucketTypeHash`.
     #[must_use]
-    pub const fn from_bucket(bucket: u32) -> Option<Self> {
-        match bucket {
-            3_448_274_439 => Some(Self::Helmet),
-            3_551_918_588 => Some(Self::Arms),
-            14_239_492 => Some(Self::Chest),
-            20_886_954 => Some(Self::Legs),
-            1_585_787_867 => Some(Self::ClassItem),
-            _ => None,
-        }
+    pub fn from_bucket(bucket: u32) -> Option<Self> {
+        Self::ALL.into_iter().find(|slot| slot.bucket() == bucket)
     }
 
     /// Slot of an ornament, from the last token of its plug category.

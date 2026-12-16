@@ -17,6 +17,8 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "snake_case")]
 pub enum ErrorCode {
     BungieUnavailable,
+    /// DIM's share links did not answer.
+    DimUnavailable,
     SignInUnavailable,
     OwnedUnavailable,
     RateLimited,
@@ -55,7 +57,7 @@ impl ErrorCode {
             Self::BundleTooLarge => 413,
             Self::InvalidOutfit | Self::OutfitLimit => 422,
             Self::RateLimited => 429,
-            Self::BungieUnavailable | Self::CdnUnavailable => 502,
+            Self::BungieUnavailable | Self::DimUnavailable | Self::CdnUnavailable => 502,
             Self::SignInUnavailable | Self::CdnCacheFull => 503,
             Self::InternalServerError | Self::Unknown => 500,
         }
@@ -106,8 +108,9 @@ impl ErrorBody {
 mod tests {
     use super::*;
 
-    const CODES: [(ErrorCode, &str, u16); 17] = [
+    const CODES: [(ErrorCode, &str, u16); 18] = [
         (ErrorCode::BungieUnavailable, "bungie_unavailable", 502),
+        (ErrorCode::DimUnavailable, "dim_unavailable", 502),
         (ErrorCode::SignInUnavailable, "sign_in_unavailable", 503),
         (ErrorCode::OwnedUnavailable, "owned_unavailable", 409),
         (ErrorCode::RateLimited, "rate_limited", 429),

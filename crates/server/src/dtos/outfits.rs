@@ -61,6 +61,17 @@ pub struct OutfitResponse {
     pub created_at: DateTimeWithTimeZone,
 }
 
+/// Where DIM opens an outfit's fashion.
+#[derive(Debug, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct DimLink {
+    /// DIM's loadout import page, holding a loadout with no items: for each armor slot, the ornament and shader the outfit puts there.
+    /// Applying it in DIM changes the look of the equipped armor, never the armor.
+    #[schema(
+        example = "https://app.destinyitemmanager.com/loadouts?loadout=%7B%22id%22%3A%22d2fl%22%7D"
+    )]
+    pub url: String,
+}
+
 /// An outfit in the gallery, without its payload.
 #[derive(Debug, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct OutfitSummary {

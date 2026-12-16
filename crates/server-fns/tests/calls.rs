@@ -98,6 +98,9 @@ impl Backend for Stand {
     async fn character_outfit(&self, _: &Parts, _: String) -> Result<Imported, FnError> {
         unimplemented!()
     }
+    async fn import_dim(&self, _: &Parts, _: String) -> Result<Imported, FnError> {
+        unimplemented!()
+    }
     async fn loadouts_overview(&self, _: &Parts) -> Result<Overview, FnError> {
         unimplemented!()
     }

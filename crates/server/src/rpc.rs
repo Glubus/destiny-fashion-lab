@@ -130,6 +130,10 @@ impl Backend for Rpc {
         Ok(services::account::character_outfit(&self.ctx, &self.caller(who), &id).await?)
     }
 
+    async fn import_dim(&self, _: &Parts, link: String) -> Result<Imported, FnError> {
+        Ok(services::dim::import(&self.ctx, &link).await?)
+    }
+
     async fn loadouts_overview(&self, who: &Parts) -> Result<Overview, FnError> {
         Ok(services::account::loadouts(&self.ctx, &self.caller(who)).await?)
     }

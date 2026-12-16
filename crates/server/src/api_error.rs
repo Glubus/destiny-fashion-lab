@@ -88,6 +88,17 @@ impl ApiError {
         }
     }
 
+    /// `dim.gg` did not answer as expected; `source` goes to the log.
+    pub fn dim_unavailable(source: impl StdError + Send + Sync + 'static) -> Self {
+        Self {
+            cause: Some(Box::new(source)),
+            ..Self::coded(
+                ErrorCode::DimUnavailable,
+                "dim.gg did not answer as expected",
+            )
+        }
+    }
+
     /// The outfit does not pass the checks: `errors` says why, by field.
     #[must_use]
     pub fn invalid_outfit(errors: BTreeMap<String, String>) -> Self {
@@ -275,6 +286,7 @@ impl From<wardrobe::Error> for ApiError {
                 Self::coded(ErrorCode::Conflict, "Resource already exists")
             }
             wardrobe::Error::Catalog(err) => err.into(),
+            wardrobe::Error::DimLink(err) => Self::bad_request(err.to_string()),
             err @ (wardrobe::Error::Db(_)
             | wardrobe::Error::Image(_)
             | wardrobe::Error::Payload(_)) => Self::internal(err),

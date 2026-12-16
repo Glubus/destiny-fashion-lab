@@ -14,7 +14,7 @@ pub use self::browser::{item, origin, save, wear_outfit};
 pub use self::{
     context::{PublicUrl, SessionHint},
     lines::Lines,
-    url::{encode_component, icon_url},
+    url::icon_url,
 };
 
 use crate::text::{Action, explain};
@@ -98,6 +98,16 @@ pub fn site_origin() -> Resource<String> {
             async move { origin }
         },
     )
+}
+
+/// The outfit of a pasted DIM loadout link, as an import.
+///
+/// # Errors
+/// A message for the user: what is wrong with the link, or DIM not answering.
+pub async fn import_dim(link: String) -> Result<Imported, String> {
+    server_fns::import_dim(link)
+        .await
+        .map_err(|error| explain(&error, Action::ImportDim))
 }
 
 /// Loadout number `index` of a character, as an import.

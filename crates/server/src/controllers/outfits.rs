@@ -15,7 +15,7 @@ use crate::{
     controllers::public,
     dtos::{
         common::Page,
-        outfits::{CreatedOutfit, OutfitResponse, OutfitSummary, PreviewWebp},
+        outfits::{CreatedOutfit, DimLink, OutfitResponse, OutfitSummary, PreviewWebp},
     },
     services::{self, Caller, session},
 };
@@ -144,6 +144,30 @@ pub(crate) async fn image(
     Ok(response)
 }
 
+/// Opens an outfit's fashion in DIM
+///
+/// The address of a fashion-only loadout for Destiny Item Manager: the ornament and shader of each armor slot, applied to whatever
+/// armor the player has equipped. A slot without an ornament or shader leaves that plug as it is. The weapon is not included: DIM
+/// applies such loadouts to armor only.
+#[utoipa::path(
+    get,
+    path = "/api/outfits/{code}/dim",
+    tag = "Outfits",
+    operation_id = "getOutfitDimLink",
+    params(("code" = String, Path, description = "The outfit's share code.", example = "AbCd1234")),
+    responses(
+        (status = 200, description = "The DIM address.", body = DimLink),
+        (status = 404, description = "Unknown code.", body = ErrorBody),
+    ),
+)]
+#[debug_handler]
+pub(crate) async fn dim(
+    State(ctx): State<AppContext>,
+    Path(code): Path<String>,
+) -> Result<Response, ApiError> {
+    Ok(Json(services::outfits::dim(&ctx, &code).await?).into_response())
+}
+
 /// Reads an outfit
 ///
 /// Listed or not: whoever has the code can read it. Outfits saved before
@@ -210,4 +234,5 @@ pub fn routes(ctx: &AppContext) -> Routes {
             get(show).layer(public::cors()).merge(delete(remove)),
         )
         .add("/{code}/image", get(image).layer(public::cors()))
+        .add("/{code}/dim", get(dim).layer(public::cors()))
 }

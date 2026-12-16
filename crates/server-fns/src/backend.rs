@@ -45,6 +45,7 @@ pub trait Backend: Send + Sync + 'static {
     async fn my_outfit_codes(&self, who: &Parts) -> Result<Vec<String>, FnError>;
     async fn me(&self, who: &Parts) -> Result<Me, FnError>;
     async fn character_outfit(&self, who: &Parts, id: String) -> Result<Imported, FnError>;
+    async fn import_dim(&self, who: &Parts, link: String) -> Result<Imported, FnError>;
     async fn loadouts_overview(&self, who: &Parts) -> Result<Overview, FnError>;
     async fn owned(&self, who: &Parts) -> Result<Inventory, FnError>;
 

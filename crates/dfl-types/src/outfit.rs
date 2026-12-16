@@ -17,6 +17,12 @@ pub enum Class {
 impl Class {
     pub const ALL: [Self; 3] = [Self::Titan, Self::Hunter, Self::Warlock];
 
+    /// Bungie's `DestinyClass` number, which DIM loadouts carry as `classType`.
+    #[must_use]
+    pub const fn destiny_class(self) -> u8 {
+        self as u8
+    }
+
     /// The class whose [`Self::as_str`] is `text`.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
@@ -144,6 +150,18 @@ impl Slot {
     #[must_use]
     pub fn index(self) -> usize {
         self as usize
+    }
+
+    /// The inventory bucket of the slot's armor.
+    #[must_use]
+    pub const fn bucket(self) -> u32 {
+        match self {
+            Self::Helmet => 3_448_274_439,
+            Self::Arms => 3_551_918_588,
+            Self::Chest => 14_239_492,
+            Self::Legs => 20_886_954,
+            Self::ClassItem => 1_585_787_867,
+        }
     }
 }
 

@@ -1,16 +1,3 @@
-/// Percent-encodes a query string value.
-pub fn encode_component(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for byte in text.bytes() {
-        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
-            out.push(char::from(byte));
-        } else {
-            out.push_str(&format!("%{byte:02X}"));
-        }
-    }
-    out
-}
-
 /// Full URL of a Bungie icon path.
 #[must_use]
 pub fn icon_url(icon: &str) -> String {

@@ -40,7 +40,7 @@ mod tests {
     use leptos::server_fn::axum::server_fn_paths;
 
     /// Every function, with the method it answers.
-    const FUNCTIONS: [(&str, &str); 17] = [
+    const FUNCTIONS: [(&str, &str); 18] = [
         ("GET", "catalog"),
         ("GET", "item"),
         ("GET", "gallery"),
@@ -58,6 +58,7 @@ mod tests {
         ("POST", "set_saved"),
         ("POST", "sign_out"),
         ("POST", "wear"),
+        ("POST", "import_dim"),
     ];
 
     /// The routes the registry holds, as `METHOD name` of those under the

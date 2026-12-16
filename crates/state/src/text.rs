@@ -25,6 +25,8 @@ pub enum Action {
     ReadOutfits,
     /// What Bungie says of a character or its loadouts.
     ReadBungie,
+    /// A loadout read from a DIM link.
+    ImportDim,
 }
 
 const SESSION_ENDED: &str = "Your Bungie session has ended: sign in again.";
@@ -46,6 +48,7 @@ enum Cause {
     Forbidden,
     BadRequest,
     BungieDown,
+    DimDown,
     Busy,
     SignInOff,
     Limited,
@@ -61,6 +64,7 @@ impl Cause {
             ErrorCode::Forbidden => Self::Forbidden,
             ErrorCode::BadRequest => Self::BadRequest,
             ErrorCode::BungieUnavailable => Self::BungieDown,
+            ErrorCode::DimUnavailable => Self::DimDown,
             ErrorCode::ApplyInProgress => Self::Busy,
             ErrorCode::SignInUnavailable => Self::SignInOff,
             ErrorCode::RateLimited => Self::Limited,
@@ -122,6 +126,15 @@ pub fn explain(error: &FnError, action: Action) -> String {
                 .clone()
                 .unwrap_or_else(|| format!("error {status}"));
         }
+        // The server says what is wrong with the link.
+        (ImportDim, BadRequest) => {
+            return body
+                .description
+                .clone()
+                .unwrap_or_else(|| "This is not a DIM loadout link.".to_owned());
+        }
+        (ImportDim, Missing) => "DIM has no loadout at this link.",
+        (_, DimDown) => "DIM did not answer, try again in a moment.",
         (_, Busy) => APPLY_RUNNING,
         (_, SignInOff) => SIGN_IN_OFF,
         (Delete, SignedOut)
@@ -143,6 +156,7 @@ pub fn explain(error: &FnError, action: Action) -> String {
         (ReadSaved, _) => return format!("Reading your saved outfits failed (error {status})."),
         (ReadOutfits, _) => return format!("Reading your outfits failed (error {status})."),
         (ReadBungie, _) => return format!("Reading it from Bungie failed (error {status})."),
+        (ImportDim, _) => return format!("Reading the DIM loadout failed (error {status})."),
     };
     text.to_owned()
 }

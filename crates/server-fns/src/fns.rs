@@ -135,6 +135,16 @@ pub async fn character_outfit(id: String) -> Result<Imported, FnError> {
     forward!(private character_outfit(id))
 }
 
+/// The outfit of the DIM loadout a pasted link leads to (a `dim.gg` share, or DIM's import page). A `POST` though it changes
+/// nothing: a DIM link holds the whole loadout and can outgrow what a query string may carry.
+///
+/// # Errors
+/// `BadRequest` with the reason for a link without a usable loadout, `NotFound` for an unknown share, `DimUnavailable`.
+#[server(prefix = "/rpc", input = Json)]
+pub async fn import_dim(link: String) -> Result<Imported, FnError> {
+    forward!(import_dim(link))
+}
+
 /// Every character of the signed-in account with what it wears and its
 /// in-game loadouts. Bungie withholding the loadouts is in the answer.
 ///

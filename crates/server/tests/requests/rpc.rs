@@ -711,7 +711,7 @@ async fn only_the_methods_of_the_functions_get_through() {
             response.status_code()
         );
     }
-    assert_eq!(posts, 5);
+    assert_eq!(posts, 6);
     assert_eq!(
         site.server.get("/api/me").await.json::<Value>()["signed_in"],
         true
@@ -747,7 +747,7 @@ async fn a_post_from_another_origin_is_refused_on_every_function() {
             "{path}"
         );
     }
-    assert_eq!(posts, 5);
+    assert_eq!(posts, 6);
 }
 
 #[tokio::test]

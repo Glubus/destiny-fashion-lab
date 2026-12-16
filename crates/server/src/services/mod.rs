@@ -7,6 +7,7 @@
 pub mod account;
 mod caller;
 pub mod catalog;
+pub mod dim;
 pub mod limits;
 pub mod outfits;
 pub mod saved;

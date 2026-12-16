@@ -37,6 +37,7 @@ use crate::{
         outfits::create,
         outfits::show,
         outfits::image,
+        outfits::dim,
         outfits::remove,
     ),
     tags(

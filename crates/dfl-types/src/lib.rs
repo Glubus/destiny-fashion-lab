@@ -4,6 +4,7 @@
 pub mod account;
 pub mod catalog;
 pub mod cdn;
+pub mod dim;
 pub mod error;
 pub mod gallery;
 pub mod glyphs;

@@ -1,7 +1,7 @@
 //! Links that post an outfit to social sites, for browsers without the Web
 //! Share API.
 
-use state::api::encode_component;
+use dfl_types::dim::encode_component;
 
 /// A destination of the share menu.
 #[derive(Debug, Clone, PartialEq, Eq)]

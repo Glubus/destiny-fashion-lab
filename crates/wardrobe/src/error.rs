@@ -154,6 +154,9 @@ pub enum Error {
     /// The outfit's payload does not serialise.
     #[error("the outfit's payload is not JSON")]
     Payload(#[from] serde_json::Error),
+    /// A DIM link that leads to no outfit, for a reason the visitor can act on.
+    #[error(transparent)]
+    DimLink(#[from] crate::dim_loadout::LinkError),
 }
 
 #[cfg(test)]

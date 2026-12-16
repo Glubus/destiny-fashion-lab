@@ -13,7 +13,7 @@ use crate::{
     client_ip::ClientIp,
     dtos::{
         common::Page,
-        outfits::{CreatedOutfit, OutfitResponse, OutfitSummary, shared_outfit},
+        outfits::{CreatedOutfit, DimLink, OutfitResponse, OutfitSummary, reread, shared_outfit},
     },
 };
 use accounts::sessions::{self, ModelExt as _};
@@ -42,6 +42,15 @@ pub async fn show(ctx: &AppContext, code: &str) -> Result<OutfitResponse, ApiErr
     let author = outfit.author(&ctx.db).await?;
     let saves = outfit.save_count(&ctx.db).await?;
     Ok(OutfitResponse::new(outfit, author, saves))
+}
+
+/// The DIM address that puts the fashion of the outfit `code` on the gear a player has equipped.
+pub async fn dim(ctx: &AppContext, code: &str) -> Result<DimLink, ApiError> {
+    let outfit = outfits::Model::find_by_code(&ctx.db, code).await?;
+    let payload: dfl_types::outfit::Payload = reread(&outfit.payload)?;
+    Ok(DimLink {
+        url: dfl_types::dim::fashion_url(&payload, &outfit.name),
+    })
 }
 
 /// The bytes of an outfit's preview image.

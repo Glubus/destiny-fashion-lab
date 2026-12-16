@@ -1,0 +1,37 @@
+/* LinkField */
+.gu-link-heading {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--pv-text-2);
+}
+
+.gu-link-field {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.gu-link-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--pv-border-strong);
+  border-radius: 999px;
+  background: var(--pv-bg);
+  color: var(--pv-text);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.gu-link-input:focus {
+  border-color: var(--pv-accent);
+}
+
+.gu-link-error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--pv-danger);
+}

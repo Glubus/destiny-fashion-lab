@@ -547,6 +547,7 @@ async fn the_openapi_document_lists_the_public_api() {
             ("/api/outfits", vec!["get", "post"]),
             ("/api/outfits/{code}", vec!["get"]),
             ("/api/outfits/{code}/image", vec!["get"]),
+            ("/api/outfits/{code}/dim", vec!["get"]),
         ] {
             let operations = paths
                 .get(path)
@@ -557,7 +558,7 @@ async fn the_openapi_document_lists_the_public_api() {
         }
         assert_eq!(
             paths.len(),
-            5,
+            6,
             "only the public API is documented: {paths:?}"
         );
 

@@ -41,6 +41,8 @@ dotenvy = "0.15.7"
 utoipa = "6"
 # Gear files, read for the shaders' dye tints.
 tgx = { path = "../tgx" }
+# dim.gg share pages, for the DIM import.
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 
 [[bin]]
 name = "server-cli"
