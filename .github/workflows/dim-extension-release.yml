@@ -1,0 +1,41 @@
+name: DIM extension release
+
+# Push a tag `dim-extension-v<version>` (the version of extensions/dim/manifest.json) to publish
+# the extension as a zip on GitHub Releases.
+on:
+  push:
+    tags: ['dim-extension-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The tag matches the manifest version
+        run: |
+          version=$(jq -r .version extensions/dim/manifest.json)
+          test "dim-extension-v$version" = "$GITHUB_REF_NAME"
+
+      - name: Package
+        run: sh extensions/dim/package.sh
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            extensions/dim/dist/d2fl-dim-chrome.zip \
+            --title "D2FL for DIM ${GITHUB_REF_NAME#dim-extension-v}" \
+            --notes "Browser extension for Chrome, Edge and Brave: look at Destiny Fashion Lab looks inside DIM, and set them on a loadout.
+
+          **Install by hand** (it is not on a store):
+          1. Download \`d2fl-dim-chrome.zip\` below and unzip it somewhere you will keep it (the browser reads the folder each time it starts).
+          2. Open \`chrome://extensions\` (\`edge://extensions\` on Edge), turn on **Developer mode**.
+          3. **Load unpacked**, choose the unzipped folder.
+          4. Open [DIM](https://app.destinyitemmanager.com): a **D2FL** button shows next to *Choose fashion* and on each saved loadout. DIM has to be in English.
+
+          To update, replace the folder's content with the new zip and press the reload arrow on the extension's card."
