@@ -168,13 +168,7 @@ pub fn fetch(origin: &str, query: &str) -> Vec<Entry> {
 #[must_use]
 pub fn fetch_page(origin: &str, query: &str) -> (Vec<Entry>, Option<(u64, u64)>) {
     let url = format!("{}/api/catalog?{query}", origin.trim_end_matches('/'));
-    let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-    else {
-        return (Vec::new(), None);
-    };
-    let Ok(text) = crate::store::net().text_blocking(&runtime, &url) else {
+    let Ok(text) = crate::store::block_on(crate::store::net().text(&url)) else {
         return (Vec::new(), None);
     };
     serde_json::from_str::<Page>(&text).map_or_else(

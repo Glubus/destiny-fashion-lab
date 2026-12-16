@@ -41,6 +41,7 @@ impl Shell {
     /// The drag ends: the release's full-resolution frame is owed.
     pub fn end_drag(&mut self) {
         self.dragging = false;
+        self.joint_drag = None;
         self.last_point = None;
         self.stage_dirty = true;
     }

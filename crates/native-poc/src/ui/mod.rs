@@ -59,9 +59,8 @@ pub struct Shell {
     /// The scene the stage shows, the camera on it, and the frame in hand.
     scene: Option<item::Scene>,
     camera: Option<Camera>,
-    /// The offscreen stages, one per size: the drag's half resolution and
-    /// the release's full one both stay warm.
-    stages: Vec<([u32; 2], StageView)>,
+    /// The offscreen stage: built with the first frame, then resized and handed each new scene.
+    stage_view: Option<StageView>,
     image: Option<Arc<RenderImage>>,
     /// The size the last stage frame rendered at: the drag's half size, or
     /// the release's full one.
@@ -151,7 +150,7 @@ impl Shell {
             net,
             scene: None,
             camera: None,
-            stages: Vec::new(),
+            stage_view: None,
             image: None,
             last_frame_size: [0, 0],
             stage_dirty: true,

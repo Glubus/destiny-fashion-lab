@@ -229,8 +229,7 @@ pub fn load_animation(
     clip: &str,
 ) -> Result<(Arc<Skeleton>, Arc<Clip>), Box<dyn Error>> {
     let origin = origin.trim_end_matches('/');
-    let rt = runtime()?;
-    rt.block_on(async move {
+    store::block_on(async move {
         let cdn = store::net().cdn(origin);
         let skeleton = cdn.skeleton().await?;
         let animation = cdn.animation(clip, &skeleton).await?;
@@ -253,8 +252,7 @@ pub fn load_weapon(
 ) -> Result<String, Box<dyn Error>> {
     let origin = origin.trim_end_matches('/');
     let started = Instant::now();
-    let rt = runtime()?;
-    let (name, icon, shader_icon, weapon, shader) = rt.block_on(async move {
+    let (name, icon, shader_icon, weapon, shader) = store::block_on(async move {
         let net = store::net();
         let (name, icon, item) =
             parse_item(&net.text(&format!("{origin}/api/items/{hash}")).await?)?;
@@ -338,12 +336,6 @@ pub fn load_weapon(
     Ok(name)
 }
 
-fn runtime() -> Result<tokio::runtime::Runtime, Box<dyn Error>> {
-    Ok(tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()?)
-}
-
 /// The API sends the catalog entry plus `name` and presentation fields; the
 /// catalog item is parsed from the same value (flattening breaks string map
 /// keys like `dye_slots`).
@@ -397,10 +389,9 @@ pub fn load(
     _audit: bool,
 ) -> Result<Scene, Box<dyn Error>> {
     let origin = origin.trim_end_matches('/');
-    let rt = runtime()?;
     let started = Instant::now();
 
-    let (armor, shader, animation) = rt.block_on(async move {
+    let (armor, shader, animation) = store::block_on(async move {
         let net = store::net();
         let mut armor = Vec::new();
         for slot in SLOTS {
@@ -422,7 +413,8 @@ pub fn load(
             None
         } else {
             Some(parse_item(
-                &net.text(&format!("{origin}/api/items/{shader_hash}")).await?,
+                &net.text(&format!("{origin}/api/items/{shader_hash}"))
+                    .await?,
             )?)
         };
         let cdn = net.cdn(origin);

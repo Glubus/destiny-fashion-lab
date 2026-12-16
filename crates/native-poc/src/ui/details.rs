@@ -24,28 +24,20 @@ impl Shell {
         let net = self.net.clone();
         let (sender, receiver) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
-            let runtime = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build();
-            let result = match runtime {
-                Ok(runtime) => runtime
-                    .block_on(net.text(&format!("{origin}/api/items/{hash}")))
-                    .map_err(|error| error.to_string())
-                    .and_then(|text| {
-                        serde_json::from_str::<DetailDocument>(&text)
-                            .map_err(|error| error.to_string())
-                    })
-                    .map(|document| panel::Detail {
-                        hash,
-                        name: document.name,
-                        kind: document.kind,
-                        slot: document.slot,
-                        season: document.season,
-                        source: document.source,
-                        owned: None,
-                    }),
-                Err(error) => Err(error.to_string()),
-            };
+            let result = crate::store::block_on(net.text(&format!("{origin}/api/items/{hash}")))
+                .map_err(|error| error.to_string())
+                .and_then(|text| {
+                    serde_json::from_str::<DetailDocument>(&text).map_err(|error| error.to_string())
+                })
+                .map(|document| panel::Detail {
+                    hash,
+                    name: document.name,
+                    kind: document.kind,
+                    slot: document.slot,
+                    season: document.season,
+                    source: document.source,
+                    owned: None,
+                });
             let _ = sender.send(result);
         });
         self.detail_loading = Some((receiver, hash));

@@ -739,11 +739,19 @@ impl Renderer {
         }
     }
 
-    /// The viewport changed: the occlusion targets are the target's size.
+    /// The viewport changed: the occlusion targets are the target's size, and both bindings that read them follow.
     pub fn resize(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, size: [u32; 2]) {
         if self.ssao_on {
             self.ssao.resize(device, queue, size);
         }
+        *self.game_frame.borrow_mut() = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("game frame"),
+            layout: &self.game.group1,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::TextureView(self.ssao.occlusion()),
+            }],
+        });
         self.shared = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("frame"),
             layout: &self.shared_layout,
@@ -852,6 +860,11 @@ impl Renderer {
             ),
             self.view("iridescence", lookup, WHITE, false),
         ]
+    }
+
+    /// Drops the uploaded images. Required before uploading another scene: the cache is keyed by the images' addresses, which a new scene may reuse.
+    pub fn forget_textures(&mut self) {
+        self.views.get_mut().clear();
     }
 
     pub fn upload(&mut self, scene: &Scene) -> GpuScene {
@@ -1974,8 +1987,77 @@ fn frame(
     timed: bool,
     map: Map,
 ) -> Result<(Vec<u8>, Option<LayerRanges>), Box<dyn Error>> {
-    let format = wgpu::TextureFormat::Rgba8UnormSrgb;
-    let depth = depth_view(&renderer.device, width, height);
+    let targets = Targets::new(&renderer.device, [width, height]);
+    frame_into(renderer, scene, camera, &targets, time, only, timed, map)
+}
+
+/// The colour and depth a frame draws into and the buffer it is read back through, kept by a view that draws the same size again.
+struct Targets {
+    size: [u32; 2],
+    color: wgpu::Texture,
+    color_view: wgpu::TextureView,
+    depth: wgpu::TextureView,
+    output: wgpu::Buffer,
+    /// Bytes per readback row, padded to the copy alignment.
+    padded: u32,
+}
+
+impl Targets {
+    fn new(device: &wgpu::Device, size: [u32; 2]) -> Self {
+        let [width, height] = size;
+        let color = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("snapshot"),
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let color_view = color.create_view(&wgpu::TextureViewDescriptor::default());
+        let padded = (width * 4).div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
+            * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+        let output = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("snapshot readback"),
+            size: u64::from(padded * height),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        Self {
+            size,
+            color,
+            color_view,
+            depth: depth_view(device, width, height),
+            output,
+            padded,
+        }
+    }
+}
+
+/// `frame` into `targets`, which are reused as they are.
+fn frame_into(
+    renderer: &Renderer,
+    scene: &GpuScene,
+    camera: &Camera,
+    targets: &Targets,
+    time: f32,
+    only: Option<usize>,
+    timed: bool,
+    map: Map,
+) -> Result<(Vec<u8>, Option<LayerRanges>), Box<dyn Error>> {
+    let [width, height] = targets.size;
+    let (color, color_view, depth, output, padded) = (
+        &targets.color,
+        &targets.color_view,
+        &targets.depth,
+        &targets.output,
+        targets.padded,
+    );
     let queries = (timed && renderer.timestamps).then(|| {
         renderer.device.create_query_set(&wgpu::QuerySetDescriptor {
             label: Some("frame"),
@@ -1983,21 +2065,6 @@ fn frame(
             count: 4,
         })
     });
-    let color = renderer.device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("snapshot"),
-        size: wgpu::Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-        view_formats: &[],
-    });
-    let color_view = color.create_view(&wgpu::TextureViewDescriptor::default());
     let mut encoder = renderer
         .device
         .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -2007,8 +2074,8 @@ fn frame(
         if map == Map::Ids {
             renderer.id_map(
                 &mut encoder,
-                &color_view,
-                &depth,
+                color_view,
+                depth,
                 [width, height],
                 scene,
                 camera,
@@ -2017,8 +2084,8 @@ fn frame(
         } else {
             renderer.normal_map(
                 &mut encoder,
-                &color_view,
-                &depth,
+                color_view,
+                depth,
                 [width, height],
                 scene,
                 camera,
@@ -2028,8 +2095,8 @@ fn frame(
     } else {
         renderer.render(
             &mut encoder,
-            &color_view,
-            &depth,
+            color_view,
+            depth,
             [width, height],
             scene,
             camera,
@@ -2043,23 +2110,15 @@ fn frame(
         encoder.write_timestamp(queries, 3);
     }
     let unpadded = width * 4;
-    let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
-    let padded = unpadded.div_ceil(align) * align;
-    let output = renderer.device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("snapshot readback"),
-        size: u64::from(padded * height),
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
     encoder.copy_texture_to_buffer(
         wgpu::TexelCopyTextureInfo {
-            texture: &color,
+            texture: color,
             mip_level: 0,
             origin: wgpu::Origin3d::ZERO,
             aspect: wgpu::TextureAspect::All,
         },
         wgpu::TexelCopyBufferInfo {
-            buffer: &output,
+            buffer: output,
             layout: wgpu::TexelCopyBufferLayout {
                 offset: 0,
                 bytes_per_row: Some(padded),
@@ -2192,38 +2251,55 @@ pub fn adapter() -> String {
         .unwrap_or_else(|| "not initialised".to_owned())
 }
 
+/// The shell's stage: one device for the whole run, the scene on it, and the targets of the last size drawn.
 pub struct StageView {
     renderer: Renderer,
     scene: GpuScene,
-    size: [u32; 2],
+    targets: Targets,
 }
 
 impl StageView {
     /// The scene on a fresh device at `size`.
     ///
     /// # Errors
-    /// No adapter, device or surface configuration.
+    /// No adapter or device.
     pub fn new(scene: &Scene, size: [u32; 2]) -> Result<Self, Box<dyn Error>> {
         let (renderer, gpu_scene) = open(scene, true, true, true, size)?;
+        let targets = Targets::new(&renderer.device, size);
         Ok(Self {
             renderer,
             scene: gpu_scene,
-            size,
+            targets,
         })
+    }
+
+    /// Puts `scene` on the device in place of the current one.
+    pub fn replace(&mut self, scene: &Scene) {
+        self.renderer.forget_textures();
+        self.scene = self.renderer.upload(scene);
+    }
+
+    /// Draws at `size` from now on; the same size keeps the targets.
+    pub fn resize(&mut self, size: [u32; 2]) {
+        if self.targets.size == size {
+            return;
+        }
+        let Renderer { device, queue, .. } = &self.renderer;
+        let (device, queue) = (device.clone(), queue.clone());
+        self.renderer.resize(&device, &queue, size);
+        self.targets = Targets::new(&device, size);
     }
 
     /// Renders one frame and returns its pixels, RGBA, row-major.
     ///
     /// # Errors
-    /// The GPU frame could not be drawn or read back.
+    /// The GPU frame could not be read back.
     pub fn read(&mut self, camera: &Camera, time: f32) -> Result<Vec<u8>, Box<dyn Error>> {
-        let [width, height] = self.size;
-        let (pixels, _) = frame(
+        let (pixels, _) = frame_into(
             &self.renderer,
             &self.scene,
             camera,
-            width,
-            height,
+            &self.targets,
             time,
             None,
             false,

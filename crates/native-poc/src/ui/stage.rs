@@ -11,6 +11,13 @@ use glubus_ui::gpui::tokens::{self, px};
 use glubus_ui::gpui::{ActionButton, ActionKind, Segmented};
 
 impl Shell {
+    fn release_drag(&mut self, cx: &mut Context<Self>) {
+        if self.dragging {
+            self.end_drag();
+            cx.notify();
+        }
+    }
+
     /// The stage: the canvas, the floating bar and the status line.
     pub(super) fn stage(
         &self,
@@ -51,18 +58,19 @@ impl Shell {
             )
             .on_mouse_up(
                 MouseButton::Left,
-                cx.listener(|this, _event: &gpui::MouseUpEvent, _window, cx| {
-                    this.dragging = false;
-                    this.joint_drag = None;
-                    this.last_point = None;
-                    // The drag rendered at half resolution: the release
-                    // refines it at the stage's own size.
-                    this.stage_dirty = true;
-                    cx.notify();
-                }),
+                cx.listener(|this, _event: &gpui::MouseUpEvent, _window, cx| this.release_drag(cx)),
+            )
+            // A release over the rail, a menu or outside the window ends the drag too.
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(|this, _event: &gpui::MouseUpEvent, _window, cx| this.release_drag(cx)),
             )
             .on_mouse_move(
                 cx.listener(|this, event: &gpui::MouseMoveEvent, _window, cx| {
+                    // Released outside the window: no up event ever came.
+                    if this.dragging && event.pressed_button != Some(MouseButton::Left) {
+                        this.release_drag(cx);
+                    }
                     if this.dragging {
                         if let Some(last) = this.last_point {
                             let dx: f32 = (event.position.x - last.x).into();

@@ -10,8 +10,8 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{LazyLock, OnceLock};
 
 use viewer::DownloadStore;
 
@@ -355,19 +355,6 @@ impl Net {
         Ok(String::from_utf8(self.bytes(url).await?)?)
     }
 
-    /// A URL's text, fetched on `runtime` from a synchronous caller.
-    ///
-    /// # Errors
-    /// The runtime could not start, or the download failed.
-    pub fn text_blocking(
-        &self,
-        runtime: &tokio::runtime::Runtime,
-        url: &str,
-    ) -> Result<String, Box<dyn std::error::Error>> {
-        let bytes = runtime.block_on(self.bytes(url))?;
-        Ok(String::from_utf8(bytes)?)
-    }
-
     /// Downloads `url` into the store unless it is there already, for the
     /// icons the UI draws by path. Returns the path, or `None` once an
     /// offline store lacks it.
@@ -379,15 +366,7 @@ impl Net {
         if self.store.offline() {
             return None;
         }
-        let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-        else {
-            return None;
-        };
-        if runtime.block_on(self.bytes(url)).is_err() {
-            return None;
-        }
+        block_on(self.bytes(url)).ok()?;
         Some(path)
     }
 }
@@ -395,6 +374,26 @@ impl Net {
 /// The shell's one store, opened from the command line before anything
 /// loads; every fetch and every icon goes through it.
 static NET: OnceLock<Arc<Net>> = OnceLock::new();
+
+/// The process's one async runtime. A client keeps its pooled connections on
+/// the runtime that opened them, so a runtime per call left the next request
+/// on a dead connection, failing at once.
+static RUNTIME: LazyLock<tokio::runtime::Runtime> = LazyLock::new(|| {
+    tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .thread_name("net")
+        .enable_all()
+        .build()
+        .expect("the network runtime starts")
+});
+
+/// Runs `future` to completion on the shared runtime, from any thread that is not one of its own.
+///
+/// # Panics
+/// The runtime cannot start (no thread or I/O driver for the process).
+pub fn block_on<F: Future>(future: F) -> F::Output {
+    RUNTIME.block_on(future)
+}
 
 /// Opens the process's store. Called once, from `main`.
 pub fn init(net: Arc<Net>) {

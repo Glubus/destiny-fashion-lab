@@ -202,11 +202,7 @@ impl Shell {
             Err(error) => return Some(format!("reload failed: {error}")),
         };
         let name = scene.name.clone();
-        self.camera = Some(Camera::framing(scene.min, scene.max));
-        self.scene = Some(scene);
-        self.stages.clear();
-        self.image = None;
-        self.stage_dirty = true;
+        self.install(scene);
         Some(format!(
             "{name} in {:.1} s (blocking)",
             started.elapsed().as_secs_f32()
@@ -221,8 +217,10 @@ impl Shell {
         if self.clip.is_some() {
             scene.clip.clone_from(&self.clip);
         }
+        if let Some(stage) = &mut self.stage_view {
+            stage.replace(&scene);
+        }
         self.scene = Some(scene);
-        self.stages.clear();
         self.image = None;
         self.stage_dirty = true;
     }
@@ -303,21 +301,20 @@ impl Shell {
         self.image.clone()
     }
 
-    /// The stage at `size`, from the cache; a new size builds one and the
-    /// oldest of the three goes.
+    /// The stage drawing at `size`: built once, with the first scene, then resized.
     pub(super) fn stage_for(&mut self, size: [u32; 2]) -> Option<&mut StageView> {
-        if let Some(at) = self.stages.iter().position(|(known, _)| *known == size) {
-            let entry = self.stages.remove(at);
-            self.stages.push(entry);
-            return self.stages.last_mut().map(|(_, stage)| stage);
+        if self.last_frame_size != size {
+            self.stage_dirty = true;
         }
-        let stage = StageView::new(self.scene.as_ref()?, size).ok()?;
-        if self.stages.len() >= 3 {
-            self.stages.remove(0);
+        if self.stage_view.is_none() {
+            let scene = self.scene.as_ref()?;
+            self.stage_view = StageView::new(scene, size)
+                .inspect_err(|error| detail!("ui: no stage device: {error}"))
+                .ok();
         }
-        self.stages.push((size, stage));
-        self.stage_dirty = true;
-        self.stages.last_mut().map(|(_, stage)| stage)
+        let stage = self.stage_view.as_mut()?;
+        stage.resize(size);
+        Some(stage)
     }
 
     /// Whether a stage render is owed, and clears it: the bridge's counter.

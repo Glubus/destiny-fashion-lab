@@ -101,7 +101,7 @@ impl Shell {
         if let Some(scene) = &mut self.scene {
             scene.pose.clone_from(&self.pose);
         }
-        for (_, stage) in &mut self.stages {
+        if let Some(stage) = &mut self.stage_view {
             stage.set_pose(self.pose.clone());
         }
         self.rebuild_joints();
@@ -143,7 +143,7 @@ impl Shell {
             scene.pose.clone_from(&self.pose);
             scene.clip = None;
         }
-        for (_, stage) in &mut self.stages {
+        if let Some(stage) = &mut self.stage_view {
             stage.set_pose(self.pose.clone());
             stage.set_clip(None);
         }
@@ -163,7 +163,7 @@ impl Shell {
         if let Some(scene) = &mut self.scene {
             scene.pose = None;
         }
-        for (_, stage) in &mut self.stages {
+        if let Some(stage) = &mut self.stage_view {
             stage.set_pose(None);
         }
         self.stage_dirty = true;
@@ -227,7 +227,7 @@ impl Shell {
                     scene.clip = Some(clip.clone());
                     scene.pose = None;
                 }
-                for (_, stage) in &mut self.stages {
+                if let Some(stage) = &mut self.stage_view {
                     stage.set_skeleton(Some(skeleton.clone()));
                     stage.set_clip(Some(clip.clone()));
                 }

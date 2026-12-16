@@ -151,12 +151,8 @@ struct Manifest {
 /// Fetches the manifest; `None` offline, when nothing is stored, or when the
 /// route answered 404 (nothing imported yet).
 fn manifest(origin: &str) -> Option<Manifest> {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .ok()?;
     let url = format!("{}/api/manifest", origin.trim_end_matches('/'));
-    let text = crate::store::net().text_blocking(&runtime, &url).ok()?;
+    let text = crate::store::block_on(crate::store::net().text(&url)).ok()?;
     serde_json::from_str(&text).ok()
 }
 

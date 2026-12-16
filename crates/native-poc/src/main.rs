@@ -1094,7 +1094,7 @@ fn selftest(args: &Args) -> Result<(), Box<dyn Error>> {
             hash
         })
     });
-    // The same outfit again: a cache hit.
+    // The same outfit again: a cache hit. The hit now puts the scene on the stage's device (its textures), which the miss also pays.
     let hit_started = std::time::Instant::now();
     let status = cached_shell.reload_current();
     let hit_ms = hit_started.elapsed().as_secs_f64() * 1e3;
@@ -1114,7 +1114,7 @@ fn selftest(args: &Args) -> Result<(), Box<dyn Error>> {
         status
             .as_deref()
             .is_some_and(|text| text.starts_with("cached"))
-            && hit_ms < 50.0
+            && hit_ms < miss_ms
             && image_first.is_some()
             && image_first == image_second,
         &format!(

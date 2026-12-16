@@ -495,15 +495,6 @@ impl Settings {
         let writer = progress.clone();
         let stop = cancel.clone();
         let thread = std::thread::spawn(move || {
-            let runtime = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build();
-            let Ok(runtime) = runtime else {
-                if let Ok(mut p) = writer.lock() {
-                    p.phase = Phase::Failed;
-                }
-                return;
-            };
             let cdn = net.cdn(&origin);
             let origin = origin.trim_end_matches('/');
             for hash in hashes {
@@ -515,7 +506,7 @@ impl Settings {
                 }
                 let url = format!("{origin}/api/items/{hash}");
                 let fresh = !net.store.has(&url);
-                let document = runtime.block_on(net.text(&url));
+                let document = crate::store::block_on(net.text(&url));
                 let document = match document {
                     Ok(document) => document,
                     Err(error) => {
@@ -538,7 +529,7 @@ impl Settings {
                         continue;
                     }
                 };
-                let prefetch = runtime.block_on(cdn.prefetch(&item, Body::Male));
+                let prefetch = crate::store::block_on(cdn.prefetch(&item, Body::Male));
                 let mut added = if fresh { document.len() as u64 } else { 0 };
                 let (files, skipped) = match prefetch {
                     Ok(prefetch) => {
