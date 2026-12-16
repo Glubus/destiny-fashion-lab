@@ -347,6 +347,9 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
     let page = RwSignal::new(1u64);
     // A step onto a page the grid has not read yet: where its entry sits.
     let stepping = RwSignal::new(None::<(u64, usize)>);
+    // The last page read. Kept while the next is read, but not across a change
+    // of tab or filter: its tiles would be of the wrong kind.
+    let last = RwSignal::new(None::<dfl_types::catalog::CatalogPage>);
     let owned: Owned = expect_context();
     let only_owned = RwSignal::new(false);
     // "Owned only" asks the server for what the account owns. If it cannot
@@ -366,6 +369,7 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
         colors.track();
         page.set(1);
         stepping.set(None);
+        last.set(None);
     });
     // "Owned only" is offered while the account can say what it owns.
     let can_own = move || owned.ready() && !refused.get();
@@ -563,8 +567,15 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
         });
     }
 
+    // The page shown stays on screen while the next one is read, instead of
+    // the list emptying and refilling at each arrow or page step.
+    Effect::new(move |_| {
+        if let Some(Ok(found)) = results.get() {
+            last.set(Some(found));
+        }
+    });
     let list = move || {
-        results.get().map(|result| match result {
+        results.get().or_else(|| last.get().map(Ok)).map(|result| match result {
             Err(error) => view! { <PageNote kind=NoteKind::Alert>{error}</PageNote> }.into_any(),
             Ok(found) => {
                 let pick = move |hash: Option<u32>| {

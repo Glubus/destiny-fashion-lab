@@ -100,7 +100,9 @@ pub async fn save(
 /// Puts the ornaments and shaders of `payload` on the gear a character of
 /// the signed-in account wears now, handing each line the server sends to
 /// `on_event` as it comes: the plan, each change, the end. `code` is the
-/// shared outfit it comes from, which counts the wear.
+/// shared outfit it comes from, which counts the wear. With `loadout` (the
+/// slot, from 0) the gear is the one of that in-game loadout, and the
+/// result is saved back into it.
 ///
 /// # Errors
 /// A message for the user: signed out, unknown character, an outfit of
@@ -110,10 +112,16 @@ pub async fn wear_outfit(
     id: &str,
     payload: &Payload,
     code: Option<&str>,
+    loadout: Option<usize>,
     mut on_event: impl FnMut(Event),
 ) -> Result<(), String> {
     let cut = || explain(&FnError::Cut, Action::Wear);
-    let answer = server_fns::wear(id.to_owned(), payload.clone(), code.map(str::to_owned))
+    let answer = server_fns::wear(
+        id.to_owned(),
+        payload.clone(),
+        code.map(str::to_owned),
+        loadout,
+    )
         .await
         .map_err(|error| explain(&error, Action::Wear))?;
     let mut chunks = std::pin::pin!(answer.into_inner());

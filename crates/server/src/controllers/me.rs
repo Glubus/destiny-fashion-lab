@@ -84,7 +84,29 @@ async fn wear(
     Path(character_id): Path<String>,
     ApiJson(request): ApiJson<WearRequest>,
 ) -> Result<Response, ApiError> {
-    let received = services::wear::start(&ctx, &caller, character_id, request).await?;
+    let received = services::wear::start(&ctx, &caller, character_id, request, None).await?;
+    wear_response(received)
+}
+
+/// `wear`, on an in-game loadout: the slot (from 0) is equipped, the outfit
+/// is put on the gear it holds, and the result is saved back into the slot
+/// with the name, icon and color it has. Told like `wear`; the end's
+/// `loadout_not_saved` says the gear changed but the slot did not.
+#[debug_handler]
+async fn wear_loadout(
+    State(ctx): State<AppContext>,
+    caller: Caller,
+    Path((character_id, index)): Path<(String, usize)>,
+    ApiJson(request): ApiJson<WearRequest>,
+) -> Result<Response, ApiError> {
+    let received =
+        services::wear::start(&ctx, &caller, character_id, request, Some(index)).await?;
+    wear_response(received)
+}
+
+fn wear_response(
+    received: tokio::sync::mpsc::UnboundedReceiver<dfl_types::wear::Event>,
+) -> Result<Response, ApiError> {
     let lines = services::wear::events(received).map(|event| {
         let mut line = serde_json::to_vec(&event)?;
         line.push(b'\n');
@@ -108,4 +130,8 @@ pub fn routes() -> Routes {
         .add("/owned", get(owned))
         .add("/characters/{character_id}/outfit", get(outfit))
         .add("/characters/{character_id}/apply", post(wear))
+        .add(
+            "/characters/{character_id}/loadouts/{index}/apply",
+            post(wear_loadout),
+        )
 }

@@ -13,6 +13,9 @@ pub enum Status {
     NeedsMoveEquipScope,
     /// The character is in an activity.
     CharacterBusy,
+    /// A run on an in-game loadout: the gear was changed, but Bungie did not
+    /// save it back into the loadout slot.
+    LoadoutNotSaved,
 }
 
 /// Where one ornament or shader stands.

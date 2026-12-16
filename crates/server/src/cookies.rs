@@ -14,6 +14,8 @@ use axum::http::{HeaderMap, header::COOKIE};
 pub const SESSION_COOKIE: &str = "dfl_session";
 /// Cookie holding the `state` of the sign-in in progress (base name).
 pub const STATE_COOKIE: &str = "dfl_oauth_state";
+/// Cookie holding where the sign-in in progress goes back to (base name).
+pub const NEXT_COOKIE: &str = "dfl_oauth_next";
 /// Where the cookies are sent. `/` is what the `__Host-` prefix demands.
 const COOKIE_PATH: &str = "/";
 /// Marks a cookie only the host itself can set: no `Domain`, `Path=/`,

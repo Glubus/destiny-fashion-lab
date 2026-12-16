@@ -110,7 +110,10 @@ pub async fn import_dim(link: String) -> Result<Imported, String> {
         .map_err(|error| explain(&error, Action::ImportDim))
 }
 
-/// Loadout number `index` of a character, as an import.
+/// For `read_loadout`, in place of a character's id: the character, the most recently played one first, that has a loadout in the slot.
+pub const ANY_CHARACTER: &str = "any";
+
+/// Loadout number `index` of a character (of [`ANY_CHARACTER`]), as an import.
 ///
 /// # Errors
 /// A message for the user: signed out, Bungie down, the loadout gone.
@@ -124,7 +127,10 @@ pub async fn read_loadout(id: &str, index: usize) -> Result<Imported, String> {
     found
         .characters
         .into_iter()
-        .find(|owner| owner.character.id == id)
+        .find(|owner| {
+            (id == ANY_CHARACTER || owner.character.id == id)
+                && owner.loadouts.iter().any(|loadout| loadout.index == index)
+        })
         .and_then(|owner| {
             owner
                 .loadouts

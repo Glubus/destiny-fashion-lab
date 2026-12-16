@@ -116,6 +116,17 @@ impl Profile {
             .collect())
     }
 
+    /// The loadout slot `index` of the character, saved or not.
+    ///
+    /// # Errors
+    /// [`Withheld`] when component 206 is.
+    pub fn loadout(&self, character_id: &str, index: usize) -> Result<Option<&Loadout>, Withheld> {
+        let loadouts = Component::read(self.character_loadouts.as_ref())?;
+        Ok(loadouts
+            .get(character_id)
+            .and_then(|c| c.loadouts.get(index)))
+    }
+
     /// The item of an instance id among what the character wears, carries,
     /// and the vault.
     #[must_use]

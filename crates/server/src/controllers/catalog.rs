@@ -1,3 +1,4 @@
+use axum::http::StatusCode;
 use loco_rs::prelude::*;
 
 use crate::{
@@ -8,6 +9,45 @@ use crate::{
 };
 use catalog::items;
 use dfl_types::{catalog::ItemResponse, error::ErrorBody};
+
+/// The newest imported manifest: its version and what it brought.
+#[derive(serde::Serialize, utoipa::ToSchema)]
+pub(crate) struct ManifestResponse {
+    /// The manifest's version string, as the import recorded it.
+    pub version: String,
+    pub armor: i64,
+    pub ornaments: i64,
+    pub shaders: i64,
+}
+
+/// Reads the newest imported manifest
+///
+/// The client-side snapshot and the shell's `Check for updates` compare their
+/// own version with this one; with nothing imported yet the route answers
+/// `404` with an empty body.
+#[utoipa::path(
+    get,
+    path = "/api/manifest",
+    tag = "Catalog",
+    operation_id = "getManifest",
+    responses(
+        (status = 200, description = "The newest imported manifest's version and counts.", body = ManifestResponse),
+        (status = 404, description = "No manifest has been imported yet."),
+    ),
+)]
+#[debug_handler]
+pub(crate) async fn manifest(State(ctx): State<AppContext>) -> Result<Response, ApiError> {
+    let Some(import) = queries::manifest_imports::latest(&ctx.db).await? else {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    };
+    Ok(Json(ManifestResponse {
+        version: import.version,
+        armor: import.armor,
+        ornaments: import.ornaments,
+        shaders: import.shaders,
+    })
+    .into_response())
+}
 
 /// Lists the catalog
 ///
@@ -74,4 +114,5 @@ pub fn routes() -> Routes {
         .prefix("/api")
         .add("/catalog", get(list).layer(public::cors()))
         .add("/items/{hash}", get(show).layer(public::cors()))
+        .add("/manifest", get(manifest).layer(public::cors()))
 }

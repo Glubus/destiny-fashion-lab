@@ -15,7 +15,7 @@ pub use self::{
     error::Error,
     routes::{
         Character, DefinitionInventory, DefinitionSockets, DestinyMembership, Holdings, Item,
-        ItemDefinition, Loadout, LoadoutItem, Memberships, NO_PLUG, Profile, Socket, SocketEntry,
-        Tokens, Withheld,
+        ItemDefinition, Loadout, LoadoutIdentifiers, LoadoutItem, Memberships, NO_PLUG, Profile,
+        Socket, SocketEntry, Tokens, Withheld,
     },
 };

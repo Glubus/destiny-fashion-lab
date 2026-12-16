@@ -169,12 +169,14 @@ impl Backend for Rpc {
         id: String,
         payload: Payload,
         code: Option<String>,
+        loadout: Option<usize>,
     ) -> Result<BoxStream<'static, Result<Event, FnError>>, FnError> {
         let request = WearRequest {
             payload: reread_input(&payload)?,
             code,
         };
-        let received = services::wear::start(&self.ctx, &self.caller(who), id, request).await?;
+        let received =
+            services::wear::start(&self.ctx, &self.caller(who), id, request, loadout).await?;
         Ok(services::wear::events(received).map(Ok).boxed())
     }
 }

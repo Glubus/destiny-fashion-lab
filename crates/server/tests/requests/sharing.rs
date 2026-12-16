@@ -544,6 +544,7 @@ async fn the_openapi_document_lists_the_public_api() {
         for (path, methods) in [
             ("/api/catalog", vec!["get"]),
             ("/api/items/{hash}", vec!["get"]),
+            ("/api/manifest", vec!["get"]),
             ("/api/outfits", vec!["get", "post"]),
             ("/api/outfits/{code}", vec!["get"]),
             ("/api/outfits/{code}/image", vec!["get"]),

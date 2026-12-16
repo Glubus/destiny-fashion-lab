@@ -8595,6 +8595,7 @@ dependencies = [
  "leptos_axum",
  "loco-rs",
  "migration",
+ "queries",
  "reqwest",
  "sea-orm",
  "serde",

@@ -29,6 +29,7 @@ cdn.workspace = true
 dfl-types = { workspace = true, features = ["openapi"] }
 bungie.workspace = true
 entities.workspace = true
+queries.workspace = true
 base64 = "0.22"
 app = { path = "../app", features = ["ssr"] }
 server-fns = { path = "../server-fns", features = ["ssr"] }

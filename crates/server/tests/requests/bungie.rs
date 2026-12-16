@@ -6,7 +6,7 @@ use std::{
     net::SocketAddr,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, AtomicI64, AtomicU16, Ordering},
+        atomic::{AtomicBool, AtomicI32, AtomicI64, AtomicU16, Ordering},
     },
     time::Duration,
 };
@@ -91,6 +91,10 @@ pub(super) struct Fake {
     pub(super) owned_extras: AtomicBool,
     /// Asking for the collectibles (800) fails with a 500.
     pub(super) collectibles_fail: AtomicBool,
+    /// When not 0, `EquipLoadout` refuses with this error code.
+    pub(super) equip_refusal: AtomicI32,
+    /// `SnapshotLoadout` refuses.
+    pub(super) snapshot_fails: AtomicBool,
 }
 
 impl Fake {
@@ -198,6 +202,47 @@ fn failure(code: i32, status: &str, throttle_seconds: u32) -> Json<Value> {
 const DEFAULT_SHADER: u32 = 4_248_210_736;
 const DEFAULT_ORNAMENT: u32 = 702_981_643;
 const HELMET_SHADER_PLUG_SET: u32 = 900;
+
+/// `EquipLoadout`: records the call, then answers as scripted.
+async fn equip_loadout(
+    State(fake): State<Arc<Fake>>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, StatusCode> {
+    let token = authorized(&headers)?;
+    fake.record(format!(
+        "equip {token} {} {} {}",
+        body["characterId"].as_str().unwrap_or("?"),
+        body["membershipType"],
+        body["loadoutIndex"],
+    ));
+    match fake.equip_refusal.load(Ordering::SeqCst) {
+        0 => Ok(envelope(&json!(1))),
+        code => Ok(failure(code, "Refused", 0)),
+    }
+}
+
+/// `SnapshotLoadout`: records the call, then answers as scripted.
+async fn snapshot_loadout(
+    State(fake): State<Arc<Fake>>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, StatusCode> {
+    let token = authorized(&headers)?;
+    fake.record(format!(
+        "snapshot {token} {} {} {} color{} icon{} name{}",
+        body["characterId"].as_str().unwrap_or("?"),
+        body["membershipType"],
+        body["loadoutIndex"],
+        body["colorHash"],
+        body["iconHash"],
+        body["nameHash"],
+    ));
+    if fake.snapshot_fails.load(Ordering::SeqCst) {
+        return Ok(failure(1672, "Refused", 0));
+    }
+    Ok(envelope(&json!(1)))
+}
 
 /// The item definitions the apply tests rely on: sockets as Bungie lists
 /// them (see the instance sockets in `profile`).
@@ -482,6 +527,8 @@ pub(super) async fn site(configured: bool) -> Site {
         helmet_shader_locked: AtomicBool::new(false),
         owned_extras: AtomicBool::new(false),
         collectibles_fail: AtomicBool::new(false),
+        equip_refusal: AtomicI32::new(0),
+        snapshot_fails: AtomicBool::new(false),
     });
     let bungie = Router::new()
         .route("/Platform/App/OAuth/Token/", post(token))
@@ -497,6 +544,14 @@ pub(super) async fn site(configured: bool) -> Site {
         .route(
             "/Platform/Destiny2/Actions/Items/InsertSocketPlugFree/",
             post(insert_plug),
+        )
+        .route(
+            "/Platform/Destiny2/Actions/Loadouts/EquipLoadout/",
+            post(equip_loadout),
+        )
+        .route(
+            "/Platform/Destiny2/Actions/Loadouts/SnapshotLoadout/",
+            post(snapshot_loadout),
         )
         .with_state(fake.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
@@ -2092,4 +2147,159 @@ async fn the_owned_catalog_needs_a_session() {
         401
     );
     assert_eq!(site.server.get("/api/catalog").await.status_code(), 200);
+}
+
+fn loadout_url(character: &str, index: usize) -> String {
+    format!("/api/me/characters/{character}/loadouts/{index}/apply")
+}
+
+#[tokio::test]
+#[serial]
+async fn saves_the_outfit_into_an_in_game_loadout() {
+    let site = site(true).await;
+    seed_catalog(&site.ctx.db).await;
+    sign_in(&site).await;
+
+    let response = site
+        .server
+        .post(&loadout_url(FEMALE_TITAN, 1))
+        .json(&wear_payload())
+        .await;
+    assert_eq!(response.status_code(), 200, "{}", response.text());
+    assert_eq!(wear_report(&response.text())["status"], "done");
+    // The slot goes on the character first, the shaders on its gear next, and
+    // the result goes back into the same slot under the name, icon and color
+    // it had.
+    let calls = site.fake.calls.lock().expect("calls lock").clone();
+    let acted: Vec<&str> = calls
+        .iter()
+        .map(String::as_str)
+        .filter(|call| ["equip", "insert", "snapshot"].iter().any(|k| call.starts_with(k)))
+        .collect();
+    assert_eq!(
+        acted.first().copied(),
+        Some(format!("equip access-1 {FEMALE_TITAN} 3 1").as_str())
+    );
+    assert_eq!(acted.iter().filter(|c| c.starts_with("insert")).count(), 3);
+    assert_eq!(
+        acted.last().copied(),
+        Some(format!("snapshot access-1 {FEMALE_TITAN} 3 1 color20 icon30 name10").as_str())
+    );
+    assert_eq!(site.fake.calls("equip").len(), 1);
+    assert_eq!(site.fake.calls("snapshot").len(), 1);
+}
+
+#[tokio::test]
+#[serial]
+async fn an_empty_loadout_slot_is_refused_before_anything_changes() {
+    let site = site(true).await;
+    seed_catalog(&site.ctx.db).await;
+    sign_in(&site).await;
+
+    // Slot 0 was never saved, slot 9 does not exist.
+    for index in [0, 9] {
+        let response = site
+            .server
+            .post(&loadout_url(FEMALE_TITAN, index))
+            .json(&wear_payload())
+            .await;
+        assert_eq!(response.status_code(), 400, "{index}: {}", response.text());
+    }
+    assert!(site.fake.calls("equip").is_empty());
+    assert!(site.fake.calls("insert").is_empty());
+    assert!(site.fake.calls("snapshot").is_empty());
+}
+
+#[tokio::test]
+#[serial]
+async fn a_character_in_an_activity_changes_nothing_in_the_loadout() {
+    let site = site(true).await;
+    seed_catalog(&site.ctx.db).await;
+    sign_in(&site).await;
+    // DestinyCharacterNotInTower
+    site.fake.equip_refusal.store(1634, Ordering::SeqCst);
+
+    let response = site
+        .server
+        .post(&loadout_url(FEMALE_TITAN, 1))
+        .json(&wear_payload())
+        .await;
+    assert_eq!(response.status_code(), 200, "{}", response.text());
+    assert_eq!(
+        wear_lines(&response.text()),
+        [json!({ "event": "end", "status": "character_busy" })]
+    );
+    assert!(site.fake.calls("insert").is_empty());
+    assert!(site.fake.calls("snapshot").is_empty());
+}
+
+#[tokio::test]
+#[serial]
+async fn says_when_the_gear_changed_but_the_loadout_was_not_saved() {
+    let site = site(true).await;
+    seed_catalog(&site.ctx.db).await;
+    sign_in(&site).await;
+    site.fake.snapshot_fails.store(true, Ordering::SeqCst);
+
+    let response = site
+        .server
+        .post(&loadout_url(FEMALE_TITAN, 1))
+        .json(&wear_payload())
+        .await;
+    assert_eq!(response.status_code(), 200, "{}", response.text());
+    let lines = wear_lines(&response.text());
+    assert_eq!(
+        lines.last(),
+        Some(&json!({ "event": "end", "status": "loadout_not_saved" }))
+    );
+    assert_eq!(site.fake.calls("insert").len(), 3);
+}
+
+#[tokio::test]
+#[serial]
+async fn a_visitor_cannot_touch_a_loadout() {
+    let site = site(true).await;
+    let response = site
+        .server
+        .post(&loadout_url(FEMALE_TITAN, 1))
+        .json(&wear_payload())
+        .await;
+    assert_eq!(response.status_code(), 401);
+    assert!(site.fake.calls("equip").is_empty());
+}
+
+#[tokio::test]
+#[serial]
+async fn signing_in_goes_back_to_the_page_that_asked() {
+    let mut site = site(true).await;
+
+    let login = site
+        .server
+        .get("/auth/bungie")
+        .add_query_params(json!({ "next": "/o/abc123?loadout=1" }))
+        .await;
+    let state = state_of(login.header("location").to_str().expect("ascii"));
+    let callback = site
+        .server
+        .get("/auth/bungie/callback")
+        .add_query_params(json!({ "code": CODE, "state": state }))
+        .await;
+    assert_eq!(callback.status_code(), 302, "{}", callback.text());
+    assert_eq!(callback.header("location"), "/o/abc123?loadout=1");
+    let _ = callback.cookie("dfl_session");
+
+    // Another site's address is not a way back.
+    site.server.clear_cookies();
+    let login = site
+        .server
+        .get("/auth/bungie")
+        .add_query_params(json!({ "next": "//evil.example/x" }))
+        .await;
+    let state = state_of(login.header("location").to_str().expect("ascii"));
+    let callback = site
+        .server
+        .get("/auth/bungie/callback")
+        .add_query_params(json!({ "code": CODE, "state": state }))
+        .await;
+    assert_eq!(callback.header("location"), "/");
 }

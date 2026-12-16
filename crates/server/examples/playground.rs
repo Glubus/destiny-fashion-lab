@@ -1,3 +1,5 @@
+// loco's `Result` carries a large error; `main` hands it back as loco writes it.
+#![expect(clippy::result_large_err, reason = "loco's Result is large by design")]
 #[allow(unused_imports)]
 use loco_rs::{cli::playground, prelude::*};
 use server::app::App;

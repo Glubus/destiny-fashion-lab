@@ -55,15 +55,17 @@ pub trait Backend: Send + Sync + 'static {
     /// Ends the session; the answer is the `Set-Cookie` value that clears
     /// it, which only the server knows how to spell.
     async fn sign_out(&self, who: &Parts) -> Result<Option<String>, FnError>;
-    /// Puts `payload` on a character's gear. An error is for what is known
-    /// before the run starts; each event is one step of the run, and an
-    /// `Err` item ends it.
+    /// Puts `payload` on a character's gear, or on the gear of its in-game
+    /// loadout `loadout` (from 0), which is then saved. An error is for what
+    /// is known before the run starts; each event is one step of the run,
+    /// and an `Err` item ends it.
     async fn wear(
         &self,
         who: &Parts,
         id: String,
         payload: Payload,
         code: Option<String>,
+        loadout: Option<usize>,
     ) -> Result<BoxStream<'static, Result<Event, FnError>>, FnError>;
 }
 

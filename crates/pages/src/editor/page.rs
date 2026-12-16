@@ -1,7 +1,9 @@
 //! `/editor`: a blank outfit, of a class and a body when the editor's "New"
 //! asks for them (`/editor?class=<class>&body=<body>`), or one imported from a character
 //! (`/editor?import=<id>`, which the account menu links to), or from one of
-//! its in-game loadouts (`/editor?import=<id>&loadout=<slot>`), the guardian
+//! its in-game loadouts (`/editor?import=<id>&loadout=<slot>`, `any` for the id
+//! of whichever character has that slot), the guardian
+//! or a DIM loadout link (`/editor?dim=<link>`), the guardian
 //! in the stance the loadouts page showed (`&stance=<token>`, see
 //! [`Stance`]): a pose, or an emote that plays.
 
@@ -44,6 +46,28 @@ pub fn EditorPage() -> impl IntoView {
         let account::ImportNotice(notice) = expect_context();
         // Once, after hydration: the import needs the browser's cookie.
         Effect::new(move |_| account::import(editor, id.clone(), loadout, notice));
+    }
+    // A DIM loadout link in `dim` (what the DIM extension's "Export to D2FL" sends).
+    if let Some(link) = query.get("dim") {
+        let account::ImportNotice(notice) = expect_context();
+        Effect::new(move |_| {
+            #[cfg(feature = "hydrate")]
+            {
+                let link = link.clone();
+                notice.set(account::Notice::Busy);
+                leptos::task::spawn_local(async move {
+                    match api::import_dim(link).await {
+                        Ok(imported) => {
+                            editor.load(&imported.payload);
+                            notice.set(account::Notice::Imported(imported.skipped));
+                        }
+                        Err(message) => notice.set(account::Notice::Failed(message)),
+                    }
+                });
+            }
+            #[cfg(not(feature = "hydrate"))]
+            let _ = (&link, notice);
+        });
     }
     // The first HTML names what the guardian wears, so the page reads right
     // before its script runs and wherever the 3D stage cannot. The browser

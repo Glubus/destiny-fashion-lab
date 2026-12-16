@@ -8,6 +8,7 @@ mod profile;
 mod user;
 
 pub use self::{
+    actions::LoadoutIdentifiers,
     definition::{DefinitionInventory, DefinitionSockets, ItemDefinition, SocketEntry},
     oauth::Tokens,
     profile::{

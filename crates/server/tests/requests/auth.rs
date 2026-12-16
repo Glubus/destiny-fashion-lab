@@ -2,6 +2,7 @@
 //! can set, a same-origin rule for requests that change data, and a server
 //! that does not start without its key.
 
+#![expect(clippy::result_large_err, reason = "loco's Result is large by design")]
 use std::net::SocketAddr;
 
 use accounts::ModelExt as _;

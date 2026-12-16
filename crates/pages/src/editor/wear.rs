@@ -9,11 +9,46 @@ use dfl_types::{
     wear::{Event, Outcome, PartKind, PlanPart, Status},
 };
 use glubus_ui::{
-    ActionButton, ActionKind, BarPanel, EmblemList, NoteKind, PageNote, StatusItem, StatusList,
-    StatusState,
+    ActionButton, ActionKind, BarPanel, ButtonKind, EmblemList, LinkButton, NoteKind, PageNote,
+    StatusItem, StatusList, StatusState,
 };
 use leptos::prelude::*;
+use leptos_router::hooks::{use_location, use_query_map};
 use state::{account::Session, outfit::Editor};
+
+/// An in-game loadout slot of a character, as the panel offers it.
+#[derive(Debug, Clone, PartialEq)]
+struct Slot {
+    /// From 0, as Bungie numbers them.
+    index: usize,
+    name: String,
+}
+
+/// What the player sees of slot `index`: the name it has, else its number.
+fn slot_label(slots: &[Slot], index: usize) -> String {
+    slots
+        .iter()
+        .find(|slot| slot.index == index)
+        .map_or_else(
+            || format!("loadout {}", index + 1),
+            |slot| format!("“{}” (loadout {})", slot.name, index + 1),
+        )
+}
+
+/// `path` as a value of a query parameter: everything but unreserved
+/// characters and `/` in percent form.
+fn percent_encoded(path: &str) -> String {
+    use std::fmt::Write as _;
+
+    path.bytes().fold(String::new(), |mut out, byte| {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~' | b'/') {
+            out.push(char::from(byte));
+        } else {
+            let _ = write!(out, "%{byte:02X}");
+        }
+        out
+    })
+}
 
 /// One ornament or shader of the run.
 #[derive(Debug, Clone, PartialEq)]
@@ -34,6 +69,8 @@ struct Line {
 struct Run {
     lines: Vec<Line>,
     pub(super) status: Option<Status>,
+    /// The in-game loadout slot (from 0) the run saves into, if it does.
+    pub(super) loadout: Option<usize>,
 }
 
 impl Run {
@@ -112,17 +149,28 @@ impl Run {
     /// What to tell above the lines.
     fn headline(&self) -> String {
         match self.status {
-            None => "Changing your gear, one change at a time…".to_owned(),
+            None => match self.loadout {
+                None => "Changing your gear, one change at a time…".to_owned(),
+                Some(_) => "Equipping your loadout, changing its gear, saving it again…".to_owned(),
+            },
             Some(Status::NeedsMoveEquipScope) => "The site's Bungie application needs the permission “Move or equip your Destiny 2 items”, then sign in again. Nothing was changed.".to_owned(),
             Some(Status::CharacterBusy) => "Your character is in an activity: go to orbit or a social space, then try again.".to_owned(),
+            Some(Status::LoadoutNotSaved) => "Your gear was changed, but Bungie did not save it into the loadout: use “Save as in-game loadout” in game or in DIM.".to_owned(),
             Some(Status::Done) => {
                 let count = |outcome| self.lines.iter().filter(|line| line.outcome == outcome).count();
-                format!(
+                let counted = format!(
                     "{} applied, {} already in place, {} skipped.",
                     count(Outcome::Applied),
                     count(Outcome::AlreadyInPlace),
                     count(Outcome::Skipped)
-                )
+                );
+                match self.loadout {
+                    Some(index) if count(Outcome::Applied) > 0 => {
+                        format!("{counted} Saved into your loadout {}.", index + 1)
+                    }
+                    Some(index) => format!("{counted} Nothing to save: your loadout {} already wears this.", index + 1),
+                    None => counted,
+                }
             }
         }
     }
@@ -166,6 +214,77 @@ pub fn WearInGame(editor: Editor, saved: Option<String>, open: RwSignal<bool>) -
     let saved = StoredValue::new(saved);
     let Session(me) = expect_context();
     let step = RwSignal::new(Step::Choose);
+    // A link can ask for an in-game loadout (`?loadout=<slot, from 0>`): the
+    // panel opens on it, and asks to sign in first if need be.
+    let wanted = StoredValue::new(
+        use_query_map()
+            .get_untracked()
+            .get("loadout")
+            .and_then(|slot| slot.parse::<usize>().ok()),
+    );
+    let location = use_location();
+    let sign_in = move || {
+        // `search` comes without its `?`.
+        let search = location.search.get();
+        let next = if search.is_empty() {
+            location.pathname.get()
+        } else {
+            format!("{}?{search}", location.pathname.get())
+        };
+        format!("/auth/bungie?next={}", percent_encoded(&next))
+    };
+    let signed_out = move || {
+        wanted.get_value().is_some()
+            && matches!(
+                me.get(),
+                Some(Me {
+                    available: true,
+                    signed_in: false,
+                    ..
+                })
+            )
+    };
+    let asked = RwSignal::new(false);
+    Effect::new(move |_| {
+        if wanted.get_value().is_some() && me.get().is_some() && !asked.get_untracked() {
+            asked.set(true);
+            open.set(true);
+        }
+    });
+    // The in-game loadouts of each character, read once the panel is first
+    // opened by a signed-in account.
+    let slots = RwSignal::new(Vec::<(String, Vec<Slot>)>::new());
+    let read = RwSignal::new(false);
+    Effect::new(move |_| {
+        if !open.get() || read.get_untracked() || me.with(|me| characters_of(me).is_empty()) {
+            return;
+        }
+        read.set(true);
+        #[cfg(feature = "hydrate")]
+        leptos::task::spawn_local(async move {
+            if let Ok(overview) = server_fns::loadouts_overview().await
+                && overview.status == dfl_types::loadouts::LoadoutsStatus::Ready
+            {
+                slots.set(
+                    overview
+                        .characters
+                        .into_iter()
+                        .map(|owner| {
+                            let found = owner
+                                .loadouts
+                                .into_iter()
+                                .map(|loadout| Slot {
+                                    index: loadout.index,
+                                    name: loadout.name,
+                                })
+                                .collect();
+                            (owner.character.id, found)
+                        })
+                        .collect(),
+                );
+            }
+        });
+    });
     let characters = Memo::new(move |_| me.with(|me| characters_of(me).to_vec()));
     // The characters that can wear it: those of the outfit's class.
     let fitting = Memo::new(move |_| {
@@ -202,22 +321,30 @@ pub fn WearInGame(editor: Editor, saved: Option<String>, open: RwSignal<bool>) -
             step.set(Step::Confirm(character));
         }
     });
-    let start = Callback::new(move |character: Character| {
+    let start = Callback::new(move |(character, loadout): (Character, Option<usize>)| {
         #[cfg(feature = "hydrate")]
         {
             let payload = editor.payload();
-            step.set(Step::Running(Run::default()));
+            step.set(Step::Running(Run {
+                loadout,
+                ..Run::default()
+            }));
             let code = saved.get_value();
             leptos::task::spawn_local(async move {
-                let told =
-                    state::api::wear_outfit(&character.id, &payload, code.as_deref(), |event| {
+                let told = state::api::wear_outfit(
+                    &character.id,
+                    &payload,
+                    code.as_deref(),
+                    loadout,
+                    |event| {
                         step.update(|step| {
                             if let Step::Running(run) = step {
                                 run.take(event);
                             }
                         });
-                    })
-                    .await;
+                    },
+                )
+                .await;
                 let cut = matches!(
                     step.get_untracked(),
                     Step::Running(Run { status: None, .. })
@@ -232,7 +359,7 @@ pub fn WearInGame(editor: Editor, saved: Option<String>, open: RwSignal<bool>) -
             });
         }
         #[cfg(not(feature = "hydrate"))]
-        let _ = (character, editor, saved);
+        let _ = (character, loadout, editor, saved);
     });
     let back = Callback::new(move |()| step.set(Step::Choose));
 
@@ -257,17 +384,67 @@ pub fn WearInGame(editor: Editor, saved: Option<String>, open: RwSignal<bool>) -
         }
         Step::Confirm(character) => {
             let title = character.title();
-            view! {
-                <PageNote kind=NoteKind::Small>
-                    "Put the looks and shaders of this outfit on the armor and the kinetic weapon " {title}
-                    " wears now? The armor itself does not change: a legendary piece of the outfit goes on as its transmog, an exotic one has to be equipped. The character has to be in orbit or a social space."
-                </PageNote>
-                <ActionButton kind=ActionKind::Primary on_press=Callback::new(move |()| start.run(character.clone()))>
-                    "Wear it"
-                </ActionButton>
-                <ActionButton on_press=back>"Back"</ActionButton>
+            let known = slots.with(|all| {
+                all.iter()
+                    .find(|(id, _)| *id == character.id)
+                    .map(|(_, found)| found.clone())
+                    .unwrap_or_default()
+            });
+            let on_gear = {
+                let character = character.clone();
+                Callback::new(move |()| start.run((character.clone(), None)))
+            };
+            let into = |index: usize| {
+                let character = character.clone();
+                Callback::new(move |()| start.run((character.clone(), Some(index))))
+            };
+            if let Some(index) = wanted.get_value() {
+                let label = slot_label(&known, index);
+                let note_label = label.clone();
+                view! {
+                    <PageNote kind=NoteKind::Small>
+                        "Put the looks and shaders of this outfit in your in-game loadout " {note_label} " of " {title}
+                        "? Bungie equips that loadout first, the outfit goes on its gear, then the loadout is saved again under the same name and icon. The armor itself does not change: a legendary piece of the outfit goes on as its transmog, an exotic one has to be equipped. The character has to be in orbit or a social space."
+                    </PageNote>
+                    <ActionButton kind=ActionKind::Primary on_press=into(index)>
+                        "Save into " {label}
+                    </ActionButton>
+                    <ActionButton on_press=on_gear>"Only wear it, keep the loadout"</ActionButton>
+                    <ActionButton on_press=back>"Back"</ActionButton>
+                }
+                .into_any()
+            } else {
+                let offers = known
+                    .iter()
+                    .map(|slot| {
+                        let label = slot_label(&known, slot.index);
+                        view! {
+                            <ActionButton on_press=into(slot.index)>"Save into " {label}</ActionButton>
+                        }
+                    })
+                    .collect_view();
+                let has_slots = !known.is_empty();
+                view! {
+                    <PageNote kind=NoteKind::Small>
+                        "Put the looks and shaders of this outfit on the armor and the kinetic weapon " {title}
+                        " wears now? The armor itself does not change: a legendary piece of the outfit goes on as its transmog, an exotic one has to be equipped. The character has to be in orbit or a social space."
+                    </PageNote>
+                    <ActionButton kind=ActionKind::Primary on_press=on_gear>
+                        "Wear it"
+                    </ActionButton>
+                    {has_slots
+                        .then(|| {
+                            view! {
+                                <PageNote kind=NoteKind::Small>
+                                    "Or into one of this character's in-game loadouts: it is equipped first, then saved again."
+                                </PageNote>
+                            }
+                        })}
+                    {offers}
+                    <ActionButton on_press=back>"Back"</ActionButton>
+                }
+                .into_any()
             }
-            .into_any()
         }
         Step::Running(run) => {
             let headline = run.headline();
@@ -290,6 +467,16 @@ pub fn WearInGame(editor: Editor, saved: Option<String>, open: RwSignal<bool>) -
     view! {
         <Show when=move || !characters.get().is_empty()>
             <BarPanel open>{panel}</BarPanel>
+        </Show>
+        <Show when=signed_out>
+            <BarPanel open>
+                <PageNote kind=NoteKind::Small>
+                    "Sign in with Bungie to save this outfit into your in-game loadout."
+                </PageNote>
+                <LinkButton href=sign_in() kind=ButtonKind::Pill external=true>
+                    "Sign in with Bungie"
+                </LinkButton>
+            </BarPanel>
         </Show>
     }
 }

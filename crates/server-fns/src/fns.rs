@@ -210,21 +210,24 @@ pub async fn sign_out() -> Result<(), FnError> {
 /// the signed-in account wears now. The answer is a stream of lines, one
 /// JSON [`Event`](dfl_types::wear::Event) each: the plan, each change, the
 /// end. `code` is the shared outfit it comes from, which counts the wear.
+/// With `loadout` (the slot, from 0) the gear is the one of that in-game
+/// loadout, equipped first, and the result is saved back into the slot.
 ///
 /// # Errors
 /// Before the stream starts: `Unauthorized`, `NotFound`, `BadRequest` for an
-/// outfit of another class, `ApplyInProgress`, `BungieUnavailable`. After:
+/// outfit of another class or an empty loadout slot, `ApplyInProgress`, `BungieUnavailable`. After:
 /// the stream ends with an error, which the browser reads as `Cut`.
 #[server(prefix = "/rpc", input = Json, output = Streaming)]
 pub async fn wear(
     id: String,
     payload: Payload,
     code: Option<String>,
+    loadout: Option<usize>,
 ) -> Result<ByteStream<FnError>, FnError> {
     use futures_util::StreamExt as _;
 
     let (backend, who) = crate::backend::backend()?;
-    let events = crate::backend::respond(backend.wear(&who, id, payload, code).await)?;
+    let events = crate::backend::respond(backend.wear(&who, id, payload, code, loadout).await)?;
     crate::backend::no_store();
     Ok(ByteStream::new(events.map(|event| {
         event.and_then(|event| crate::backend::event_line(&event))

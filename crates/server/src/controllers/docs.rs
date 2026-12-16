@@ -33,6 +33,7 @@ use crate::{
     paths(
         catalog::list,
         catalog::show,
+        catalog::manifest,
         outfits::list,
         outfits::create,
         outfits::show,

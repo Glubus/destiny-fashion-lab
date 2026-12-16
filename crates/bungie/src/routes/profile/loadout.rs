@@ -17,6 +17,12 @@ pub struct Loadout {
     /// `DestinyLoadoutNameDefinition`; 0 on a slot never saved.
     #[serde(default)]
     pub name_hash: u32,
+    /// `DestinyLoadoutColorDefinition`; 0 on a slot never saved.
+    #[serde(default)]
+    pub color_hash: u32,
+    /// `DestinyLoadoutIconDefinition`; 0 on a slot never saved.
+    #[serde(default)]
+    pub icon_hash: u32,
     #[serde(default)]
     pub items: Vec<LoadoutItem>,
 }

@@ -57,6 +57,7 @@ impl Backend for Stand {
         id: String,
         _: Payload,
         _: Option<String>,
+        _: Option<usize>,
     ) -> Result<BoxStream<'static, Result<Event, FnError>>, FnError> {
         if id == "busy" {
             return Err(FnError::api(ErrorCode::ApplyInProgress, "Wait"));
@@ -239,7 +240,7 @@ async fn the_wear_stream_is_one_json_line_per_event() {
     let (result, options) = call(
         "/rpc/wear",
         true,
-        server_fns::wear("char".to_owned(), payload(), None),
+        server_fns::wear("char".to_owned(), payload(), None, None),
     )
     .await;
     let mut lines = result.unwrap().into_inner();
@@ -261,7 +262,7 @@ async fn a_wear_refused_before_it_starts_is_an_http_error() {
     let (result, options) = call(
         "/rpc/wear",
         true,
-        server_fns::wear("busy".to_owned(), payload(), None),
+        server_fns::wear("busy".to_owned(), payload(), None, None),
     )
     .await;
     assert_eq!(

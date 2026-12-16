@@ -5,7 +5,8 @@ use crate::{
 };
 use glubus_ui::{
     ActionButton, ActionKind, ActionMenu, BarActions, BarPanel, ButtonKind, Chip, ChipRow,
-    Dropdown, FloatingBar, Icon, IconAction, LinkButton, MenuAction, NoteKind, PageNote, SaveForm,
+    Dropdown, FloatingBar, Icon, IconAction, LinkButton, LinkField, MenuAction, NoteKind, PageNote,
+    SaveForm,
 };
 use leptos::prelude::*;
 use state::{
@@ -46,7 +47,14 @@ pub(super) fn StageBar(
     let wear_open = RwSignal::new(false);
     let save_open = RwSignal::new(false);
     let share_open = RwSignal::new(false);
+    let import_open = RwSignal::new(false);
     let delete_open = RwSignal::new(false);
+    // The DIM loadout link being read into the editor.
+    let dim_link = RwSignal::new(String::new());
+    let importing = RwSignal::new(false);
+    let dim_error = RwSignal::new(None::<String>);
+    #[cfg(feature = "hydrate")]
+    let state::account::ImportNotice(notice) = expect_context();
     let mine = RwSignal::new(false);
     let has_link = saved.is_some();
     // A stored outfit shares its own page; any other, the link that holds it.
@@ -114,6 +122,28 @@ pub(super) fn StageBar(
         }
     });
 
+    // The outfit of the DIM loadout a pasted link leads to, into the editor.
+    let import_dim = Callback::new(move |()| {
+        #[cfg(feature = "hydrate")]
+        {
+            importing.set(true);
+            dim_error.set(None);
+            let link = dim_link.get_untracked();
+            leptos::task::spawn_local(async move {
+                match state::api::import_dim(link).await {
+                    Ok(imported) => {
+                        editor.load(&imported.payload);
+                        notice.set(state::account::Notice::Imported(imported.skipped));
+                        dim_link.set(String::new());
+                        import_open.set(false);
+                    }
+                    Err(message) => dim_error.set(Some(message)),
+                }
+                importing.set(false);
+            });
+        }
+    });
+
     // DIM in a new tab, holding this look's ornaments and shaders for the armor the player wears.
     let set_in_dim = Callback::new(move |()| {
         #[cfg(feature = "hydrate")]
@@ -156,7 +186,7 @@ pub(super) fn StageBar(
 
     // The panels at the right all hang from the same corner: one at a time.
     let close_panels = move || {
-        for panel in [wear_open, save_open, share_open] {
+        for panel in [wear_open, save_open, share_open, import_open] {
             panel.set(false);
         }
     };
@@ -199,7 +229,15 @@ pub(super) fn StageBar(
         )
         .when(share_shown),
         MenuAction::new(
-            "Set in DIM",
+            "Import from DIM",
+            Callback::new(move |()| {
+                let was_open = import_open.get_untracked();
+                close_panels();
+                import_open.set(!was_open);
+            }),
+        ),
+        MenuAction::new(
+            "Export to DIM",
             Callback::new(move |()| {
                 close_panels();
                 set_in_dim.run(());
@@ -240,6 +278,18 @@ pub(super) fn StageBar(
             <BarActions>
                 <ActionMenu label="Actions" items=actions/>
                 <WearInGame editor saved=saved.clone() open=wear_open/>
+                <BarPanel open=import_open>
+                    <LinkField
+                        heading="Import from DIM"
+                        value=dim_link
+                        placeholder="dim.gg/… or a DIM loadout link"
+                        label="DIM loadout link"
+                        action="Import"
+                        busy=importing
+                        error=dim_error
+                        on_submit=import_dim
+                    />
+                </BarPanel>
                 {saved
                     .clone()
                     .map(|code| {
