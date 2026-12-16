@@ -10,6 +10,28 @@ use leptos_meta::{Meta, Title};
 /// change is a plain sentence about what a player sees.
 pub const RELEASES: &[UpdateRelease] = &[
     UpdateRelease {
+        version: "0.3.0",
+        date: "2026-12-16",
+        changes: &[
+            Change::new(
+                "Actions > Import from DIM: paste a DIM loadout link (a dim.gg share, or the link DIM's Share gives) to load its armor, ornaments and shaders into the editor.",
+            ),
+            Change::new(
+                "Actions > Export to DIM opens an outfit's ornaments and shaders in DIM as a loadout.",
+            ),
+            Change::new(
+                "Save an outfit into one of your in-game loadouts: it equips the loadout, wears the outfit and saves it back into the same slot. Sign in with Bungie first.",
+            ),
+            Change::new(
+                "Open an in-game loadout in the editor straight from DIM, and see which pieces of a look you own.",
+            ),
+            Change::improved(
+                "Changing the page of the item picker keeps the list on screen instead of emptying it.",
+            ),
+            Change::improved("Signing in with Bungie brings you back to the page you were on."),
+        ],
+    },
+    UpdateRelease {
         version: "0.2.3",
         date: "2026-12-14",
         changes: &[

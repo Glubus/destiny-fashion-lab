@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "0.2.3"
+version = "0.3.0"
 description = "Leptos editor of Destiny Fashion Lab, rendered on the server and hydrated in the browser."
 edition.workspace = true
 license.workspace = true

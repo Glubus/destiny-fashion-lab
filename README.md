@@ -2,7 +2,12 @@
 
 A 3D fitting room for Destiny 2 in the browser. Every armor piece, ornament and shader of the game, on a guardian you can pose and animate. Compose an outfit, share it by link, and with a Bungie account see what you own, open your in-game loadouts and put an outfit on your character.
 
-It works with [DIM](https://destinyitemmanager.com) both ways: the editor imports a DIM loadout link (a `dim.gg` share or DIM's own link), and "Set in DIM" opens an outfit's ornaments and shaders in DIM as a loadout that dresses the armor you wear without changing it. The extension in [`extensions/dim`](extensions/dim) does the same from inside DIM, picking a look from the gallery.
+It works with [DIM](https://destinyitemmanager.com) both ways:
+
+- **Actions > Import from DIM** in the editor: paste a DIM loadout link (a `dim.gg` share, or the link DIM's Share gives) to load that loadout's armor, ornaments and shaders. For now it is a pasted link only.
+- **Actions > Export to DIM** opens an outfit's ornaments and shaders in DIM as a loadout that dresses the armor you wear without changing it.
+- **Save into an in-game loadout**: with a Bungie account, an outfit can be saved into one of your in-game loadouts (equip the slot, wear the outfit, snapshot the slot back).
+- The browser extension in [`extensions/dim`](extensions/dim) adds a **D2FL** button inside DIM: set a look from the gallery on a saved loadout, or open a loadout in the D2FL editor. It shows which pieces of each look you own.
 
 Live at <https://d2fl.prism.am>.
 
