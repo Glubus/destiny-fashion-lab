@@ -137,6 +137,9 @@ fn card(name: &str, kind: Option<String>, exotic: bool, missing: bool, animated:
 
 crate::css::sheet!("item_tile");
 
+#[cfg(feature = "gpui")]
+pub(crate) mod gpui;
+
 #[cfg(all(test, feature = "ssr"))]
 mod render_tests {
     use super::*;

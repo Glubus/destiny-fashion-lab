@@ -43,3 +43,6 @@ pub fn SlotLine(#[prop(into)] label: String, #[prop(into)] value: Signal<Option<
 }
 
 crate::css::sheet!("slot_card");
+
+#[cfg(feature = "gpui")]
+pub(crate) mod gpui;

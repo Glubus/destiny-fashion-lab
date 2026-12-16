@@ -25,3 +25,6 @@ pub fn TabPane(#[prop(into)] id: String, #[prop(into)] labelled_by: String, #[pr
 }
 
 crate::css::sheet!("side_panel");
+
+#[cfg(feature = "gpui")]
+pub(crate) mod gpui;

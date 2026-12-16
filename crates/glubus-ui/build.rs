@@ -1,6 +1,9 @@
 //! Writes each component's styles, minified, to OUT_DIR (`<folder>.min.css`) for the component's `SHEET`. The `.css` files stay readable; an invalid one stops the
 //! build here. The same few lines are in the site's `build.rs`.
 
+#[path = "build/gpui_tokens.rs"]
+mod gpui_tokens;
+
 use lightningcss::stylesheet::{MinifyOptions, ParserOptions, PrinterOptions, StyleSheet};
 use std::{
     collections::HashMap,
@@ -40,4 +43,8 @@ fn main() {
     fs::write(Path::new(&out).join("base.min.css"), minify("style/base.css", &base)).expect("OUT_DIR is writable");
     println!("cargo:rerun-if-changed=src");
     println!("cargo:rerun-if-changed=style");
+    println!("cargo:rerun-if-changed=build");
+    if env::var_os("CARGO_FEATURE_GPUI").is_some() {
+        gpui_tokens::generate();
+    }
 }

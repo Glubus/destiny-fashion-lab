@@ -52,3 +52,6 @@ pub fn CollapsibleColumn(
 }
 
 crate::css::sheet!("collapsible_column");
+
+#[cfg(feature = "gpui")]
+pub(crate) mod gpui;

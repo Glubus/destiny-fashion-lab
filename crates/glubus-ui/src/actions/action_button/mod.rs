@@ -11,6 +11,14 @@ pub enum ActionKind {
     Ghost,
 }
 
+impl ActionKind {
+    /// `Primary` while `on` (a menu open, a filter set), `Ghost` otherwise.
+    #[must_use]
+    pub const fn primary_if(on: bool) -> Self {
+        if on { Self::Primary } else { Self::Ghost }
+    }
+}
+
 /// How big the button is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ActionSize {
@@ -47,3 +55,6 @@ pub fn ActionButton(
 }
 
 crate::css::sheet!("action_button");
+
+#[cfg(feature = "gpui")]
+pub(crate) mod gpui;

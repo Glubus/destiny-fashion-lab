@@ -10,3 +10,6 @@ pub fn Brand(#[prop(into, default = "Prism".into())] name: String) -> impl IntoV
 }
 
 crate::css::sheet!("brand");
+
+#[cfg(feature = "gpui")]
+pub(crate) mod gpui;

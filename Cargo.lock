@@ -3196,6 +3196,7 @@ dependencies = [
 name = "glubus-ui"
 version = "0.1.0"
 dependencies = [
+ "gpui",
  "hydration_context",
  "js-sys",
  "leptos",
@@ -5523,6 +5524,7 @@ dependencies = [
  "bytemuck",
  "dfl-types",
  "futures-util",
+ "glubus-ui",
  "gpui",
  "gpui_platform",
  "image",
@@ -8392,7 +8394,6 @@ dependencies = [
  "leptos_axum",
  "loco-rs",
  "migration",
- "queries",
  "reqwest",
  "sea-orm",
  "serde",

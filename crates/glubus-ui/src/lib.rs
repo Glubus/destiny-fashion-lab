@@ -9,9 +9,14 @@
 //!
 //! New component: its folder in the right kind (its name is unique across kinds), its `pub mod` in the kind's `mod.rs`, its `pub use` below, a
 //! `css::sheet!("<folder>")` in its `mod.rs` and that `SHEET` in `css::SHEETS`.
+//!
+//! The same components for a GPUI shell are behind the `gpui` feature, in `<kind>/<component>/gpui.rs` beside the Leptos code, and reached through
+//! [`gpui`] (see its documentation).
 
 pub mod css;
 mod dom;
+#[cfg(feature = "gpui")]
+pub mod gpui;
 #[cfg(all(test, feature = "ssr"))]
 mod test_support;
 

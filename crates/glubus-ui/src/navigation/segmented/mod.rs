@@ -131,6 +131,9 @@ pub fn Segmented(
 
 crate::css::sheet!("segmented");
 
+#[cfg(feature = "gpui")]
+pub(crate) mod gpui;
+
 #[cfg(test)]
 mod tests {
     use super::index_after_key;
