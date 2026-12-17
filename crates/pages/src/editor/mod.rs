@@ -76,6 +76,7 @@ pub fn EditorView(
         }
     });
     let open_slot = Memo::new(move |_| editor.picker.get().map(|target| target.slot));
+    let random = self::random::remembered();
     let side_names = PanelTab::SIDE
         .map(|choice| choice.label().to_owned())
         .to_vec();
@@ -108,7 +109,7 @@ pub fn EditorView(
                     >
                         {Slot::ALL
                             .into_iter()
-                            .map(|slot| view! { <ArmorCard editor place=slot/> })
+                            .map(|slot| view! { <ArmorCard editor place=slot random/> })
                             .collect_view()}
                     </CollapsibleColumn>
                 }
@@ -116,7 +117,7 @@ pub fn EditorView(
             stage=move || {
                 view! {
                     <Stage editor/>
-                    <StageBar editor saved=saved.clone() title=title.clone()/>
+                    <StageBar editor saved=saved.clone() title=title.clone() random/>
                     {move || open_slot.get().map(|slot| view! { <Picker editor place=slot/> })}
                 }
             }
@@ -176,7 +177,7 @@ pub fn EditorView(
                                 })
                                 kept=true
                             >
-                                <WeaponCard editor/>
+                                <WeaponCard editor random/>
                             </TabPane>
                             <TabPane
                                 id=phone_panel(PanelTab::Pose)

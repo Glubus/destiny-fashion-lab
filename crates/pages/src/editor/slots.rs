@@ -1,8 +1,10 @@
 use super::index_of;
 use super::picker::{PickTile, chosen, shown_name};
+use super::random::{Settings, WEAPON, place};
 use dfl_types::outfit::{Body, Class, Kind, Slot};
 use glubus_ui::{
-    ActionButton, ActionKind, Dropdown, LinkField, Segmented, SlotCard, SlotLine, TileSize,
+    ActionButton, ActionKind, Dropdown, LinkField, Segmented, SlotCard, SlotLine, SlotLock,
+    TileSize,
 };
 use leptos::prelude::*;
 use state::outfit::{Editor, PickerTarget};
@@ -12,8 +14,12 @@ use state::outfit::{Editor, PickerTarget};
 /// though the tile still changes the piece; the line under them then names
 /// the piece. Without an ornament the piece wears its own look ("Default").
 #[component]
-pub(super) fn ArmorCard(editor: Editor, place: Slot) -> impl IntoView {
+pub(super) fn ArmorCard(editor: Editor, place: Slot, random: RwSignal<Settings>) -> impl IntoView {
     let slot = place;
+    let at = self::place(Some(slot));
+    let slot_kept = Signal::derive(move || random.with(|s| s.slot_kept(at)));
+    let ornament_kept = Signal::derive(move || random.with(|s| s.keep_ornament[at]));
+    let shader_kept = Signal::derive(move || random.with(|s| s.keep_shader[at]));
     let target = |kind| PickerTarget {
         slot: Some(slot),
         kind,
@@ -40,6 +46,15 @@ pub(super) fn ArmorCard(editor: Editor, place: Slot) -> impl IntoView {
             name
             active
             fill=true
+            corner=move || {
+                view! {
+                    <SlotLock
+                        label=format!("Keep the {} on random looks", slot.label().to_lowercase())
+                        on=slot_kept
+                        on_toggle=Callback::new(move |()| random.update(|s| s.toggle_slot(at)))
+                    />
+                }
+            }
             main=move || {
                 // The look is what matters: the big tile opens the ornaments.
                 view! { <PickTile editor target=armor dressed_by=ornament opens=ornament size=TileSize::Big/> }
@@ -51,15 +66,38 @@ pub(super) fn ArmorCard(editor: Editor, place: Slot) -> impl IntoView {
                 }
             }
             lines=move || {
+                let ornament_lock = move || {
+                    view! {
+                        <SlotLock
+                            label="Keep the ornament on random looks"
+                            on=ornament_kept
+                            on_toggle=Callback::new(move |()| random.update(|s| s.keep_ornament[at] = !s.keep_ornament[at]))
+                        />
+                    }
+                };
                 view! {
                     {move || {
                         if dressed.get() {
-                            view! { <SlotLine label="Armor" value=piece_line/> }.into_any()
+                            view! { <SlotLine label="Armor" value=piece_line lock=ornament_lock/> }
+                                .into_any()
                         } else {
-                            view! { <SlotLine label="Ornament" value=default_line/> }.into_any()
+                            view! { <SlotLine label="Ornament" value=default_line lock=ornament_lock/> }
+                                .into_any()
                         }
                     }}
-                    <SlotLine label="Shader" value=line(shader)/>
+                    <SlotLine
+                        label="Shader"
+                        value=line(shader)
+                        lock=move || {
+                            view! {
+                                <SlotLock
+                                    label="Keep the shader on random looks"
+                                    on=shader_kept
+                                    on_toggle=Callback::new(move |()| random.update(|s| s.keep_shader[at] = !s.keep_shader[at]))
+                                />
+                            }
+                        }
+                    />
                 }
             }
         />
@@ -68,7 +106,8 @@ pub(super) fn ArmorCard(editor: Editor, place: Slot) -> impl IntoView {
 
 /// The weapon in hand and its shader.
 #[component]
-pub(super) fn WeaponCard(editor: Editor) -> impl IntoView {
+pub(super) fn WeaponCard(editor: Editor, random: RwSignal<Settings>) -> impl IntoView {
+    let shader_kept = Signal::derive(move || random.with(|s| s.keep_shader[WEAPON]));
     let weapon = PickerTarget {
         slot: None,
         kind: Kind::Weapon,
@@ -94,7 +133,19 @@ pub(super) fn WeaponCard(editor: Editor) -> impl IntoView {
             minis=move || view! { <PickTile editor target=shader size=TileSize::Mini/> }
             lines=move || {
                 view! {
-                    <SlotLine label="Shader" value=line/>
+                    <SlotLine
+                        label="Shader"
+                        value=line
+                        lock=move || {
+                            view! {
+                                <SlotLock
+                                    label="Keep the weapon's shader on random looks"
+                                    on=shader_kept
+                                    on_toggle=Callback::new(move |()| random.update(|s| s.keep_shader[WEAPON] = !s.keep_shader[WEAPON]))
+                                />
+                            }
+                        }
+                    />
                 }
             }
         />

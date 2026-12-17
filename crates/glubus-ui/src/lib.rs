@@ -54,7 +54,7 @@ pub use cards::pose_tile::PoseTile;
 pub use cards::rating_chip::{ChipPart, Chips, RatingChip};
 pub use cards::rating_range::RatingRange;
 pub use cards::result_card::{CardBottom, CardSide, CardTop, ResultCard};
-pub use cards::slot_card::{SlotCard, SlotLine};
+pub use cards::slot_card::{SlotCard, SlotLine, SlotLock};
 pub use cards::stat_chips::{Stat, StatChips};
 pub use data::activity_grid::{ActivityGrid, Day};
 pub use data::board_card::BoardCard;

@@ -91,6 +91,56 @@
   max-height: 150px;
 }
 
+.gu-slot.has-corner {
+  position: relative;
+}
+
+.gu-slot.has-corner .gu-slot-meta {
+  padding-right: 22px;
+}
+
+.gu-slot-corner {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+
+.gu-col.collapsed .gu-slot-corner {
+  display: none;
+}
+
+.gu-slot-lock {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-right: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--pv-text-3);
+  vertical-align: -4px;
+  cursor: pointer;
+  opacity: .55;
+  transition: opacity .16s, color .16s;
+}
+
+.gu-slot-corner .gu-slot-lock {
+  margin-right: 0;
+}
+
+.gu-slot-lock:hover,
+.gu-slot-lock:focus-visible {
+  opacity: 1;
+  color: var(--pv-text);
+}
+
+.gu-slot-lock[aria-pressed="true"] {
+  opacity: 1;
+  color: var(--pv-accent);
+}
+
 @media (max-width: 760px) {
   .gu-slot.fill {
     flex: none;

@@ -1,4 +1,8 @@
-use super::{history::RandomHistory, slots::NewOutfit};
+use super::{
+    history::RandomHistory,
+    random::{RandomSettings, Settings},
+    slots::NewOutfit,
+};
 use crate::{
     editor::wear::{WearInGame, can_wear},
     my_outfits::DeleteOutfit,
@@ -23,6 +27,7 @@ pub(super) fn StageBar(
     editor: Editor,
     saved: Option<String>,
     title: Option<String>,
+    random: RwSignal<Settings>,
 ) -> impl IntoView {
     let Session(session) = expect_context();
     let LikelySignedIn(likely_signed_in) = expect_context();
@@ -204,22 +209,24 @@ pub(super) fn StageBar(
     // Filled once hydrated: the server knows nothing of it.
     let history = RwSignal::new(Vec::new());
     let history_open = RwSignal::new(false);
+    let settings_open = RwSignal::new(false);
     #[cfg(feature = "hydrate")]
     Effect::new(move |_| history.set(super::history::stored()));
-    // New and the history hang from the same corner: one at a time.
-    Effect::new(move |_| {
-        if new_open.get() {
-            history_open.set(false);
-        }
-    });
-    Effect::new(move |_| {
-        if history_open.get() {
-            new_open.set(false);
-        }
-    });
+    // New, the random settings and the history hang from the same corner:
+    // one at a time.
+    let corner = [new_open, settings_open, history_open];
+    for panel in corner {
+        Effect::new(move |_| {
+            if panel.get() {
+                for other in corner.into_iter().filter(|other| *other != panel) {
+                    other.set(false);
+                }
+            }
+        });
+    }
     let random_look = Callback::new(move |()| {
         if super::random::start_rolling(rolling) {
-            super::random::random_look(editor, history);
+            super::random::random_look(editor, random.get_untracked(), history);
         }
     });
     let actions = vec![
@@ -277,6 +284,7 @@ pub(super) fn StageBar(
         <FloatingBar>
             <NewOutfit editor open=new_open/>
             <IconAction label="Random look" which=Icon::Dice on_press=random_look/>
+            <RandomSettings editor settings=random open=settings_open/>
             // The other body, the same outfit: the icon is the one it switches to.
             {move || {
                 let female = editor.body.get() == dfl_types::outfit::Body::Female;

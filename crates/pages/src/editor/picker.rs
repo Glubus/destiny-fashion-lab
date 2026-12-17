@@ -36,7 +36,7 @@ fn palette_groups(palette: Option<&DyePalette>) -> Vec<PaletteGroup> {
 
 /// Chooses `color` or lets it go: past [`CatalogQuery::MAX_COLORS`] chosen,
 /// the first chosen one goes.
-fn toggle_color(colors: &mut Vec<ShaderColor>, color: ShaderColor) {
+pub(super) fn toggle_color(colors: &mut Vec<ShaderColor>, color: ShaderColor) {
     if let Some(at) = colors.iter().position(|chosen| *chosen == color) {
         colors.remove(at);
         return;
@@ -401,9 +401,9 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
     };
     let close = Callback::new(move |()| editor.picker.set(None));
     let current = Memo::new(move |_| chosen(editor, target.get()));
-    // The dice: one of what the search finds, its filters held.
-    // The dice rests a moment after each draw, and the list goes to the
-    // page of the drawn entry, which flashes.
+    // The dice: one of what the search finds, its filters held. It rests a
+    // moment after each draw; the list stays on its page, where the drawn
+    // entry flashes if it is there.
     let rolling = RwSignal::new(false);
     let flashed = RwSignal::new(None::<u32>);
     let random = FlyoutAction {
@@ -418,9 +418,7 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
                     editor,
                     target.get_untracked(),
                     CatalogQuery { page: 1, ..query() },
-                    move |hash, at| {
-                        stepping.set(None);
-                        page.set(at);
+                    move |hash| {
                         flashed.set(Some(hash));
                         glubus_ui::after(super::random::REROLL_MS * 2, move || {
                             flashed.update(|shown| {

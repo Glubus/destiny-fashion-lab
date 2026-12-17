@@ -12,10 +12,13 @@ pub fn Dropdown(
     /// A panel of 380 px instead of 280, for rows of icons.
     #[prop(optional)]
     wide: bool,
+    /// A panel that may be taller than the window: it scrolls.
+    #[prop(optional)]
+    scroll: bool,
     children: ChildrenFn,
 ) -> impl IntoView {
     view! {
-        <div class="gu-drop" class:leftward=leftward class:wide=wide>
+        <div class="gu-drop" class:leftward=leftward class:wide=wide class:scroll=scroll>
             <div class="gu-drop-trigger">{trigger.run()}</div> <div class="gu-drop-panel" hidden=move || !open.get()>
                 {children()}
             </div>

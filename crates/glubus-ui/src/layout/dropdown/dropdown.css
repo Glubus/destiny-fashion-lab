@@ -24,6 +24,19 @@
   max-width: calc(100vw - 16px);
 }
 
+.gu-drop.scroll .gu-drop-panel {
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Small tiles in rows, as many as fit. */
+.gu-drop-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
 .gu-drop.leftward .gu-drop-panel {
   right: auto;
   left: 0;
