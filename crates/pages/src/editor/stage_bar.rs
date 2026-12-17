@@ -45,6 +45,9 @@ pub(super) fn StageBar(
     let copied = RwSignal::new(false);
     let new_open = RwSignal::new(false);
     let wear_open = RwSignal::new(false);
+    // What the outfit can be set on, by character: filled by the panel, read when the entry is pointed at.
+    let loadouts_menu = RwSignal::new(Vec::<MenuAction>::new());
+    let loadouts_revealed = RwSignal::new(false);
     let save_open = RwSignal::new(false);
     let share_open = RwSignal::new(false);
     let import_open = RwSignal::new(false);
@@ -228,28 +231,28 @@ pub(super) fn StageBar(
             }),
         )
         .when(share_shown),
-        MenuAction::new(
-            "Import from DIM",
-            Callback::new(move |()| {
-                let was_open = import_open.get_untracked();
-                close_panels();
-                import_open.set(!was_open);
-            }),
-        ),
-        MenuAction::new(
-            "Set on one of your loadouts",
-            Callback::new(move |()| {
-                close_panels();
-                wear_open.set(true);
-            }),
-        )
-        .when(Signal::derive(move || session.with(can_wear))),
-        MenuAction::new(
-            "Export to DIM",
-            Callback::new(move |()| {
-                close_panels();
-                set_in_dim.run(());
-            }),
+        MenuAction::submenu("Set on one of your loadouts", loadouts_menu)
+            .on_reveal(Callback::new(move |()| loadouts_revealed.set(true)))
+            .when(Signal::derive(move || session.with(can_wear))),
+        MenuAction::submenu(
+            "DIM",
+            Signal::stored(vec![
+                MenuAction::new(
+                    "Import from DIM",
+                    Callback::new(move |()| {
+                        let was_open = import_open.get_untracked();
+                        close_panels();
+                        import_open.set(!was_open);
+                    }),
+                ),
+                MenuAction::new(
+                    "Export to DIM",
+                    Callback::new(move |()| {
+                        close_panels();
+                        set_in_dim.run(());
+                    }),
+                ),
+            ]),
         ),
         MenuAction::new(
             "Delete",
@@ -298,7 +301,13 @@ pub(super) fn StageBar(
             <RandomHistory editor history open=history_open/>
             <BarActions>
                 <ActionMenu label="Actions" items=actions/>
-                <WearInGame editor saved=saved.clone() open=wear_open/>
+                <WearInGame
+                    editor
+                    saved=saved.clone()
+                    open=wear_open
+                    menu=loadouts_menu
+                    revealed=loadouts_revealed
+                />
                 <BarPanel open=import_open>
                     <LinkField
                         heading="Import from DIM"

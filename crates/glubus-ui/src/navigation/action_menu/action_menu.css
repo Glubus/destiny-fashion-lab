@@ -50,3 +50,61 @@
   outline: 2px solid var(--pv-accent);
   outline-offset: -2px;
 }
+
+.gu-amenu-item:disabled {
+  color: var(--pv-text-3);
+  cursor: default;
+}
+
+.gu-amenu-item:disabled:hover {
+  background: none;
+}
+
+/* An entry with a list of its own: the list opens to its right, or to its left when the screen ends there. */
+.gu-amenu-sub {
+  position: relative;
+}
+
+.gu-amenu-sub[hidden] {
+  display: none;
+}
+
+.gu-amenu-parent {
+  width: 100%;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.gu-amenu-parent[aria-expanded="true"] {
+  background: rgb(255 255 255 / .08);
+}
+
+.gu-amenu-caret {
+  color: var(--pv-text-3);
+  font-size: 11px;
+}
+
+.gu-amenu-fly {
+  position: absolute;
+  z-index: 41;
+  left: calc(100% + 4px);
+  top: -7px;
+  min-width: 200px;
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--pv-border-strong);
+  border-radius: 12px;
+  background: var(--pv-plate-raised);
+  box-shadow: var(--pv-shadow-3);
+  backdrop-filter: blur(14px);
+}
+
+.gu-amenu-fly.gu-amenu-flip {
+  left: auto;
+  right: calc(100% + 4px);
+}
+
+.gu-amenu-fly[hidden] {
+  display: none;
+}

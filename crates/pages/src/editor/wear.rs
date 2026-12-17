@@ -9,8 +9,8 @@ use dfl_types::{
     wear::{Event, Outcome, PartKind, PlanPart, Status},
 };
 use glubus_ui::{
-    ActionButton, ActionKind, BarPanel, ButtonKind, EmblemList, LinkButton, NoteKind, PageNote,
-    StatusItem, StatusList, StatusState,
+    ActionButton, ActionKind, BarPanel, ButtonKind, EmblemList, LinkButton, MenuAction, NoteKind,
+    PageNote, StatusItem, StatusList, StatusState,
 };
 use leptos::prelude::*;
 use leptos_router::hooks::{use_location, use_query_map};
@@ -211,7 +211,15 @@ pub fn can_wear(me: &Option<Me>) -> bool {
 /// Nothing for a visitor, or for an account without characters. `saved` is
 /// the share code of the outfit on screen, if it comes from a link.
 #[component]
-pub fn WearInGame(editor: Editor, saved: Option<String>, open: RwSignal<bool>) -> impl IntoView {
+pub fn WearInGame(
+    editor: Editor,
+    saved: Option<String>,
+    open: RwSignal<bool>,
+    // Filled with the entries of the Actions menu: each character of the outfit's class, and what the outfit can be set on.
+    menu: RwSignal<Vec<MenuAction>>,
+    // Set once the menu entry is pointed at: the loadouts are read then.
+    revealed: RwSignal<bool>,
+) -> impl IntoView {
     let saved = StoredValue::new(saved);
     let Session(me) = expect_context();
     let step = RwSignal::new(Step::Choose);
@@ -253,11 +261,14 @@ pub fn WearInGame(editor: Editor, saved: Option<String>, open: RwSignal<bool>) -
         }
     });
     // The in-game loadouts of each character, read once the panel is first
-    // opened by a signed-in account.
+    // opened, or the menu entry first pointed at, by a signed-in account.
     let slots = RwSignal::new(Vec::<(String, Vec<Slot>)>::new());
     let read = RwSignal::new(false);
     Effect::new(move |_| {
-        if !open.get() || read.get_untracked() || me.with(|me| characters_of(me).is_empty()) {
+        if !(open.get() || revealed.get())
+            || read.get_untracked()
+            || me.with(|me| characters_of(me).is_empty())
+        {
             return;
         }
         read.set(true);
@@ -363,6 +374,51 @@ pub fn WearInGame(editor: Editor, saved: Option<String>, open: RwSignal<bool>) -
         let _ = (character, loadout, editor, saved);
     });
     let back = Callback::new(move |()| step.set(Step::Choose));
+    let done = Callback::new(move |()| open.set(false));
+    // A run from the Actions menu: the panel shows it as it goes.
+    let go = Callback::new(move |(character, loadout): (Character, Option<usize>)| {
+        start.run((character, loadout));
+        open.set(true);
+    });
+    Effect::new(move |_| {
+        let known = slots.get();
+        let list = fitting.get();
+        let items = if list.is_empty() {
+            vec![
+                MenuAction::new("None of your characters is of this class", Callback::new(|()| {}))
+                    .disabled(),
+            ]
+        } else {
+            list.into_iter()
+                .map(|character| {
+                    let found = known
+                        .iter()
+                        .find(|(id, _)| *id == character.id)
+                        .map(|(_, found)| found.clone())
+                        .unwrap_or_default();
+                    let equipped = {
+                        let character = character.clone();
+                        MenuAction::new(
+                            "Equipped",
+                            Callback::new(move |()| go.run((character.clone(), None))),
+                        )
+                    };
+                    let loadouts = found.iter().map(|slot| {
+                        let character = character.clone();
+                        let index = slot.index;
+                        MenuAction::new(
+                            slot_label(&found, index),
+                            Callback::new(move |()| go.run((character.clone(), Some(index)))),
+                        )
+                    });
+                    let entries: Vec<MenuAction> =
+                        std::iter::once(equipped).chain(loadouts).collect();
+                    MenuAction::submenu(character.title(), Signal::stored(entries))
+                })
+                .collect()
+        };
+        menu.set(items);
+    });
 
     let panel = move || match step.get() {
         Step::Choose => {
@@ -415,38 +471,8 @@ pub fn WearInGame(editor: Editor, saved: Option<String>, open: RwSignal<bool>) -
                 }
                 .into_any()
             } else {
-                let offers = known
-                    .iter()
-                    .map(|slot| {
-                        let label = slot_label(&known, slot.index);
-                        view! {
-                            <ActionButton on_press=into(slot.index)>"Save into " {label}</ActionButton>
-                        }
-                    })
-                    .collect_view();
-                let has_slots = !known.is_empty();
-                view! {
-                    <PageNote kind=NoteKind::Small>
-                        "Where does this outfit go on " {title} "? The armor itself does not change: a legendary piece of the outfit goes on as its transmog, an exotic one has to be equipped. The character has to be in orbit or a social space."
-                    </PageNote>
-                    <ActionButton kind=ActionKind::Primary on_press=on_gear>
-                        "Equipped"
-                    </ActionButton>
-                    <PageNote kind=NoteKind::Small>
-                        "The armor and the kinetic weapon the character wears now. No loadout is saved."
-                    </PageNote>
-                    {has_slots
-                        .then(|| {
-                            view! {
-                                <PageNote kind=NoteKind::Small>
-                                    "Or one of its in-game loadouts: it is equipped first, then saved again under the same name and icon."
-                                </PageNote>
-                            }
-                        })}
-                    {offers}
-                    <ActionButton on_press=back>"Back"</ActionButton>
-                }
-                .into_any()
+                // Without a loadout asked for by the link, the Actions menu is where a run starts.
+                ().into_any()
             }
         }
         Step::Running(run) => {
@@ -456,13 +482,13 @@ pub fn WearInGame(editor: Editor, saved: Option<String>, open: RwSignal<bool>) -
             view! {
                 <PageNote kind=NoteKind::Small>{headline}</PageNote>
                 {items.map(|items| view! { <StatusList items/> })}
-                {over.then(|| view! { <ActionButton on_press=back>"Done"</ActionButton> })}
+                {over.then(|| view! { <ActionButton on_press=done>"Done"</ActionButton> })}
             }
             .into_any()
         }
         Step::Failed(message) => view! {
             <PageNote kind=NoteKind::Small>{message}</PageNote>
-            <ActionButton on_press=back>"Back"</ActionButton>
+            <ActionButton on_press=done>"Close"</ActionButton>
         }
         .into_any(),
     };
