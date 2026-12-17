@@ -16,7 +16,6 @@
   border-radius: 12px;
   background: var(--pv-plate-raised);
   box-shadow: var(--pv-shadow-3);
-  backdrop-filter: blur(14px);
 }
 
 .gu-amenu-panel[hidden] {
@@ -84,11 +83,10 @@
   font-size: 11px;
 }
 
+/* Fixed, placed by the menu from where its entry is: no filter on the menus around it, which would make them its frame, and the stage cuts nothing. */
 .gu-amenu-fly {
-  position: absolute;
+  position: fixed;
   z-index: 41;
-  left: calc(100% + 4px);
-  top: -7px;
   min-width: 200px;
   display: grid;
   gap: 2px;
@@ -97,14 +95,16 @@
   border-radius: 12px;
   background: var(--pv-plate-raised);
   box-shadow: var(--pv-shadow-3);
-  backdrop-filter: blur(14px);
-}
-
-.gu-amenu-fly.gu-amenu-flip {
-  left: auto;
-  right: calc(100% + 4px);
 }
 
 .gu-amenu-fly[hidden] {
   display: none;
+}
+
+/* Pointing across the gap between an entry and its list does not close the list. */
+.gu-amenu-fly::before {
+  content: "";
+  position: absolute;
+  inset: 0 -14px;
+  z-index: -1;
 }

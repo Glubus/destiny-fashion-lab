@@ -113,24 +113,32 @@ fn MenuList(items: Vec<MenuAction>, close: Callback<()>) -> impl IntoView {
                 .into_any(),
                 Some(items) => {
                     let open = RwSignal::new(false);
-                    let flip = RwSignal::new(false);
+                    // Where the list sits on the window, once measured: it is fixed, so that the stage around the menu cannot cut it.
+                    let at = RwSignal::new(None::<(f64, f64)>);
                     let fly = NodeRef::<leptos::html::Div>::new();
+                    let sub = NodeRef::<leptos::html::Div>::new();
                     let parent = NodeRef::<leptos::html::Button>::new();
-                    // Opened, the list goes to the other side when there is no room to the right.
+                    // Opened, the list goes to the right of its entry, or to its left when there is no room.
                     Effect::new(move |_| {
+                        at.set(None);
                         if open.get() {
-                            flip.set(false);
                             request_animation_frame(move || {
-                                let width = web_sys::window().and_then(|window| window.inner_width().ok()).and_then(|width| width.as_f64());
-                                if let (Some(fly), Some(width)) = (fly.get_untracked(), width) {
-                                    flip.set(fly.get_bounding_client_rect().right() > width - 8.0);
-                                }
+                                let Some(window) = web_sys::window() else { return };
+                                let (Some(sub), Some(fly)) = (sub.get_untracked(), fly.get_untracked()) else { return };
+                                let size = |value: Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>| value.ok().and_then(|value| value.as_f64());
+                                let (Some(width), Some(height)) = (size(window.inner_width()), size(window.inner_height())) else { return };
+                                let (entry, list) = (sub.get_bounding_client_rect(), fly.get_bounding_client_rect());
+                                let right = entry.right() + 4.0;
+                                let left = if right + list.width() > width - 8.0 { (entry.left() - 4.0 - list.width()).max(8.0) } else { right };
+                                let top = (entry.top() - 7.0).min(height - 8.0 - list.height()).max(8.0);
+                                at.set(Some((left, top)));
                             });
                         }
                     });
                     view! {
                         <div
                             class="gu-amenu-sub"
+                            node_ref=sub
                             hidden=move || !shown.get()
                             on:mouseenter=move |_| {
                                 reveal();
@@ -171,7 +179,9 @@ fn MenuList(items: Vec<MenuAction>, close: Callback<()>) -> impl IntoView {
                             </button>
                             <div
                                 class="gu-amenu-fly"
-                                class:gu-amenu-flip=move || flip.get()
+                                style:visibility=move || if at.get().is_some() { "visible" } else { "hidden" }
+                                style:left=move || at.get().map(|(left, _)| format!("{left}px"))
+                                style:top=move || at.get().map(|(_, top)| format!("{top}px"))
                                 role="menu"
                                 hidden=move || !open.get()
                                 node_ref=fly
