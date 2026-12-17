@@ -7,13 +7,14 @@ use std::sync::Arc;
 
 use dfl_types::{
     account::{Imported, Me},
-    catalog::{CatalogPage, ItemResponse},
+    catalog::{CatalogPage, ItemResponse, RandomPool},
     gallery::GalleryPage,
     loadouts::Overview,
     my_outfits::MyOutfitsPage,
-    outfit::{CreatedOutfit, NewOutfit, Payload, SharedOutfit},
+    outfit::{Class, CreatedOutfit, NewOutfit, Payload, SharedOutfit},
     owned::Inventory,
     query::{catalog::CatalogQuery, gallery::GalleryQuery},
+    social::{Comment, Social},
     wear::Event,
 };
 use futures_util::stream::BoxStream;
@@ -29,6 +30,9 @@ use crate::{FnError, rpc_options};
 pub trait Backend: Send + Sync + 'static {
     async fn catalog(&self, who: &Parts, query: CatalogQuery) -> Result<CatalogPage, FnError>;
     async fn item(&self, who: &Parts, hash: u32) -> Result<ItemResponse, FnError>;
+    /// What a random look of `class` draws among. No REST twin: only the app
+    /// asks.
+    async fn dice_pool(&self, who: &Parts, class: Class) -> Result<RandomPool, FnError>;
     async fn gallery(&self, who: &Parts, query: GalleryQuery) -> Result<GalleryPage, FnError>;
     /// A saved outfit, read by the browser: no view is counted.
     async fn outfit(&self, who: &Parts, code: String) -> Result<SharedOutfit, FnError>;
@@ -52,6 +56,17 @@ pub trait Backend: Send + Sync + 'static {
     async fn save_outfit(&self, who: &Parts, outfit: NewOutfit) -> Result<CreatedOutfit, FnError>;
     async fn delete_outfit(&self, who: &Parts, code: String) -> Result<(), FnError>;
     async fn set_saved(&self, who: &Parts, code: String, saved: bool) -> Result<(), FnError>;
+    async fn outfit_social(&self, who: &Parts, code: String) -> Result<Social, FnError>;
+    async fn set_liked(&self, who: &Parts, code: String, liked: bool) -> Result<Social, FnError>;
+    async fn add_comment(&self, who: &Parts, code: String, body: String)
+    -> Result<Comment, FnError>;
+    async fn delete_comment(&self, who: &Parts, id: i64) -> Result<(), FnError>;
+    async fn set_tags(
+        &self,
+        who: &Parts,
+        code: String,
+        tags: Vec<String>,
+    ) -> Result<Vec<String>, FnError>;
     /// Ends the session; the answer is the `Set-Cookie` value that clears
     /// it, which only the server knows how to spell.
     async fn sign_out(&self, who: &Parts) -> Result<Option<String>, FnError>;

@@ -1,4 +1,4 @@
-use crate::outfit::Label;
+use crate::outfit::{Label, Slot};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -160,6 +160,23 @@ pub struct CatalogPage {
     pub page: u64,
     pub total_pages: u64,
     pub total_items: u64,
+}
+
+/// A non-exotic ornament of a [`RandomPool`], with the armor slot it fits.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PoolOrnament {
+    pub slot: Slot,
+    pub entry: CatalogEntry,
+}
+
+/// What a random look draws among for one class, in full: every shader and
+/// every ornament (those of the class and the shared ones, exotic ones
+/// left out), each as the catalog's searches list it (the newest of its
+/// look). A few hundred entries: the browser keeps them and draws locally.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RandomPool {
+    pub shaders: Vec<CatalogEntry>,
+    pub ornaments: Vec<PoolOrnament>,
 }
 
 /// One catalog entry with its `DestinyGearAssetsDefinition`, as

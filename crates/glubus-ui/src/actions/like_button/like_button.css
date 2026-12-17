@@ -1,0 +1,36 @@
+/* LikeButton: the heart and the count as one pill, filled while the visitor likes the outfit. */
+.gu-like {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 13px 0 11px;
+  border: 1px solid rgb(255 255 255 / .14);
+  border-radius: 999px;
+  background: rgb(8 9 12 / .66);
+  backdrop-filter: blur(6px);
+  color: var(--pv-text-2);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color var(--pv-dur-2) var(--pv-ease), border-color var(--pv-dur-2) var(--pv-ease), background-color var(--pv-dur-2) var(--pv-ease);
+}
+
+.gu-like:hover {
+  border-color: color-mix(in srgb, var(--pv-accent) 50%, var(--pv-line));
+  color: var(--pv-text);
+}
+
+.gu-like[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--pv-danger) 70%, var(--pv-line));
+  color: var(--pv-danger);
+}
+
+.gu-like[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+
+.gu-like-count {
+  font-variant-numeric: tabular-nums;
+}

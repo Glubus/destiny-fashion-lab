@@ -61,6 +61,12 @@ pub struct Loadout {
     /// Slot among the character's loadouts, from 0.
     pub index: usize,
     pub name: String,
+    /// The icon the loadout shows in game, a path relative to `https://www.bungie.net`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    /// The color tile behind the icon, a path relative to `https://www.bungie.net`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
     pub payload: Payload,
     /// What the catalog cannot show, one readable line each.
     pub skipped: Vec<String>,

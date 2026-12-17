@@ -75,6 +75,7 @@ impl Hooks for App {
             .add_route(controllers::auth::routes())
             .add_route(controllers::me::routes())
             .add_route(controllers::saved::routes())
+            .add_route(controllers::social::routes())
     }
 
     async fn after_routes(router: axum::Router, ctx: &AppContext) -> Result<axum::Router> {

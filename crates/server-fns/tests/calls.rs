@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use dfl_types::{
     account::{Imported, Me},
-    catalog::{CatalogPage, ItemResponse},
+    catalog::{CatalogPage, ItemResponse, RandomPool},
     error::ErrorCode,
     gallery::GalleryPage,
     loadouts::Overview,
@@ -15,6 +15,7 @@ use dfl_types::{
     outfit::{Body, Class, CreatedOutfit, NewOutfit, Payload, SharedOutfit},
     owned::Inventory,
     query::{catalog::CatalogQuery, gallery::GalleryQuery},
+    social::{Comment, Social},
     wear::{Event, Status},
 };
 use futures_util::{StreamExt, stream, stream::BoxStream};
@@ -78,6 +79,9 @@ impl Backend for Stand {
     async fn item(&self, _: &Parts, _: u32) -> Result<ItemResponse, FnError> {
         unimplemented!()
     }
+    async fn dice_pool(&self, _: &Parts, _: Class) -> Result<RandomPool, FnError> {
+        unimplemented!()
+    }
     async fn outfit(&self, _: &Parts, _: String) -> Result<SharedOutfit, FnError> {
         unimplemented!()
     }
@@ -112,6 +116,21 @@ impl Backend for Stand {
         unimplemented!()
     }
     async fn set_saved(&self, _: &Parts, _: String, _: bool) -> Result<(), FnError> {
+        unimplemented!()
+    }
+    async fn outfit_social(&self, _: &Parts, _: String) -> Result<Social, FnError> {
+        unimplemented!()
+    }
+    async fn set_liked(&self, _: &Parts, _: String, _: bool) -> Result<Social, FnError> {
+        unimplemented!()
+    }
+    async fn add_comment(&self, _: &Parts, _: String, _: String) -> Result<Comment, FnError> {
+        unimplemented!()
+    }
+    async fn delete_comment(&self, _: &Parts, _: i64) -> Result<(), FnError> {
+        unimplemented!()
+    }
+    async fn set_tags(&self, _: &Parts, _: String, _: Vec<String>) -> Result<Vec<String>, FnError> {
         unimplemented!()
     }
 }

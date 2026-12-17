@@ -40,8 +40,14 @@ mod tests {
     use leptos::server_fn::axum::server_fn_paths;
 
     /// Every function, with the method it answers.
-    const FUNCTIONS: [(&str, &str); 18] = [
+    const FUNCTIONS: [(&str, &str); 24] = [
+        ("GET", "outfit_social"),
+        ("POST", "set_liked"),
+        ("POST", "add_comment"),
+        ("POST", "delete_comment"),
+        ("POST", "set_tags"),
         ("GET", "catalog"),
+        ("GET", "dice_pool"),
         ("GET", "item"),
         ("GET", "gallery"),
         ("GET", "outfit"),

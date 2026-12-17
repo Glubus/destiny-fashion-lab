@@ -8,3 +8,4 @@ mod pages;
 mod rpc;
 mod saved;
 mod sharing;
+mod social;

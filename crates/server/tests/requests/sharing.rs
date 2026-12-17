@@ -557,9 +557,12 @@ async fn the_openapi_document_lists_the_public_api() {
                 assert!(operations.get(method).is_some(), "{method} {path}");
             }
         }
+        // Seven documents: the gallery, one outfit (read and delete share
+        // its path), its image and DIM link, the three catalog reads. The
+        // account and social routes are not in it.
         assert_eq!(
             paths.len(),
-            6,
+            7,
             "only the public API is documented: {paths:?}"
         );
 
@@ -599,7 +602,7 @@ async fn the_openapi_document_lists_the_public_api() {
             .iter()
             .filter_map(|parameter| parameter["name"].as_str())
             .collect();
-        for filter in ["author", "class", "sort", "page", "page_size"] {
+        for filter in ["author", "class", "sort", "tag", "page", "page_size"] {
             assert!(filters.contains(&filter), "?{filter} in {filters:?}");
         }
     })

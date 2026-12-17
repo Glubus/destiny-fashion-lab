@@ -12,6 +12,7 @@ pub mod limits;
 pub mod outfits;
 pub mod saved;
 pub mod session;
+pub mod social;
 pub mod wear;
 
 pub use caller::Caller;

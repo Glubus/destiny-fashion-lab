@@ -148,6 +148,8 @@ fn loadout(shown: Shown<Loadout>) -> Result<loadouts::Loadout, ApiError> {
     Ok(loadouts::Loadout {
         index: loadout.index,
         name: loadout.name,
+        icon: loadout.icon,
+        color: loadout.color,
         payload: payload(&loadout.outfit.payload)?,
         skipped: loadout.outfit.skipped,
         look: shown.look.into_iter().map(piece).collect(),

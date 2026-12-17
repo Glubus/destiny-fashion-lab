@@ -242,6 +242,7 @@ pub fn gallery_filter(query: &query::gallery::GalleryQuery) -> outfits::Filter {
             Class::Warlock => Stored::Warlock,
         }),
         author: query.author,
+        tag: query.tag.clone(),
     }
 }
 

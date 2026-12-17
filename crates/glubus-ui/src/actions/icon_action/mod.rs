@@ -13,4 +13,10 @@ pub fn IconAction(#[prop(into)] label: String, which: Icon, #[prop(optional)] da
     }
 }
 
+/// Icon buttons (`IconAction`, or a `Dropdown` whose trigger is one) joined into a single pill, a hairline between them.
+#[component]
+pub fn IconGroup(children: Children) -> impl IntoView {
+    view! { <div class="gu-icon-group">{children()}</div> }
+}
+
 crate::css::sheet!("icon_action");

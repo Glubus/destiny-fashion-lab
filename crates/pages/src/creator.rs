@@ -67,9 +67,11 @@ fn CreatorOutfits(author: i64) -> impl IntoView {
                             .find_map(|entry| entry.author.clone())
                             .unwrap_or_else(|| "Creator".to_owned());
                         let title = format!("{name} — {SITE_NAME}");
+                        let paged = query.clone();
                         let href = Callback::new(move |page: u32| {
-                            query.with_page(u64::from(page)).href()
+                            paged.clone().with_page(u64::from(page)).href()
                         });
+                        let filters = query.clone();
                         view! {
                             <Title text=title.clone()/>
                             <Meta property="og:title" content=title/>
@@ -82,7 +84,7 @@ fn CreatorOutfits(author: i64) -> impl IntoView {
                                     "Open the gallery"
                                 </LinkButton>
                             </PageHead>
-                            <Filters query classes=false/>
+                            <Filters query=filters classes=false/>
                             <Listing listing empty="No outfits listed by this creator yet" href/>
                         }
                             .into_any()

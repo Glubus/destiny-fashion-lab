@@ -1,0 +1,44 @@
+/* CommentRow: a comment's author and date, then what they said. */
+.gu-comment {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  border-top: 1px solid var(--pv-line);
+}
+
+.gu-comment-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 30px;
+}
+
+.gu-comment-author {
+  color: var(--pv-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.gu-comment-author:hover {
+  color: var(--pv-accent);
+}
+
+.gu-comment-when {
+  color: var(--pv-text-3);
+  font-size: var(--pv-fs-meta);
+  letter-spacing: var(--pv-label-ls);
+}
+
+.gu-comment-tools {
+  display: inline-flex;
+  margin-left: auto;
+}
+
+.gu-comment-body {
+  margin: 0;
+  color: var(--pv-text-2);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

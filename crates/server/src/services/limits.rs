@@ -62,6 +62,50 @@ impl CreateLimits {
     }
 }
 
+/// The comments an account may write: the same `burst` and
+/// `replenish_seconds` as creations, spent from an allowance of their own,
+/// so that writing a comment does not cost an outfit (and the other way
+/// round).
+#[derive(Debug)]
+pub struct CommentLimits {
+    inner: CreateLimits,
+}
+
+impl CommentLimits {
+    /// Spends one comment of `account`. When there is none left, how long
+    /// until there is.
+    pub(crate) fn take(&self, account: i64) -> Result<(), Duration> {
+        self.inner.take(account)
+    }
+}
+
+/// The comment limits, made on first use in the app's shared store.
+///
+/// # Panics
+/// When `settings.outfit_rate` is missing or has a zero pace.
+#[must_use]
+pub fn comments(ctx: &AppContext) -> Arc<CommentLimits> {
+    static INSTALL: Mutex<()> = Mutex::new(());
+    let _one_at_a_time = INSTALL.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(limits) = ctx.shared_store.get::<Arc<CommentLimits>>() {
+        return limits;
+    }
+    let settings: Settings = ctx
+        .config
+        .settings()
+        .expect("config needs a valid `settings:` block (see Settings)");
+    let rate = settings.outfit_rate;
+    assert!(
+        rate.replenish_seconds > 0 && rate.burst > 0,
+        "settings.outfit_rate: replenish_seconds and burst must be > 0"
+    );
+    let limits = Arc::new(CommentLimits {
+        inner: CreateLimits::new(&rate),
+    });
+    ctx.shared_store.insert(limits.clone());
+    limits
+}
+
 /// The limits of the app, made on first use in its shared store from
 /// `settings.outfit_rate`.
 ///

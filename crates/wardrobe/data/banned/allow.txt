@@ -1,0 +1,13 @@
+# Entries of the vendored lists that are kept out of the matcher, one a
+# line, each with the reason it is an everyday word somewhere in this set.
+#
+# The policy notes are in `src/moderation.rs`. The list is deliberately
+# short: most false positives are handled by the rule that an entry of one
+# word of up to four characters only counts as a whole word, which keeps
+# ordinary words like `classic`, `assassin` and `Scunthorpe` clean.
+#
+# Add an entry here only with a comment naming the language it is ordinary
+# in, and make the comment say what it means there.
+# pinto — Portuguese for a chick, and an everyday English word (a bean, a
+# piebald horse); the Portuguese list carries it as coarse slang.
+pinto

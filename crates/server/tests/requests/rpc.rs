@@ -25,11 +25,11 @@ use super::{
         FEMALE_TITAN, MALE_HUNTER, Site, first_change_sent, owning_site, sign_in, site, wear_lines,
         wear_payload, wear_url,
     },
-    saved::{create_as, sign_in as account},
+    saved::{create_as, legacy_outfit, sign_in as account},
 };
 use crate::fixtures::{
-    SHADER, TITAN_ARMS, TITAN_ARMS_ORNAMENT, TITAN_EXOTIC_HELMET, TITAN_EXOTIC_HELMET_ORNAMENT,
-    TITAN_HELMET, animating, seed_catalog, seed_default_outfit, webp,
+    SHADER, SHARED_HELMET_ORNAMENT, TITAN_ARMS, TITAN_ARMS_ORNAMENT, TITAN_EXOTIC_HELMET,
+    TITAN_EXOTIC_HELMET_ORNAMENT, TITAN_HELMET, animating, seed_catalog, seed_default_outfit, webp,
 };
 
 /// `GET /rpc/<name>` with `args` in the query as the browser writes them.
@@ -339,11 +339,43 @@ async fn the_editors_default_pieces_are_named_from_the_catalog_without_bungie() 
     );
 }
 
+/// What the random look draws among: every shader, and the ornaments of the
+/// class and the shared ones, with the exotic and other classes' left out.
+#[tokio::test]
+#[serial]
+async fn the_dice_pool_holds_the_shaders_and_the_non_exotic_ornaments_of_a_class() {
+    use dfl_types::{catalog::RandomPool, outfit::Slot};
+
+    let site = site(false).await;
+    seed_catalog(&site.ctx.db).await;
+
+    let response = read(&site, "dice_pool", &json!({ "class": "titan" })).await;
+    assert_eq!(response.status_code(), 200, "{}", response.text());
+    let pool: RandomPool = response.json();
+    let shaders: Vec<u32> = pool.shaders.iter().map(|entry| entry.hash).collect();
+    assert_eq!(shaders, [SHADER]);
+    let mut ornaments: Vec<(Slot, u32)> = pool
+        .ornaments
+        .iter()
+        .map(|ornament| (ornament.slot, ornament.entry.hash))
+        .collect();
+    ornaments.sort();
+    assert_eq!(
+        ornaments,
+        [
+            (Slot::Helmet, SHARED_HELMET_ORNAMENT),
+            (Slot::Arms, TITAN_ARMS_ORNAMENT)
+        ]
+    );
+}
+
 #[tokio::test]
 #[serial]
 async fn account_reads_are_private_and_no_read_allows_other_origins() {
     let site = owning_site().await;
+    let social = legacy_outfit(&site.ctx, "Private", true).await;
     let reads = [
+        ("outfit_social", json!({ "code": social })),
         ("saved_codes", json!({})),
         ("saved_page", json!({ "page": 1 })),
         ("my_outfits_page", json!({ "page": 1 })),
@@ -711,7 +743,8 @@ async fn only_the_methods_of_the_functions_get_through() {
             response.status_code()
         );
     }
-    assert_eq!(posts, 6);
+    // The six writes that predate the social side, and its four.
+    assert_eq!(posts, 10);
     assert_eq!(
         site.server.get("/api/me").await.json::<Value>()["signed_in"],
         true
@@ -747,7 +780,8 @@ async fn a_post_from_another_origin_is_refused_on_every_function() {
             "{path}"
         );
     }
-    assert_eq!(posts, 6);
+    // The six writes that predate the social side, and its four.
+    assert_eq!(posts, 10);
 }
 
 #[tokio::test]

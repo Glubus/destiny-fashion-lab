@@ -36,8 +36,19 @@ const PACKAGE: &str = "Package";
 const BRIGHT_ENGRAM: &str = "Bright Engram";
 /// The definitions of what an in-game loadout shows: where the manifest
 /// lists them, the definition field read, and what it is stored as.
-const LOADOUT_DEFINITIONS: [(&str, &str, Extra); 1] =
-    [("DestinyLoadoutNameDefinition", "name", Extra::LoadoutName)];
+const LOADOUT_DEFINITIONS: [(&str, &str, Extra); 3] = [
+    ("DestinyLoadoutNameDefinition", "name", Extra::LoadoutName),
+    (
+        "DestinyLoadoutIconDefinition",
+        "iconImagePath",
+        Extra::LoadoutIcon,
+    ),
+    (
+        "DestinyLoadoutColorDefinition",
+        "colorImagePath",
+        Extra::LoadoutColor,
+    ),
+];
 
 /// Replaces the catalog (and the loadout and weapon definitions beside it)
 /// with the manifest of the Bungie API at `base_url`, unless that version

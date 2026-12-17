@@ -12,6 +12,7 @@
 }
 
 .page-note.page-note-alert {
+  margin: 0;
   color: var(--pv-danger);
   text-align: start;
 }

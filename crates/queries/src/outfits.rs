@@ -1,11 +1,14 @@
 //! The `outfits` table: the outfits shared from the editor.
 
-use entities::outfits::{ActiveModel, Column, Entity, Model};
+use entities::{
+    outfit_tags,
+    outfits::{ActiveModel, Column, Entity, Model},
+};
 use sea_orm::{
     ActiveModelTrait as _,
     ActiveValue::Set,
-    ColumnTrait, ConnectionTrait, DbErr, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder,
-    QuerySelect, SqlErr,
+    ColumnTrait, ConnectionTrait, DbErr, EntityTrait, JoinType, PaginatorTrait, QueryFilter,
+    QueryOrder, QuerySelect, RelationTrait, SqlErr,
     prelude::Json,
     sea_query::{Expr, ExprTrait},
 };
@@ -22,6 +25,8 @@ pub struct Gallery<'a> {
     pub class: Option<&'a str>,
     /// Most viewed first, instead of the newest first.
     pub popular: bool,
+    /// Only the outfits carrying this normalized tag.
+    pub tag: Option<&'a str>,
 }
 
 /// An outfit to insert; its id, counters and dates are the database's.
@@ -100,6 +105,14 @@ pub async fn gallery(
     }
     if let Some(class) = gallery.class {
         select = select.filter(Column::Class.eq(class));
+    }
+    if let Some(tag) = gallery.tag {
+        select = select
+            .join(
+                JoinType::InnerJoin,
+                outfit_tags::Relation::Outfits.def().rev(),
+            )
+            .filter(outfit_tags::Column::Tag.eq(tag));
     }
     if gallery.popular {
         select = select.order_by_desc(Column::Views);

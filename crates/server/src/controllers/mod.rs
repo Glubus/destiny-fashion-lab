@@ -6,6 +6,7 @@ pub mod me;
 pub mod outfits;
 pub mod public;
 pub mod saved;
+pub mod social;
 
 use axum::{
     http::{HeaderValue, header::CACHE_CONTROL},

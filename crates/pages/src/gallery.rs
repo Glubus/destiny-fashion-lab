@@ -4,8 +4,8 @@
 //! `/creator/:id` and `/saved`.
 
 use glubus_ui::{
-    ButtonKind, Chip, ChipRow, EmptyState, FilterStrip, FlowGrid, Icon, IconAction, LinkButton,
-    Loading, OutfitCard, Page, PageHead, Pager, Tab, Tabs,
+    ButtonKind, Chip, ChipRow, EmptyState, FilterStrip, FilterTag, FilterTags, FlowGrid, Icon,
+    IconAction, LinkButton, Loading, OutfitCard, Page, PageHead, Pager, Tab, Tabs,
 };
 use leptos::prelude::*;
 use leptos_meta::{Meta, Title};
@@ -43,23 +43,44 @@ pub fn Gallery() -> impl IntoView {
                 </LinkButton>
             </PageHead>
             {move || view! { <Filters query=query.get()/> }}
+            {move || {
+                let query = query.get();
+                let without_tag = query.clone().with_tag(None).href();
+                query
+                    .tag
+                    .clone()
+                    .map(|tag| {
+                        view! {
+                            <FilterTags label="Filters in use">
+                                <FilterTag
+                                    name="Tag"
+                                    value=format!("#{tag}")
+                                    href=without_tag
+                                    remove=format!("Remove the tag {tag} filter")
+                                />
+                            </FilterTags>
+                        }
+                    })
+            }}
             <Suspense fallback=|| view! { <Loading/> }>
                 {move || {
                     let query = query.get();
                     Suspend::new(async move {
                         match page.await {
                             Some(listing) => {
+                                let paged = query.clone();
                                 let href = Callback::new(move |page: u32| {
-                                    query.with_page(u64::from(page)).href()
+                                    paged.clone().with_page(u64::from(page)).href()
                                 });
+                                let has_class = query.class.is_some();
+                                let all_classes = query.with_class(None).href();
                                 view! {
                                     <Listing listing empty="No outfits here yet" href>
-                                        {query
-                                            .class
-                                            .map(|_| {
+                                        {has_class
+                                            .then(|| {
                                                 view! {
                                                     <LinkButton
-                                                        href=query.with_class(None).href()
+                                                        href=all_classes
                                                         kind=ButtonKind::Secondary
                                                     >
                                                         "All classes"
@@ -86,16 +107,29 @@ pub fn Gallery() -> impl IntoView {
 /// the gallery: every choice is a link to `query` changed.
 #[component]
 pub fn Filters(query: GalleryQuery, #[prop(default = true)] classes: bool) -> impl IntoView {
+    let orders = GallerySort::ALL.map(|sort| {
+        let href = query.clone().with_sort(sort).href();
+        (sort.label(), href, query.sort == sort)
+    });
+    let all_classes = query.clone().with_class(None).href();
+    let no_class = query.class.is_none();
+    let class_choices = Class::ALL.map(|class| {
+        let href = query.clone().with_class(Some(class)).href();
+        (
+            class.label(),
+            format!("hsl({} 65% 62%)", look::hue(class)),
+            href,
+            query.class == Some(class),
+        )
+    });
     view! {
         <FilterStrip>
             <Tabs label="Order" segmented=true>
-                {GallerySort::ALL
+                {orders
                     .into_iter()
-                    .map(|sort| {
+                    .map(|(label, href, current)| {
                         view! {
-                            <Tab href=query.with_sort(sort).href() current=query.sort == sort>
-                                {sort.label()}
-                            </Tab>
+                            <Tab href current>{label}</Tab>
                         }
                     })
                     .collect_view()}
@@ -104,19 +138,15 @@ pub fn Filters(query: GalleryQuery, #[prop(default = true)] classes: bool) -> im
                 .then(|| {
                     view! {
                         <ChipRow label="Class">
-                            <Chip href=query.with_class(None).href() on=query.class.is_none()>
+                            <Chip href=all_classes on=no_class>
                                 "All"
                             </Chip>
-                            {Class::ALL
+                            {class_choices
                                 .into_iter()
-                                .map(|class| {
+                                .map(|(label, tint, href, on)| {
                                     view! {
-                                        <Chip
-                                            href=query.with_class(Some(class)).href()
-                                            on=query.class == Some(class)
-                                            tint=Some(format!("hsl({} 65% 62%)", look::hue(class)))
-                                        >
-                                            {class.label()}
+                                        <Chip href on tint=Some(tint)>
+                                            {label}
                                         </Chip>
                                     }
                                 })

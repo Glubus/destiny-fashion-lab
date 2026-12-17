@@ -8,13 +8,14 @@ use async_trait::async_trait;
 use axum::http::request::Parts;
 use dfl_types::{
     account::{Imported, Me},
-    catalog::{CatalogPage, ItemResponse},
+    catalog::{CatalogPage, ItemResponse, RandomPool},
     gallery::GalleryPage,
     loadouts::Overview,
     my_outfits::MyOutfitsPage,
-    outfit::{CreatedOutfit, NewOutfit, Payload, SharedOutfit},
+    outfit::{Class, CreatedOutfit, NewOutfit, Payload, SharedOutfit},
     owned::Inventory,
     query::{catalog::CatalogQuery, gallery::GalleryQuery},
+    social::{Comment, Social},
     wear::Event,
 };
 use futures_util::{StreamExt as _, stream::BoxStream};
@@ -78,6 +79,10 @@ impl Backend for Rpc {
 
     async fn item(&self, _: &Parts, hash: u32) -> Result<ItemResponse, FnError> {
         Ok(services::catalog::item(&self.ctx, hash).await?)
+    }
+
+    async fn dice_pool(&self, _: &Parts, class: Class) -> Result<RandomPool, FnError> {
+        Ok(services::catalog::random_pool(&self.ctx, class).await?)
     }
 
     async fn gallery(&self, _: &Parts, query: GalleryQuery) -> Result<GalleryPage, FnError> {
@@ -156,6 +161,36 @@ impl Backend for Rpc {
 
     async fn set_saved(&self, who: &Parts, code: String, saved: bool) -> Result<(), FnError> {
         Ok(services::saved::set(&self.ctx, &self.caller(who), &code, saved).await?)
+    }
+
+    async fn outfit_social(&self, who: &Parts, code: String) -> Result<Social, FnError> {
+        Ok(services::social::social(&self.ctx, &self.caller(who), &code).await?)
+    }
+
+    async fn set_liked(&self, who: &Parts, code: String, liked: bool) -> Result<Social, FnError> {
+        Ok(services::social::set_liked(&self.ctx, &self.caller(who), &code, liked).await?)
+    }
+
+    async fn add_comment(
+        &self,
+        who: &Parts,
+        code: String,
+        body: String,
+    ) -> Result<Comment, FnError> {
+        Ok(services::social::add_comment(&self.ctx, &self.caller(who), &code, &body).await?)
+    }
+
+    async fn delete_comment(&self, who: &Parts, id: i64) -> Result<(), FnError> {
+        Ok(services::social::delete_comment(&self.ctx, &self.caller(who), id).await?)
+    }
+
+    async fn set_tags(
+        &self,
+        who: &Parts,
+        code: String,
+        tags: Vec<String>,
+    ) -> Result<Vec<String>, FnError> {
+        Ok(services::social::set_tags(&self.ctx, &self.caller(who), &code, &tags).await?)
     }
 
     async fn sign_out(&self, who: &Parts) -> Result<Option<String>, FnError> {

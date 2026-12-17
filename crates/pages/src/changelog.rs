@@ -10,6 +10,20 @@ use leptos_meta::{Meta, Title};
 /// change is a plain sentence about what a player sees.
 pub const RELEASES: &[UpdateRelease] = &[
     UpdateRelease {
+        version: "0.4.0",
+        date: "2026-12-17",
+        changes: &[
+            Change::new("Like a shared outfit, and see how many others did."),
+            Change::new(
+                "Comment under a shared outfit: the newest first, and its author or the outfit's creator can delete a comment. Sign in with Bungie to write one.",
+            ),
+            Change::new(
+                "Give an outfit up to 8 tags of your own, then open the gallery on a tag to see the outfits that carry it.",
+            ),
+            Change::new("The gallery keeps a tag filter in its order, class and page links."),
+        ],
+    },
+    UpdateRelease {
         version: "0.3.0",
         date: "2026-12-16",
         changes: &[
@@ -25,7 +39,9 @@ pub const RELEASES: &[UpdateRelease] = &[
             Change::new(
                 "Open an in-game loadout in the editor straight from DIM, and see which pieces of a look you own.",
             ),
-            Change::new("A button next to the dice switches between the male and the female body, keeping the outfit."),
+            Change::new(
+                "A button next to the dice switches between the male and the female body, keeping the outfit.",
+            ),
             Change::improved(
                 "Changing the page of the item picker keeps the list on screen instead of emptying it.",
             ),

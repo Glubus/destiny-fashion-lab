@@ -102,3 +102,24 @@
 .gu-choice.glass button {
   padding: 0 12px;
 }
+
+/* A count beside a choice, with the words. */
+.gu-seg-badge {
+  display: inline-block;
+  min-width: 17px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / .12);
+  color: var(--pv-text-2);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 17px;
+  text-align: center;
+}
+
+.gu-choice button[aria-pressed="true"] .gu-seg-badge,
+.gu-choice button[aria-selected="true"] .gu-seg-badge {
+  background: rgb(255 255 255 / .2);
+  color: #fff;
+}

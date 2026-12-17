@@ -2,12 +2,18 @@
 //! and the rules that tie its shaders' colors together.
 
 use dfl_types::{
-    catalog::ShaderColor,
+    catalog::{CatalogEntry, PoolOrnament, ShaderColor},
     outfit::{Label, Slot},
     query::catalog::CatalogQuery,
 };
 use leptos::prelude::*;
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
+
+/// How many times a shader is looked for under the color rule, each with a
+/// new draw of the families asked, before any shader will do.
+#[cfg_attr(not(feature = "hydrate"), allow(dead_code))]
+const TRIES: usize = 4;
 
 /// The places a shader goes: the five armor slots, then the weapon.
 pub(in crate::editor) const PLACES: usize = 6;
@@ -335,10 +341,186 @@ pub(super) fn draw_chosen<'a>(
     })
 }
 
+/// A shader of `pool` for the look: one the account owns (when `owned` is
+/// known), with the effect (when asked), that has the colors asked of every
+/// shader and the families of `reference` the rule still needs, and that
+/// fits the rule and is not `taken`. A new draw of the families is tried
+/// while none fits; past [`TRIES`] any shader found will do.
+#[cfg_attr(not(feature = "hydrate"), allow(dead_code))]
+pub(super) fn draw_shader<'a>(
+    pool: &'a [CatalogEntry],
+    settings: &Settings,
+    reference: Option<&[ShaderColor]>,
+    taken: &[u32],
+    owned: Option<&HashSet<u32>>,
+    mut draw: impl FnMut() -> f64,
+) -> Option<&'a CatalogEntry> {
+    let allowed: Vec<&CatalogEntry> = pool
+        .iter()
+        .filter(|shader| owned.is_none_or(|owned| owned.contains(&shader.hash)))
+        .filter(|shader| !settings.effect || shader.animated)
+        .collect();
+    let base: Vec<ShaderColor> = settings
+        .colors
+        .iter()
+        .copied()
+        .take(CatalogQuery::MAX_COLORS)
+        .collect();
+    let with_all = |colors: &[ShaderColor]| -> Vec<&'a CatalogEntry> {
+        allowed
+            .iter()
+            .copied()
+            .filter(|shader| colors.iter().all(|color| shader.colors.contains(color)))
+            .collect()
+    };
+    let mut last = Vec::new();
+    for _ in 0..TRIES {
+        let narrow = reference.map_or_else(
+            || base.clone(),
+            |reference| settings.shared.filter(&base, reference, draw()),
+        );
+        let mut found = with_all(&narrow);
+        // Nothing has those colors together: the rule is checked below.
+        if found.is_empty() && narrow != base {
+            found = with_all(&base);
+        }
+        if found.is_empty() {
+            break;
+        }
+        let fitting: Vec<&CatalogEntry> = found
+            .iter()
+            .copied()
+            .filter(|shader| {
+                !taken.contains(&shader.hash)
+                    && reference
+                        .is_none_or(|reference| settings.shared.fits(reference, &shader.colors))
+            })
+            .collect();
+        if let Some(at) = pick(fitting.len(), draw()) {
+            return Some(fitting[at]);
+        }
+        last = found;
+    }
+    pick(last.len(), draw()).map(|at| last[at])
+}
+
+/// An ornament of `slot` among `pool`, one the account owns when `owned` is
+/// known; `draw` in `0..1` picks. `None` when there is none.
+#[cfg_attr(not(feature = "hydrate"), allow(dead_code))]
+pub(super) fn draw_ornament<'a>(
+    pool: &'a [PoolOrnament],
+    slot: Slot,
+    owned: Option<&HashSet<u32>>,
+    draw: f64,
+) -> Option<&'a CatalogEntry> {
+    let fitting: Vec<&CatalogEntry> = pool
+        .iter()
+        .filter(|ornament| ornament.slot == slot)
+        .map(|ornament| &ornament.entry)
+        .filter(|entry| owned.is_none_or(|owned| owned.contains(&entry.hash)))
+        .collect();
+    pick(fitting.len(), draw).map(|at| fitting[at])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use ShaderColor::{Black, Blue, Red, White};
+
+    fn entry(hash: u32, colors: &[ShaderColor], animated: bool) -> CatalogEntry {
+        CatalogEntry {
+            hash,
+            name: hash.to_string(),
+            icon: None,
+            exotic: false,
+            source: None,
+            animated,
+            palette: None,
+            colors: colors.to_vec(),
+        }
+    }
+
+    #[test]
+    fn owned_only_never_draws_what_the_account_lacks() {
+        let pool = [
+            entry(1, &[Red], false),
+            entry(2, &[Red], false),
+            entry(3, &[Red], false),
+        ];
+        let owned = HashSet::from([2]);
+        let settings = Settings::default();
+        for draw in [0.0, 0.4, 0.99] {
+            let shader = draw_shader(&pool, &settings, None, &[], Some(&owned), || draw);
+            assert_eq!(shader.map(|shader| shader.hash), Some(2), "{draw}");
+        }
+        assert!(draw_shader(&pool, &settings, None, &[], Some(&HashSet::new()), || 0.5).is_none());
+        let ornaments = [
+            PoolOrnament {
+                slot: Slot::Helmet,
+                entry: entry(10, &[], false),
+            },
+            PoolOrnament {
+                slot: Slot::Helmet,
+                entry: entry(11, &[], false),
+            },
+            PoolOrnament {
+                slot: Slot::Arms,
+                entry: entry(12, &[], false),
+            },
+        ];
+        let owned = HashSet::from([11, 12]);
+        for draw in [0.0, 0.99] {
+            let found = draw_ornament(&ornaments, Slot::Helmet, Some(&owned), draw);
+            assert_eq!(found.map(|ornament| ornament.hash), Some(11));
+        }
+        assert!(draw_ornament(&ornaments, Slot::Legs, None, 0.5).is_none());
+    }
+
+    #[test]
+    fn the_effect_and_base_colors_narrow_the_shaders() {
+        let pool = [
+            entry(1, &[Red, Black], true),
+            entry(2, &[Red, Black], false),
+            entry(3, &[Blue], true),
+        ];
+        let effect = Settings {
+            effect: true,
+            ..Settings::default()
+        };
+        assert_eq!(
+            draw_shader(&pool, &effect, None, &[], None, || 0.99).map(|s| s.hash),
+            Some(3)
+        );
+        let red = Settings {
+            colors: vec![Red],
+            ..Settings::default()
+        };
+        for draw in [0.0, 0.99] {
+            let found = draw_shader(&pool, &red, None, &[], None, || draw);
+            assert!(matches!(found.map(|s| s.hash), Some(1 | 2)), "{draw}");
+        }
+    }
+
+    #[test]
+    fn the_color_rule_picks_a_fitting_shader_and_spares_the_taken() {
+        let pool = [
+            entry(1, &[Red, Black], false),
+            entry(2, &[Blue, White], false),
+            entry(3, &[Red], false),
+        ];
+        let clash = Settings {
+            shared: Shared::None,
+            ..Settings::default()
+        };
+        let reference = [Red];
+        for draw in [0.0, 0.5, 0.99] {
+            let found = draw_shader(&pool, &clash, Some(&reference), &[], None, || draw);
+            assert_eq!(found.map(|s| s.hash), Some(2), "{draw}");
+        }
+        // The only fitting shader is taken: another is better than none.
+        let found = draw_shader(&pool, &clash, Some(&reference), &[2], None, || 0.0);
+        assert!(found.is_some());
+    }
 
     fn shader(hash: u32, colors: &[ShaderColor]) -> Chosen {
         Chosen {

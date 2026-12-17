@@ -20,6 +20,16 @@ pub fn played(character: &Character) -> String {
         .unwrap_or_default()
 }
 
+/// An RFC 3339 time in words: "2 hours ago". The date it names where the
+/// browser's clock cannot read it, and on the server, which has no clock
+/// worth showing.
+#[must_use]
+pub fn when(iso: &str) -> String {
+    seconds_since(iso)
+        .map(ago)
+        .unwrap_or_else(|| iso.get(..10).unwrap_or(iso).to_owned())
+}
+
 /// Seconds from an ISO 8601 date to now, in the browser.
 #[cfg(feature = "hydrate")]
 fn seconds_since(iso: &str) -> Option<f64> {
@@ -33,7 +43,8 @@ fn seconds_since(_iso: &str) -> Option<f64> {
 }
 
 /// "just now", "5 minutes ago", "3 days ago".
-fn ago(seconds: f64) -> String {
+#[must_use]
+pub fn ago(seconds: f64) -> String {
     let (count, unit) = match seconds {
         s if s < 60.0 => return "just now".to_owned(),
         s if s < 3_600.0 => (s / 60.0, "minute"),

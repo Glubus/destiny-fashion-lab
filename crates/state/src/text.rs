@@ -27,6 +27,16 @@ pub enum Action {
     ReadBungie,
     /// A loadout read from a DIM link.
     ImportDim,
+    /// What people say about an outfit: its likes, comments and tags.
+    ReadSocial,
+    /// Liking an outfit, or taking the like back.
+    Like,
+    /// Writing a comment under an outfit.
+    Comment,
+    /// Deleting a comment.
+    DeleteComment,
+    /// Changing the tags of an outfit.
+    SetTags,
 }
 
 const SESSION_ENDED: &str = "Your Bungie session has ended: sign in again.";
@@ -104,7 +114,8 @@ pub fn explain(error: &FnError, action: Action) -> String {
         FnError::Api { status, body, .. } => (*status, body),
         FnError::Network(message) => {
             return match action {
-                Delete | SetSaved | Wear => NO_ANSWER.to_owned(),
+                Delete | SetSaved | Wear | ReadSocial | Like | Comment | DeleteComment
+                | SetTags => NO_ANSWER.to_owned(),
                 _ => message.clone(),
             };
         }
@@ -148,6 +159,27 @@ pub fn explain(error: &FnError, action: Action) -> String {
         (Wear, BadRequest) => "This outfit is for another class than this character.",
         (ReadSaved, SignedOut) => "Sign in to see your saved outfits.",
         (ReadOutfits, SignedOut) => "Sign in to see your outfits.",
+        (ReadSocial, Missing) | (Like, Missing) | (Comment, Missing) | (SetTags, Missing) => {
+            OUTFIT_GONE
+        }
+        (Like, SignedOut) | (DeleteComment, SignedOut) | (SetTags, SignedOut) => SESSION_ENDED,
+        (Comment, SignedOut) => "Sign in with Bungie to comment.",
+        (Comment, Limited) => "You are commenting too fast: try again in a moment.",
+        // The server says which word or which tag it refused.
+        (Comment, BadRequest) => {
+            return body
+                .description
+                .clone()
+                .unwrap_or_else(|| "The comment was refused.".to_owned());
+        }
+        (SetTags, BadRequest) => {
+            return body
+                .description
+                .clone()
+                .unwrap_or_else(|| "The tags were refused.".to_owned());
+        }
+        (DeleteComment, Forbidden) => "Only the comment's author can delete it.",
+        (SetTags, Forbidden) => "Only the creator can change this outfit's tags.",
         (Catalog, _) => return format!("Loading the catalog failed (error {status})."),
         (Item, _) => return format!("Loading the item failed (error {status})."),
         (Delete, _) => return format!("Deleting the outfit failed (error {status})."),
@@ -157,6 +189,15 @@ pub fn explain(error: &FnError, action: Action) -> String {
         (ReadOutfits, _) => return format!("Reading your outfits failed (error {status})."),
         (ReadBungie, _) => return format!("Reading it from Bungie failed (error {status})."),
         (ImportDim, _) => return format!("Reading the DIM loadout failed (error {status})."),
+        (ReadSocial, _) => {
+            return format!(
+                "Reading the outfit's likes, comments and tags failed (error {status})."
+            );
+        }
+        (Like, _) => return format!("Liking the outfit failed (error {status})."),
+        (Comment, _) => return format!("Writing the comment failed (error {status})."),
+        (DeleteComment, _) => return format!("Deleting the comment failed (error {status})."),
+        (SetTags, _) => return format!("Saving the tags failed (error {status})."),
     };
     text.to_owned()
 }

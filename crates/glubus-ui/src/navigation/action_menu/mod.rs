@@ -6,6 +6,15 @@ use crate::navigation::segmented::index_after_key;
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
 
+/// A small picture an entry shows in place of its words (which stay as its tooltip and accessible name): `image` over the optional `backdrop`, both full URLs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MenuGlyph {
+    pub image: String,
+    pub backdrop: Option<String>,
+    /// The words are shown beside the picture instead of only as its tooltip.
+    pub named: bool,
+}
+
 /// One entry of an [`ActionMenu`]: its words, what it does, and whether it is there now. An entry made with [`MenuAction::submenu`] does nothing itself: it opens
 /// the list it holds.
 #[derive(Clone, Debug)]
@@ -19,13 +28,15 @@ pub struct MenuAction {
     pub disabled: bool,
     /// Called when the entry is pointed at, for what it has to fetch before its list is read.
     pub on_reveal: Option<Callback<()>>,
+    /// Shown instead of the label.
+    pub glyph: Option<MenuGlyph>,
 }
 
 impl MenuAction {
     /// An entry that is always there.
     #[must_use]
     pub fn new(label: impl Into<String>, on_press: Callback<()>) -> Self {
-        Self { label: label.into(), on_press, shown: Signal::stored(true), submenu: None, disabled: false, on_reveal: None }
+        Self { label: label.into(), on_press, shown: Signal::stored(true), submenu: None, disabled: false, on_reveal: None, glyph: None }
     }
 
     /// An entry that opens `items` (which may change while the menu is on screen) to its right.
@@ -44,6 +55,12 @@ impl MenuAction {
     #[must_use]
     pub fn disabled(self) -> Self {
         Self { disabled: true, ..self }
+    }
+
+    /// The entry shows `glyph` instead of its label.
+    #[must_use]
+    pub fn glyph(self, glyph: MenuGlyph) -> Self {
+        Self { glyph: Some(glyph), ..self }
     }
 
     /// `on_reveal` runs when the entry is pointed at or its list opens.
@@ -87,7 +104,23 @@ fn MenuList(items: Vec<MenuAction>, close: Callback<()>) -> impl IntoView {
     items
         .into_iter()
         .map(|item| {
-            let MenuAction { label, on_press, shown, submenu, disabled, on_reveal } = item;
+            let MenuAction { label, on_press, shown, submenu, disabled, on_reveal, glyph } = item;
+            let title = glyph.is_some().then(|| label.clone());
+            let face = match glyph {
+                Some(MenuGlyph { image, backdrop, named }) => {
+                    let picture = view! {
+                        <span class="gu-amenu-glyph" style:background-image=backdrop.map(|url| format!("url({url})"))>
+                            <img src=image alt="" decoding="async"/>
+                        </span>
+                    };
+                    if named {
+                        view! { <span class="gu-amenu-named">{picture}<span>{label}</span></span> }.into_any()
+                    } else {
+                        picture.into_any()
+                    }
+                }
+                None => label.into_any(),
+            };
             let reveal = move || {
                 if let Some(on_reveal) = on_reveal {
                     on_reveal.run(());
@@ -102,12 +135,14 @@ fn MenuList(items: Vec<MenuAction>, close: Callback<()>) -> impl IntoView {
                         tabindex="-1"
                         disabled=disabled
                         hidden=move || !shown.get()
+                        title=title.clone()
+                        aria-label=title
                         on:click=move |_| {
                             close.run(());
                             on_press.run(());
                         }
                     >
-                        {label}
+                        {face}
                     </button>
                 }
                 .into_any(),
@@ -152,6 +187,8 @@ fn MenuList(items: Vec<MenuAction>, close: Callback<()>) -> impl IntoView {
                                 role="menuitem"
                                 tabindex="-1"
                                 aria-haspopup="menu"
+                                title=title.clone()
+                                aria-label=title
                                 aria-expanded=move || open.get().to_string()
                                 node_ref=parent
                                 on:click=move |_| {
@@ -172,7 +209,7 @@ fn MenuList(items: Vec<MenuAction>, close: Callback<()>) -> impl IntoView {
                                     }
                                 }
                             >
-                                <span class="gu-amenu-label">{label}</span>
+                                <span class="gu-amenu-label">{face}</span>
                                 <span class="gu-amenu-caret" aria-hidden="true">
                                     "\u{25B8}"
                                 </span>

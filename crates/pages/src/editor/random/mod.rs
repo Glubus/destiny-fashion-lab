@@ -15,13 +15,16 @@ use state::outfit::Editor;
 
 #[cfg(feature = "hydrate")]
 use dfl_types::{
-    catalog::{CatalogEntry, ShaderColor},
-    outfit::{Kind, Label, Slot},
+    catalog::{CatalogEntry, RandomPool, ShaderColor},
+    outfit::{Class, Kind, Label, Slot},
     query::catalog::CatalogQuery,
 };
 use leptos::prelude::*;
 #[cfg(feature = "hydrate")]
 use state::outfit::PickerTarget;
+#[cfg(feature = "hydrate")]
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
+use std::{collections::HashSet, sync::Arc};
 
 /// Which entry of a search to take: `draw` in `0..1` over `total` entries,
 /// as the page (from 1) and the place on that page, `page_size` to a page.
@@ -49,10 +52,6 @@ fn place_in(total: u64, page_size: u64, draw: f64) -> Option<(u64, usize)> {
 #[cfg(feature = "hydrate")]
 pub(super) const REROLL_MS: i32 = 1_000;
 
-/// How many pages of shaders are read for one that keeps the color rule.
-#[cfg(feature = "hydrate")]
-const TRIES: usize = 4;
-
 /// Sets `rolling` for [`REROLL_MS`]; `false` when it is already set: the
 /// press is ignored.
 pub(super) fn start_rolling(rolling: RwSignal<bool>) -> bool {
@@ -71,7 +70,9 @@ fn random() -> f64 {
 }
 
 /// The first page of `query`, and the query that read it: "owned only" goes
-/// when the account cannot say what it owns.
+/// when nobody is signed in. When Bungie cannot say what the account owns,
+/// nothing is read: a draw never puts what the account lacks under "owned
+/// only".
 #[cfg(feature = "hydrate")]
 async fn first_page(
     query: CatalogQuery,
@@ -79,7 +80,9 @@ async fn first_page(
     let query = CatalogQuery { page: 1, ..query };
     match server_fns::catalog(query.clone()).await {
         Ok(page) => Some((page, query)),
-        Err(error) if query.owned && error.refuses_owned_filter() => {
+        Err(error)
+            if query.owned && error.code() == Some(dfl_types::error::ErrorCode::Unauthorized) =>
+        {
             let query = CatalogQuery {
                 owned: false,
                 ..query
@@ -109,21 +112,22 @@ async fn draw(query: CatalogQuery) -> Option<CatalogEntry> {
     (at < items.len()).then(|| items.swap_remove(at))
 }
 
-/// A random page of what `query` finds.
+thread_local! {
+    /// The pool of each class, read once for as long as the page lives.
+    #[cfg(feature = "hydrate")]
+    static POOLS: RefCell<HashMap<Class, Rc<RandomPool>>> = RefCell::new(HashMap::new());
+}
+
+/// What a random look of `class` draws among: the server gives all of it in
+/// one answer, and the draws are made here. `None` when it cannot be read.
 #[cfg(feature = "hydrate")]
-async fn draw_page(query: CatalogQuery) -> Option<Vec<CatalogEntry>> {
-    let (first, query) = first_page(query).await?;
-    let pages = usize::try_from(first.total_pages).ok()?;
-    let page = u64::try_from(settings::pick(pages, random())? + 1).ok()?;
-    if page == 1 {
-        return Some(first.items);
+async fn pool_of(class: Class) -> Option<Rc<RandomPool>> {
+    if let Some(pool) = POOLS.with(|pools| pools.borrow().get(&class).cloned()) {
+        return Some(pool);
     }
-    Some(
-        server_fns::catalog(CatalogQuery { page, ..query })
-            .await
-            .ok()?
-            .items,
-    )
+    let pool = Rc::new(server_fns::dice_pool(class).await.ok()?);
+    POOLS.with(|pools| pools.borrow_mut().insert(class, pool.clone()));
+    Some(pool)
 }
 
 /// Puts a random entry of what `query` finds on `target`, then tells
@@ -154,12 +158,12 @@ struct Drawn {
 }
 
 #[cfg(feature = "hydrate")]
-impl From<CatalogEntry> for Drawn {
-    fn from(entry: CatalogEntry) -> Self {
+impl From<&CatalogEntry> for Drawn {
+    fn from(entry: &CatalogEntry) -> Self {
         Self {
             hash: entry.hash,
             label: entry.label(),
-            colors: entry.colors,
+            colors: entry.colors.clone(),
         }
     }
 }
@@ -192,10 +196,14 @@ fn shader_search(editor: Editor, settings: &Settings, colors: Vec<ShaderColor>) 
 }
 
 /// The color families of the first kept shader, which the others follow;
-/// `None` when no shader is kept. The chosen shaders know theirs; another
-/// is looked up by name.
+/// `None` when no shader is kept. The chosen shaders and the pool know
+/// theirs; another is looked up by name.
 #[cfg(feature = "hydrate")]
-async fn kept_reference(editor: Editor, settings: &Settings) -> Option<Vec<ShaderColor>> {
+async fn kept_reference(
+    editor: Editor,
+    settings: &Settings,
+    pool: &RandomPool,
+) -> Option<Vec<ShaderColor>> {
     let hash = (0..PLACES)
         .filter(|place| settings.keep_shader[*place])
         .find_map(|place| match Slot::ALL.get(place) {
@@ -204,6 +212,9 @@ async fn kept_reference(editor: Editor, settings: &Settings) -> Option<Vec<Shade
         })?;
     if let Some(chosen) = settings.chosen.iter().find(|chosen| chosen.hash == hash) {
         return Some(chosen.colors.clone());
+    }
+    if let Some(shader) = pool.shaders.iter().find(|shader| shader.hash == hash) {
+        return Some(shader.colors.clone());
     }
     let query = CatalogQuery {
         text: editor.label(hash),
@@ -219,73 +230,48 @@ async fn kept_reference(editor: Editor, settings: &Settings) -> Option<Vec<Shade
         .map(|entry| entry.colors)
 }
 
-/// One shader that is not `taken` and keeps the color rule with
-/// `reference`, among a random page of the search; another page is read
-/// while none on it does, and past [`TRIES`] any shader of the last one.
-#[cfg(feature = "hydrate")]
-async fn draw_shader(
-    editor: Editor,
-    settings: &Settings,
-    reference: Option<&[ShaderColor]>,
-    taken: &[u32],
-) -> Option<Drawn> {
-    let fits = |colors: &[ShaderColor]| {
-        reference.is_none_or(|reference| settings.shared.fits(reference, colors))
-    };
-    if !settings.chosen.is_empty() {
-        return settings::draw_chosen(&settings.chosen, &settings.colors, taken, fits, random())
-            .map(Drawn::from);
-    }
-    let mut last = Vec::new();
-    for _ in 0..TRIES {
-        let narrow = reference.map_or_else(
-            || settings.colors.clone(),
-            |reference| {
-                settings
-                    .shared
-                    .filter(&settings.colors, reference, random())
-            },
-        );
-        let widened = narrow != settings.colors;
-        let mut page = draw_page(shader_search(editor, settings, narrow))
-            .await
-            .unwrap_or_default();
-        // Nothing has those colors together: the rule is checked below.
-        if page.is_empty() && widened {
-            page = draw_page(shader_search(editor, settings, settings.colors.clone()))
-                .await
-                .unwrap_or_default();
-        }
-        if page.is_empty() {
-            break;
-        }
-        let fitting: Vec<usize> = (0..page.len())
-            .filter(|at| !taken.contains(&page[*at].hash) && fits(&page[*at].colors))
-            .collect();
-        if let Some(at) = settings::pick(fitting.len(), random()) {
-            return Some(Drawn::from(page.swap_remove(fitting[at])));
-        }
-        last = page;
-    }
-    let at = settings::pick(last.len(), random())?;
-    Some(Drawn::from(last.swap_remove(at)))
-}
-
 /// The shaders of a look with `places` places to dress, as many as the
-/// spread asks; the first one drawn sets the colors unless one is kept.
+/// spread asks; the first one drawn sets the colors unless one is kept
+/// (`reference`). They come from the chosen shaders, else the pool; both
+/// keep to `owned` when it is given.
 #[cfg(feature = "hydrate")]
-async fn draw_shaders(editor: Editor, settings: &Settings, places: usize) -> Vec<Drawn> {
+fn draw_shaders(
+    settings: &Settings,
+    pool: &RandomPool,
+    owned: Option<&HashSet<u32>>,
+    mut reference: Option<Vec<ShaderColor>>,
+    places: usize,
+) -> Vec<Drawn> {
     let count = settings.spread.count(places);
-    if count == 0 {
-        return Vec::new();
-    }
-    let mut reference = kept_reference(editor, settings).await;
+    let chosen: Vec<settings::Chosen> = settings
+        .chosen
+        .iter()
+        .filter(|shader| owned.is_none_or(|owned| owned.contains(&shader.hash)))
+        .cloned()
+        .collect();
     let mut drawn: Vec<Drawn> = Vec::with_capacity(count);
     for _ in 0..count {
         let taken: Vec<u32> = drawn.iter().map(|shader| shader.hash).collect();
-        let Some(shader) = draw_shader(editor, settings, reference.as_deref(), &taken).await else {
-            break;
+        let shader = if settings.chosen.is_empty() {
+            settings::draw_shader(
+                &pool.shaders,
+                settings,
+                reference.as_deref(),
+                &taken,
+                owned,
+                random,
+            )
+            .map(Drawn::from)
+        } else {
+            let fits = |colors: &[ShaderColor]| {
+                reference
+                    .as_deref()
+                    .is_none_or(|reference| settings.shared.fits(reference, colors))
+            };
+            settings::draw_chosen(&chosen, &settings.colors, &taken, fits, random())
+                .map(Drawn::from)
         };
+        let Some(shader) = shader else { break };
         reference.get_or_insert_with(|| shader.colors.clone());
         drawn.push(shader);
     }
@@ -296,27 +282,21 @@ async fn draw_shaders(editor: Editor, settings: &Settings, places: usize) -> Vec
 /// ornament (not an exotic's) on each legendary piece whose ornament is not
 /// kept, and shaders on each place whose shader is not kept, their colors
 /// tied by the settings' rule. The pieces, an exotic piece's ornament and
-/// the weapon stay. The look drawn goes first in `history`.
+/// the weapon stay. The look drawn goes first in `history`. With "owned
+/// only" on, `owned` (the hashes the account owns, when known) limits what
+/// is drawn.
 pub(super) fn random_look(
     editor: Editor,
     settings: Settings,
     history: RwSignal<Vec<super::history::Rolled>>,
+    owned: Option<Arc<HashSet<u32>>>,
 ) {
     #[cfg(feature = "hydrate")]
     leptos::task::spawn_local(async move {
         let class = editor.class.get_untracked();
-        let owned = settings.owned;
-        let search = move |slot| CatalogQuery {
-            kind: Kind::Ornament,
-            class,
-            slot: Some(slot),
-            text: String::new(),
-            page: 1,
-            owned,
-            effect: false,
-            colors: Vec::new(),
-            // An exotic ornament fits only an exotic piece.
-            exotic: Some(false),
+        let owned = owned.filter(|_| settings.owned);
+        let Some(pool) = pool_of(class).await else {
+            return;
         };
         // A universal ornament does not go on an exotic piece.
         let exotic_piece = |slot: Slot| {
@@ -335,22 +315,24 @@ pub(super) fn random_look(
         let shader_places: Vec<usize> = (0..PLACES)
             .filter(|place| settings.shaders && !settings.keep_shader[*place])
             .collect();
-        let ornaments = futures_util::future::join_all(
-            ornament_slots
-                .iter()
-                .map(|slot| async move { (*slot, draw(search(*slot)).await) }),
+        let reference = if shader_places.is_empty() {
+            None
+        } else {
+            kept_reference(editor, &settings, &pool).await
+        };
+        let shaders = draw_shaders(
+            &settings,
+            &pool,
+            owned.as_deref(),
+            reference,
+            shader_places.len(),
         );
-        let (ornaments, shaders) = futures_util::future::join(
-            ornaments,
-            draw_shaders(editor, &settings, shader_places.len()),
-        )
-        .await;
-        for (slot, ornament) in ornaments {
+        for slot in &ornament_slots {
             let target = PickerTarget {
-                slot: Some(slot),
+                slot: Some(*slot),
                 kind: Kind::Ornament,
             };
-            match ornament {
+            match settings::draw_ornament(&pool.ornaments, *slot, owned.as_deref(), random()) {
                 Some(entry) => wear(editor, target, entry.hash, &entry.label()),
                 None => editor.choose(target, None),
             }
@@ -369,7 +351,7 @@ pub(super) fn random_look(
         }
     });
     #[cfg(not(feature = "hydrate"))]
-    let _ = (editor, settings, history);
+    let _ = (editor, settings, history, owned);
 }
 
 #[cfg(test)]

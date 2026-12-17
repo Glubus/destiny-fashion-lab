@@ -202,7 +202,7 @@ pub enum Sort {
 }
 
 /// Gallery filters.
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default, Clone, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::IntoParams))]
 #[cfg_attr(feature = "openapi", into_params(parameter_in = Query))]
 pub struct Filter {
@@ -213,6 +213,8 @@ pub struct Filter {
     pub author: Option<i64>,
     /// Only outfits of this class.
     pub class: Option<Class>,
+    /// Only outfits carrying this tag; read like a tag, see `normalize_tag`.
+    pub tag: Option<String>,
 }
 
 /// Outfit format version 1.
@@ -759,10 +761,15 @@ impl ModelExt for Model {
         filter: &Filter,
         pagination: &query::PaginationQuery,
     ) -> Result<query::PageResponse<Self>, Error> {
+        let tag = filter
+            .tag
+            .as_deref()
+            .and_then(|tag| dfl_types::social::normalize_tag(tag).ok());
         let gallery = queries::outfits::Gallery {
             author: filter.author,
             class: filter.class.map(Class::as_str),
             popular: filter.sort == Sort::Popular,
+            tag: tag.as_deref(),
         };
         let pagination = bounded(pagination);
         let page =
@@ -788,6 +795,9 @@ impl ModelExt for Model {
     async fn remove(self, db: &DatabaseConnection, storage: &Storage) -> Result<(), Error> {
         let transaction = db.begin().await?;
         queries::saved_outfits::delete_of_outfit(&transaction, self.id).await?;
+        queries::outfit_likes::delete_of_outfit(&transaction, self.id).await?;
+        queries::outfit_comments::delete_of_outfit(&transaction, self.id).await?;
+        queries::outfit_tags::delete_of_outfit(&transaction, self.id).await?;
         queries::outfits::delete(&transaction, self.id).await?;
         transaction.commit().await?;
         if let Some(path) = self.image_path() {

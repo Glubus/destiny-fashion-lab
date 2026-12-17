@@ -40,6 +40,10 @@ pub struct Loadout {
     pub index: usize,
     /// Its name in the game; "Loadout 3" when the definition is unknown.
     pub name: String,
+    /// Bungie path of the icon it shows in game, when its definition is known.
+    pub icon: Option<String>,
+    /// Bungie path of the color tile behind the icon, when its definition is known.
+    pub color: Option<String>,
     /// The fashion of the loadout.
     pub outfit: CharacterOutfit,
 }
@@ -51,6 +55,8 @@ pub struct Definitions {
     /// Bucket of the weapons of the catalog.
     pub weapon_buckets: HashMap<u32, u32>,
     pub names: HashMap<u32, String>,
+    pub icons: HashMap<u32, String>,
+    pub colors: HashMap<u32, String>,
 }
 
 impl CharacterLoadouts {
@@ -122,10 +128,17 @@ impl Definitions {
             .filter_map(|(hash, bucket)| Some((hash, bucket.parse().ok()?)))
             .collect();
         let name_hashes: Vec<u32> = saved.iter().map(|(_, loadout)| loadout.name_hash).collect();
+        let icon_hashes: Vec<u32> = saved.iter().map(|(_, loadout)| loadout.icon_hash).collect();
+        let color_hashes: Vec<u32> = saved
+            .iter()
+            .map(|(_, loadout)| loadout.color_hash)
+            .collect();
         Ok(Self {
             catalog,
             weapon_buckets,
             names: definitions::Model::values(db, Definition::LoadoutName, &name_hashes).await?,
+            icons: definitions::Model::values(db, Definition::LoadoutIcon, &icon_hashes).await?,
+            colors: definitions::Model::values(db, Definition::LoadoutColor, &color_hashes).await?,
         })
     }
 }
@@ -204,6 +217,8 @@ pub fn map(
                     .get(&loadout.name_hash)
                     .cloned()
                     .unwrap_or_else(|| format!("Loadout {}", index + 1)),
+                icon: definitions.icons.get(&loadout.icon_hash).cloned(),
+                color: definitions.colors.get(&loadout.color_hash).cloned(),
                 outfit: assembly.finish(class, body),
             }
         })
@@ -266,6 +281,7 @@ mod tests {
             catalog,
             weapon_buckets: [(4001, KINETIC_BUCKET), (4002, ENERGY_BUCKET)].into(),
             names: [(10, "PvE".to_owned())].into(),
+            ..Definitions::default()
         }
     }
 

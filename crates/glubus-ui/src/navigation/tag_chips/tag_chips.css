@@ -1,0 +1,49 @@
+/* TagChips: a tag as a pill, the whole pill a link, and the cross that takes it off. */
+.gu-tag-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gu-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--pv-line);
+  border-radius: 999px;
+  background: rgb(255 255 255 / .03);
+  color: var(--pv-text-2);
+  font-size: 13px;
+}
+
+.gu-tag-chip:hover {
+  border-color: color-mix(in srgb, var(--pv-accent) 50%, var(--pv-line));
+}
+
+.gu-tag-chip-link {
+  padding: 4px 11px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.gu-tag-chip-link:hover {
+  color: var(--pv-accent);
+}
+
+.gu-tag-chip-remove {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 3px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--pv-text-3);
+  cursor: pointer;
+}
+
+.gu-tag-chip-remove:hover {
+  background: rgb(255 255 255 / .08);
+  color: var(--pv-danger);
+}

@@ -56,7 +56,13 @@ impl Owned {
 
 /// The answers computed lately, by account, in the app's shared store.
 #[derive(Default)]
-struct Cache(Mutex<HashMap<i64, (Instant, Arc<Owned>)>>);
+struct Cache {
+    entries: Mutex<HashMap<i64, (Instant, Arc<Owned>)>>,
+    /// One turn at a time for each account to read its profile: a page of
+    /// requests made together (a random look) would else each read the
+    /// 1.8 MB profile at once, and Bungie refuses some of them.
+    flights: Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
+}
 
 impl Cache {
     fn of(ctx: &AppContext) -> Arc<Self> {
@@ -68,20 +74,25 @@ impl Cache {
         cache
     }
 
+    fn flight(&self, account: i64) -> Option<Arc<tokio::sync::Mutex<()>>> {
+        let mut flights = self.flights.lock().ok()?;
+        Some(flights.entry(account).or_default().clone())
+    }
+
     fn fresh(&self, account: i64) -> Option<Arc<Owned>> {
-        let entries = self.0.lock().ok()?;
+        let entries = self.entries.lock().ok()?;
         let (at, owned) = entries.get(&account)?;
         (at.elapsed() < CACHE_LIFETIME).then(|| owned.clone())
     }
 
     fn forget(&self, account: i64) {
-        if let Ok(mut entries) = self.0.lock() {
+        if let Ok(mut entries) = self.entries.lock() {
             entries.remove(&account);
         }
     }
 
     fn keep(&self, account: i64, owned: Arc<Owned>) {
-        if let Ok(mut entries) = self.0.lock() {
+        if let Ok(mut entries) = self.entries.lock() {
             entries.retain(|_, (at, _)| at.elapsed() < CACHE_LIFETIME);
             entries.insert(account, (Instant::now(), owned));
         }
@@ -149,6 +160,15 @@ impl Owned {
         refresh: bool,
     ) -> Result<Arc<Self>, Error> {
         let cache = Cache::of(ctx);
+        if !refresh && let Some(owned) = cache.fresh(account) {
+            return Ok(owned);
+        }
+        let flight = cache.flight(account);
+        let _turn = match &flight {
+            Some(flight) => Some(flight.lock().await),
+            None => None,
+        };
+        // A request that waited for its turn finds the answer of the one before.
         if !refresh && let Some(owned) = cache.fresh(account) {
             return Ok(owned);
         }

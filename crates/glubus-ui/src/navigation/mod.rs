@@ -21,5 +21,6 @@ pub mod swatches;
 #[cfg(feature = "gpui")]
 pub mod switch;
 pub mod tabs;
+pub mod tag_chips;
 pub mod toggle;
 pub mod type_switch;

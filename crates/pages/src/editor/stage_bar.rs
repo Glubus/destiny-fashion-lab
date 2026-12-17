@@ -9,13 +9,14 @@ use crate::{
 };
 use glubus_ui::{
     ActionButton, ActionKind, ActionMenu, BarActions, BarPanel, ButtonKind, Chip, ChipRow,
-    Dropdown, FloatingBar, Icon, IconAction, LinkButton, LinkField, MenuAction, NoteKind, PageNote,
-    SaveForm,
+    Dropdown, FloatingBar, Icon, IconAction, IconGroup, LinkButton, LinkField, MenuAction,
+    NoteKind, PageNote, SaveForm,
 };
 use leptos::prelude::*;
 use state::{
     account::{LikelySignedIn, Session},
     outfit::Editor,
+    owned::Owned,
 };
 
 /// The slim bar over the stage: at the left what replaces the outfit (New, a
@@ -224,9 +225,15 @@ pub(super) fn StageBar(
             }
         });
     }
+    let owned = use_context::<Owned>();
     let random_look = Callback::new(move |()| {
         if super::random::start_rolling(rolling) {
-            super::random::random_look(editor, random.get_untracked(), history);
+            super::random::random_look(
+                editor,
+                random.get_untracked(),
+                history,
+                owned.and_then(Owned::hashes_untracked),
+            );
         }
     });
     let actions = vec![
@@ -283,8 +290,10 @@ pub(super) fn StageBar(
     view! {
         <FloatingBar>
             <NewOutfit editor open=new_open/>
-            <IconAction label="Random look" which=Icon::Dice on_press=random_look/>
-            <RandomSettings editor settings=random open=settings_open/>
+            <IconGroup>
+                <IconAction label="Random look" which=Icon::Dice on_press=random_look/>
+                <RandomSettings editor settings=random open=settings_open/>
+            </IconGroup>
             // The other body, the same outfit: the icon is the one it switches to.
             {move || {
                 let female = editor.body.get() == dfl_types::outfit::Body::Female;

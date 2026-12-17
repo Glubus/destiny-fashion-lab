@@ -33,13 +33,16 @@ impl GallerySort {
 
 /// What the gallery shows: an order, a class, a page (from 1), and
 /// optionally one creator's outfits (an account id), which `/creator/{id}`
-/// shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// shows, and the outfits that carry one tag (a normalized one, see
+/// [`crate::social::normalize_tag`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GalleryQuery {
     pub sort: GallerySort,
     pub class: Option<Class>,
     pub page: u64,
     pub author: Option<i64>,
+    #[serde(default)]
+    pub tag: Option<String>,
 }
 
 impl Default for GalleryQuery {
@@ -49,6 +52,7 @@ impl Default for GalleryQuery {
             class: None,
             page: 1,
             author: None,
+            tag: None,
         }
     }
 }
@@ -57,8 +61,8 @@ impl GalleryQuery {
     /// Outfits per page.
     pub const PAGE_SIZE: u64 = 12;
 
-    /// Reads the parameters of the `/gallery` URL (`sort`, `class`, `page`);
-    /// a missing or unknown value is the default.
+    /// Reads the parameters of the `/gallery` URL (`sort`, `class`, `page`,
+    /// `tag`); a missing or unknown value is the default.
     #[must_use]
     pub fn from_params(get: impl Fn(&str) -> Option<String>) -> Self {
         let sort = get("sort")
@@ -69,11 +73,13 @@ impl GalleryQuery {
             .and_then(|p| p.parse().ok())
             .filter(|&p| p >= 1)
             .unwrap_or(1);
+        let tag = get("tag").and_then(|tag| crate::social::normalize_tag(&tag).ok());
         Self {
             sort,
             class,
             page,
             author: None,
+            tag,
         }
     }
 
@@ -87,6 +93,9 @@ impl GalleryQuery {
         }
         if let Some(class) = self.class {
             params.push(format!("class={}", class.as_str()));
+        }
+        if let Some(tag) = &self.tag {
+            params.push(format!("tag={tag}"));
         }
         if self.page > 1 {
             params.push(format!("page={}", self.page));
@@ -122,6 +131,17 @@ impl GalleryQuery {
         }
     }
 
+    /// The same view of the outfits with another tag (`None`: all), back on
+    /// the first page.
+    #[must_use]
+    pub fn with_tag(self, tag: Option<String>) -> Self {
+        Self {
+            tag,
+            page: 1,
+            ..self
+        }
+    }
+
     /// The same view of another class (`None`: all), back on the first page.
     #[must_use]
     pub fn with_class(self, class: Option<Class>) -> Self {
@@ -149,6 +169,7 @@ mod tests {
             class: Some(Class::Warlock),
             page: 3,
             author: None,
+            tag: None,
         };
         assert_eq!(query.href(), "/gallery?sort=popular&class=warlock&page=3");
         let params = [("sort", "popular"), ("class", "warlock"), ("page", "3")];
@@ -163,16 +184,23 @@ mod tests {
         let junk = GalleryQuery::from_params(|key| {
             Some(match key {
                 "page" => "0".to_owned(),
+                "tag" => "!".to_owned(),
                 _ => "nonsense".to_owned(),
             })
         });
         assert_eq!(junk, GalleryQuery::default());
         assert_eq!(junk.href(), "/gallery");
         // One creator's outfits live at their own page.
-        let creator = query.with_author(Some(7));
+        let creator = query.clone().with_author(Some(7));
         assert_eq!(creator.href(), "/creator/7?sort=popular&class=warlock");
-        // Changing the order or the class goes back to the first page.
-        assert_eq!(query.with_sort(GallerySort::Recent).page, 1);
-        assert_eq!(query.with_class(None).page, 1);
+        // Changing the order, the class or the tag goes back to the first page.
+        assert_eq!(query.clone().with_sort(GallerySort::Recent).page, 1);
+        assert_eq!(query.clone().with_class(None).page, 1);
+        let tagged = query.with_tag(Some("iron-banner".to_owned()));
+        assert_eq!(tagged.page, 1);
+        assert_eq!(
+            tagged.href(),
+            "/gallery?sort=popular&class=warlock&tag=iron-banner"
+        );
     }
 }

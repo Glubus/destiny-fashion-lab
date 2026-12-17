@@ -25,10 +25,34 @@ pub struct Model {
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
+    #[sea_orm(has_many = "super::outfit_comments::Entity")]
+    OutfitComments,
+    #[sea_orm(has_many = "super::outfit_likes::Entity")]
+    OutfitLikes,
+    #[sea_orm(has_many = "super::outfit_tags::Entity")]
+    OutfitTags,
     #[sea_orm(has_many = "super::outfit_wear_counts::Entity")]
     OutfitWearCounts,
     #[sea_orm(has_many = "super::saved_outfits::Entity")]
     SavedOutfits,
+}
+
+impl Related<super::outfit_comments::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::OutfitComments.def()
+    }
+}
+
+impl Related<super::outfit_likes::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::OutfitLikes.def()
+    }
+}
+
+impl Related<super::outfit_tags::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::OutfitTags.def()
+    }
 }
 
 impl Related<super::outfit_wear_counts::Entity> for Entity {

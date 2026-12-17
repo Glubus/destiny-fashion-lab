@@ -39,3 +39,144 @@
   max-width: 1280px;
   gap: 24px;
 }
+
+/* ---- one shared outfit: the Social tab of the side panel ---- */
+.social {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.social-top {
+  display: grid;
+  gap: 10px;
+}
+
+.social-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.social-edit {
+  display: inline-flex;
+  margin-left: auto;
+}
+
+.social-tag-editor {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--pv-line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--pv-text) 2.5%, transparent);
+}
+
+.social-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.social-tag-input {
+  flex: 1 1 120px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--pv-border-strong);
+  border-radius: 999px;
+  background: var(--pv-bg);
+  color: var(--pv-text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.social-tag-input:focus {
+  border-color: var(--pv-accent);
+}
+
+.social-tag-preview {
+  color: var(--pv-text-2);
+  font-size: 12.5px;
+}
+
+.social-thread {
+  display: grid;
+  gap: 8px;
+}
+
+.social-comments-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.social-comments-head h3 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--pv-text);
+}
+
+.social-count {
+  color: var(--pv-text-3);
+  font-size: var(--pv-fs-meta);
+  letter-spacing: var(--pv-label-ls);
+}
+
+.social-comments {
+  display: grid;
+}
+
+.social-comment-form {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--pv-line);
+}
+
+.social-comment-input {
+  width: 100%;
+  min-height: 72px;
+  padding: 10px 12px;
+  border: 1px solid var(--pv-border-strong);
+  border-radius: 12px;
+  background: var(--pv-bg);
+  color: var(--pv-text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  resize: vertical;
+  outline: none;
+}
+
+.social-comment-input:focus {
+  border-color: var(--pv-accent);
+}
+
+.social-comment-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.social-counter {
+  color: var(--pv-text-3);
+  font-size: var(--pv-fs-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.social-counter-over {
+  color: var(--pv-danger);
+}
+
+.social-sign-in {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding-top: 12px;
+  border-top: 1px solid var(--pv-line);
+}

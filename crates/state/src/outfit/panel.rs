@@ -20,20 +20,24 @@ impl PickerTarget {
 }
 
 /// The editor's tabs. The wide layout keeps the armor slots in view and has
-/// the other two in the side column; the phone layout shows one of the
-/// three at a time in the panel under the stage.
+/// the others in the side column; the phone layout shows one at a time in the
+/// panel under the stage. `Social` is there only for an outfit with a share
+/// code, and is last in both lists so the ids of the others do not move.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PanelTab {
     Armor,
     Outfit,
     Pose,
+    Social,
 }
 
 impl PanelTab {
-    /// The tabs of the wide layout's side column.
-    pub const SIDE: [Self; 2] = [Self::Outfit, Self::Pose];
-    /// The tabs of the phone layout, in order.
-    pub const PHONE: [Self; 3] = [Self::Armor, Self::Outfit, Self::Pose];
+    /// The tabs of the wide layout's side column; the last only for a shared
+    /// outfit.
+    pub const SIDE: [Self; 3] = [Self::Outfit, Self::Pose, Self::Social];
+    /// The tabs of the phone layout, in order; the last only for a shared
+    /// outfit.
+    pub const PHONE: [Self; 4] = [Self::Armor, Self::Outfit, Self::Pose, Self::Social];
 
     /// The tab's name in the side column.
     #[must_use]
@@ -42,6 +46,7 @@ impl PanelTab {
             Self::Armor => "Armor",
             Self::Outfit => "Outfit",
             Self::Pose => "Pose",
+            Self::Social => "Social",
         }
     }
 
@@ -50,7 +55,7 @@ impl PanelTab {
     pub fn phone_label(self) -> &'static str {
         match self {
             Self::Outfit => "Look",
-            Self::Armor | Self::Pose => self.label(),
+            Self::Armor | Self::Pose | Self::Social => self.label(),
         }
     }
 
@@ -60,7 +65,7 @@ impl PanelTab {
     pub fn side(self) -> Self {
         match self {
             Self::Armor => Self::Outfit,
-            Self::Outfit | Self::Pose => self,
+            Self::Outfit | Self::Pose | Self::Social => self,
         }
     }
 }

@@ -16,6 +16,10 @@ pub type ManifestDefinitions = Entity;
 pub enum Kind {
     /// `DestinyLoadoutNameDefinition.name`.
     LoadoutName,
+    /// `DestinyLoadoutIconDefinition.iconImagePath`.
+    LoadoutIcon,
+    /// `DestinyLoadoutColorDefinition.colorImagePath`.
+    LoadoutColor,
     /// `inventory.bucketTypeHash` of a weapon, as a decimal string.
     WeaponBucket,
 }
@@ -25,6 +29,8 @@ impl Kind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::LoadoutName => "loadout_name",
+            Self::LoadoutIcon => "loadout_icon",
+            Self::LoadoutColor => "loadout_color",
             Self::WeaponBucket => "weapon_bucket",
         }
     }

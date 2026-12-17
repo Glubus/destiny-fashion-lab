@@ -40,6 +40,13 @@ impl Owned {
         self.hashes.get()
     }
 
+    /// The owned hashes, when known, read without subscribing: for what an
+    /// event handler asks.
+    #[must_use]
+    pub fn hashes_untracked(self) -> Option<Arc<HashSet<u32>>> {
+        self.hashes.get_untracked()
+    }
+
     /// Whether `hash` is known not to be owned: false while ownership is
     /// unknown.
     #[must_use]

@@ -1,7 +1,9 @@
 use serde::{Deserialize, Serialize};
 
 use cdn::AnimatedDyes;
-use dfl_types::catalog::{CatalogEntry, CatalogPage, DyePalette, ItemResponse, ShaderColor};
+use dfl_types::catalog::{
+    CatalogEntry, CatalogPage, DyePalette, ItemResponse, PoolOrnament, RandomPool, ShaderColor,
+};
 
 use super::common::Page;
 
@@ -99,25 +101,44 @@ pub fn item_response(item: items::Model, animated_dyes: &AnimatedDyes) -> ItemRe
 #[must_use]
 pub fn catalog_page(page: Page<CatalogItem>) -> CatalogPage {
     CatalogPage {
-        items: page
-            .items
-            .into_iter()
-            .filter_map(|item| {
-                Some(CatalogEntry {
-                    hash: u32::try_from(item.hash).ok()?,
-                    name: item.name,
-                    icon: item.icon,
-                    exotic: item.exotic,
-                    source: item.source,
-                    animated: item.animated,
-                    palette: item.palette,
-                    colors: item.colors,
-                })
-            })
-            .collect(),
+        items: page.items.into_iter().filter_map(entry).collect(),
         page: page.page,
         total_pages: page.total_pages,
         total_items: page.total_items,
+    }
+}
+
+/// The entry of the app for `item`; `None` for a hash that is not one.
+fn entry(item: CatalogItem) -> Option<CatalogEntry> {
+    Some(CatalogEntry {
+        hash: u32::try_from(item.hash).ok()?,
+        name: item.name,
+        icon: item.icon,
+        exotic: item.exotic,
+        source: item.source,
+        animated: item.animated,
+        palette: item.palette,
+        colors: item.colors,
+    })
+}
+
+/// The random look's pool from every shader and the ornaments of each slot.
+#[must_use]
+pub fn random_pool(
+    shaders: Vec<CatalogItem>,
+    ornaments: Vec<(dfl_types::outfit::Slot, Vec<CatalogItem>)>,
+) -> RandomPool {
+    RandomPool {
+        shaders: shaders.into_iter().filter_map(entry).collect(),
+        ornaments: ornaments
+            .into_iter()
+            .flat_map(|(slot, items)| {
+                items
+                    .into_iter()
+                    .filter_map(entry)
+                    .map(move |entry| PoolOrnament { slot, entry })
+            })
+            .collect(),
     }
 }
 

@@ -16,4 +16,5 @@ pub mod outfit;
 pub mod owned;
 pub mod pose;
 pub mod query;
+pub mod social;
 pub mod wear;

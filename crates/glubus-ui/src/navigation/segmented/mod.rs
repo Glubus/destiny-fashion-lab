@@ -87,6 +87,9 @@ pub fn Segmented(
     glass: bool,
     #[prop(optional)] disabled: Option<Callback<usize, bool>>,
     #[prop(optional)] role: SegmentedRole,
+    /// A small count beside choice `i` (a tab that says how much is inside it), `None` for none; a short list leaves the rest bare.
+    #[prop(optional_no_strip)]
+    badges: Option<Signal<Vec<Option<u32>>>>,
 ) -> impl IntoView {
     let ids = role.tab_ids();
     let count = options.len();
@@ -121,6 +124,19 @@ pub fn Segmented(
                             }
                         >
                             {text}
+                            {badges
+                                .map(|badges| {
+                                    view! {
+                                        {move || {
+                                            badges
+                                                .get()
+                                                .get(index)
+                                                .copied()
+                                                .flatten()
+                                                .map(|count| view! { <span class="gu-seg-badge">{count}</span> })
+                                        }}
+                                    }
+                                })}
                         </button>
                     }
                 })

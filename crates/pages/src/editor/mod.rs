@@ -1,6 +1,6 @@
 //! The editor page: the armor slots, the stage with its top bar, the
-//! outfit/pose panel and the item picker that flies out of the slot being
-//! edited.
+//! outfit, pose and social panel, and the item picker that flies out of the
+//! slot being edited.
 
 mod history;
 mod page;
@@ -17,7 +17,11 @@ pub use self::page::EditorPage;
 use self::picker::Picker;
 use self::slots::{ArmorCard, WeaponCard};
 use self::stage_bar::StageBar;
-use crate::{editor::pose_panel::PosePanel, stage::Stage};
+use crate::{
+    editor::pose_panel::PosePanel,
+    social::{OutfitSocial, SocialFeed},
+    stage::Stage,
+};
 use dfl_types::outfit::Slot;
 use glubus_ui::{
     CollapsibleColumn, EditorLayout, PhoneSide, Segmented, SegmentedRole, SidePanel, TabIds,
@@ -77,19 +81,44 @@ pub fn EditorView(
     });
     let open_slot = Memo::new(move |_| editor.picker.get().map(|target| target.slot));
     let random = self::random::remembered();
+    // The social side of a shared outfit, as a third tab of the side panel,
+    // with how much is inside it on the tab once the browser has read it.
+    let social = SocialFeed::new(saved.clone());
+    let has_social = social.is_some();
+    let social_badge = social.badge();
+    let side_badges = Signal::derive(move || {
+        let mut badges = vec![None::<u32>; PanelTab::SIDE.len()];
+        if has_social {
+            let at = index_of(&PanelTab::SIDE, PanelTab::Social);
+            badges[at] = social_badge.get().filter(|count| *count > 0);
+        }
+        badges
+    });
+    let phone_badges = Signal::derive(move || {
+        let mut badges = vec![None::<u32>; PanelTab::PHONE.len()];
+        if has_social {
+            let at = index_of(&PanelTab::PHONE, PanelTab::Social);
+            badges[at] = social_badge.get().filter(|count| *count > 0);
+        }
+        badges
+    });
     let side_names = PanelTab::SIDE
+        .into_iter()
+        .filter(|choice| has_social || *choice != PanelTab::Social)
         .map(|choice| choice.label().to_owned())
-        .to_vec();
+        .collect::<Vec<_>>();
     let side_index = Signal::derive(move || index_of(&PanelTab::SIDE, tab.get().side()));
     let phone_names = PanelTab::PHONE
+        .into_iter()
+        .filter(|choice| has_social || *choice != PanelTab::Social)
         .map(|choice| choice.phone_label().to_owned())
-        .to_vec();
+        .collect::<Vec<_>>();
     let phone_index = Signal::derive(move || index_of(&PanelTab::PHONE, tab.get()));
     // The phone's panel folded away under its tabs; picking a tab unfolds it.
     let phone_folded = RwSignal::new(false);
     let phone_side = Signal::derive(move || match tab.get() {
         PanelTab::Armor => PhoneSide::Left,
-        PanelTab::Outfit | PanelTab::Pose => PhoneSide::Right,
+        PanelTab::Outfit | PanelTab::Pose | PanelTab::Social => PhoneSide::Right,
     });
     view! {
         <EditorLayout
@@ -132,6 +161,7 @@ pub fn EditorView(
                         role=SegmentedRole::Tabs(PHONE_TABS)
                         options=phone_names.clone()
                         selected=phone_index
+                        badges=Some(phone_badges)
                         on_select=Callback::new(move |index: usize| {
                             if let Some(choice) = PanelTab::PHONE.get(index) {
                                 tab.set(*choice);
@@ -158,6 +188,7 @@ pub fn EditorView(
                                     label="Panel"
                                     options=side_names.clone()
                                     selected=side_index
+                                    badges=Some(side_badges)
                                     on_select=Callback::new(move |index: usize| {
                                         if let Some(choice) = PanelTab::SIDE.get(index) {
                                             tab.set(*choice);
@@ -166,7 +197,7 @@ pub fn EditorView(
                                 />
                             }
                         }>
-                            // Both tabs stay mounted so switching keeps their state.
+                            // Every pane stays mounted so switching keeps their state.
                             // Folded, the column shows the weapon's tiles whatever the
                             // tab (`[hidden]` wins over any rule, hence here).
                             <TabPane
@@ -186,6 +217,17 @@ pub fn EditorView(
                             >
                                 <PosePanel editor/>
                             </TabPane>
+                            <Show when=move || has_social>
+                                <TabPane
+                                    id=phone_panel(PanelTab::Social)
+                                    labelled_by=phone_tab(PanelTab::Social)
+                                    hidden=Signal::derive(move || {
+                                        tab.get().side() != PanelTab::Social
+                                    })
+                                >
+                                    <OutfitSocial feed=social/>
+                                </TabPane>
+                            </Show>
                         </SidePanel>
                     </CollapsibleColumn>
                 }

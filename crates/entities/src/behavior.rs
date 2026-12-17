@@ -7,7 +7,8 @@
 use sea_orm::{ActiveModelBehavior, ActiveValue, ConnectionTrait, DbErr};
 
 use crate::{
-    accounts, items, manifest_definitions, manifest_imports, outfits, saved_outfits, sessions,
+    accounts, items, manifest_definitions, manifest_imports, outfit_comments, outfit_likes,
+    outfit_tags, outfits, saved_outfits, sessions,
 };
 
 /// `before_save` of the tables that have an `updated_at` column.
@@ -36,6 +37,9 @@ touch_on_update!(
     items,
     manifest_definitions,
     manifest_imports,
+    outfit_comments,
+    outfit_likes,
+    outfit_tags,
     outfits,
     saved_outfits,
     sessions,

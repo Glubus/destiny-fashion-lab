@@ -9,12 +9,12 @@ use dfl_types::{
     wear::{Event, Outcome, PartKind, PlanPart, Status},
 };
 use glubus_ui::{
-    ActionButton, ActionKind, BarPanel, ButtonKind, EmblemList, LinkButton, MenuAction, NoteKind,
-    PageNote, StatusItem, StatusList, StatusState,
+    ActionButton, ActionKind, BarPanel, ButtonKind, EmblemList, LinkButton, MenuAction, MenuGlyph,
+    NoteKind, PageNote, StatusItem, StatusList, StatusState,
 };
 use leptos::prelude::*;
 use leptos_router::hooks::{use_location, use_query_map};
-use state::{account::Session, outfit::Editor};
+use state::{account::Session, api::icon_url, outfit::Editor};
 
 /// An in-game loadout slot of a character, as the panel offers it.
 #[derive(Debug, Clone, PartialEq)]
@@ -22,32 +22,16 @@ struct Slot {
     /// From 0, as Bungie numbers them.
     index: usize,
     name: String,
+    /// Full URLs of the icon of the loadout and of the color tile behind it.
+    glyph: Option<MenuGlyph>,
 }
 
 /// What the player sees of slot `index`: the name it has, else its number.
 fn slot_label(slots: &[Slot], index: usize) -> String {
-    slots
-        .iter()
-        .find(|slot| slot.index == index)
-        .map_or_else(
-            || format!("loadout {}", index + 1),
-            |slot| format!("“{}” (loadout {})", slot.name, index + 1),
-        )
-}
-
-/// `path` as a value of a query parameter: everything but unreserved
-/// characters and `/` in percent form.
-fn percent_encoded(path: &str) -> String {
-    use std::fmt::Write as _;
-
-    path.bytes().fold(String::new(), |mut out, byte| {
-        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~' | b'/') {
-            out.push(char::from(byte));
-        } else {
-            let _ = write!(out, "%{byte:02X}");
-        }
-        out
-    })
+    slots.iter().find(|slot| slot.index == index).map_or_else(
+        || format!("loadout {}", index + 1),
+        |slot| format!("“{}” (loadout {})", slot.name, index + 1),
+    )
 }
 
 /// One ornament or shader of the run.
@@ -240,7 +224,7 @@ pub fn WearInGame(
         } else {
             format!("{}?{search}", location.pathname.get())
         };
-        format!("/auth/bungie?next={}", percent_encoded(&next))
+        format!("/auth/bungie?next={}", crate::percent_encoded(&next))
     };
     let signed_out = move || {
         wanted.get_value().is_some()
@@ -288,6 +272,11 @@ pub fn WearInGame(
                                 .map(|loadout| Slot {
                                     index: loadout.index,
                                     name: loadout.name,
+                                    glyph: loadout.icon.as_deref().map(|icon| MenuGlyph {
+                                        image: icon_url(icon),
+                                        backdrop: loadout.color.as_deref().map(icon_url),
+                                        named: true,
+                                    }),
                                 })
                                 .collect();
                             (owner.character.id, found)
@@ -385,8 +374,11 @@ pub fn WearInGame(
         let list = fitting.get();
         let items = if list.is_empty() {
             vec![
-                MenuAction::new("None of your characters is of this class", Callback::new(|()| {}))
-                    .disabled(),
+                MenuAction::new(
+                    "None of your characters is of this class",
+                    Callback::new(|()| {}),
+                )
+                .disabled(),
             ]
         } else {
             list.into_iter()
@@ -397,23 +389,45 @@ pub fn WearInGame(
                         .map(|(_, found)| found.clone())
                         .unwrap_or_default();
                     let equipped = {
+                        let emblem = character.emblem_path.clone();
                         let character = character.clone();
-                        MenuAction::new(
+                        let action = MenuAction::new(
                             "Equipped",
                             Callback::new(move |()| go.run((character.clone(), None))),
-                        )
+                        );
+                        // What the character wears now: its emblem, then the words.
+                        match emblem.as_deref() {
+                            Some(emblem) => action.glyph(MenuGlyph {
+                                image: icon_url(emblem),
+                                backdrop: None,
+                                named: true,
+                            }),
+                            None => action,
+                        }
                     };
                     let loadouts = found.iter().map(|slot| {
                         let character = character.clone();
                         let index = slot.index;
-                        MenuAction::new(
+                        let action = MenuAction::new(
                             slot_label(&found, index),
                             Callback::new(move |()| go.run((character.clone(), Some(index)))),
-                        )
+                        );
+                        match slot.glyph.clone() {
+                            Some(glyph) => action.glyph(glyph),
+                            None => action,
+                        }
                     });
                     let entries: Vec<MenuAction> =
                         std::iter::once(equipped).chain(loadouts).collect();
-                    MenuAction::submenu(character.title(), Signal::stored(entries))
+                    let entry = MenuAction::submenu(character.title(), Signal::stored(entries));
+                    match character.emblem_path.as_deref() {
+                        Some(emblem) => entry.glyph(MenuGlyph {
+                            image: icon_url(emblem),
+                            backdrop: None,
+                            named: false,
+                        }),
+                        None => entry,
+                    }
                 })
                 .collect()
         };

@@ -60,18 +60,18 @@ pub(in crate::editor) fn RandomSettings(
         };
         async move {
             if !shown {
-                return Vec::new();
+                return (Vec::new(), 0);
             }
             server_fns::catalog(query)
                 .await
-                .map(|page| page.items)
+                .map(|page| (page.items, page.total_items))
                 .unwrap_or_default()
         }
     });
     #[cfg(not(feature = "hydrate"))]
     let found = {
         let _ = editor;
-        LocalResource::new(|| async { Vec::<dfl_types::catalog::CatalogEntry>::new() })
+        LocalResource::new(|| async { (Vec::<dfl_types::catalog::CatalogEntry>::new(), 0_u64) })
     };
     let toggle = move |shader: Chosen| {
         Callback::new(move |()| settings.update(|s| s.toggle_chosen(shader.clone())))
@@ -86,6 +86,7 @@ pub(in crate::editor) fn RandomSettings(
         found
             .get()
             .unwrap_or_default()
+            .0
             .into_iter()
             .take(SHOWN)
             .map(|entry| {
@@ -98,6 +99,16 @@ pub(in crate::editor) fn RandomSettings(
                 shader_tile(shader.clone(), selected, toggle(shader))
             })
             .collect_view()
+    };
+    // The shaders the search found beyond the tiles shown.
+    let more = move || {
+        let (items, total) = found.get().unwrap_or_default();
+        let hidden = total.saturating_sub(items.len().min(SHOWN) as u64);
+        (hidden > 0).then(|| {
+            view! {
+                <PageNote kind=NoteKind::Small>{format!("+{hidden} more: type to narrow the search.")}</PageNote>
+            }
+        })
     };
     let chosen = move || {
         settings
@@ -218,6 +229,7 @@ pub(in crate::editor) fn RandomSettings(
                 on_input=Callback::new(move |value: String| text.set(value))
             />
             <div class="gu-drop-tiles">{results}</div>
+            {more}
             <FilterRow>
                 {move || {
                     settings
