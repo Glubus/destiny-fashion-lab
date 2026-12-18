@@ -29,6 +29,47 @@ const VERSION: u32 = 1;
 const BROADCAST_LEN: usize = 8;
 const CONDITION_LEN: usize = 16;
 
+/// Art arrangement patterns of the hunter helmets that take the cloak's
+/// hood off in game, from the community's list (Couturier, Omnioculus,
+/// Unobjective, Blanka, Rat King's Crown, Navigator's Crown, Thy Fearful
+/// Symmetry, Chromacloak Visage, Totembreaker's Mask) and the Autonomous
+/// Flayer Mask. The game's data holds no flag for it: the helmets' art
+/// arrangements are the same as any other helmet's.
+const HOOD_REMOVERS: [u32; 20] = [
+    3_953_017_944,
+    2_817_743_211,
+    231_202_382,
+    3_570_634_205,
+    1_049_966_768,
+    2_611_636_131,
+    2_147_732_898,
+    1_436_193_081,
+    1_905_743_940,
+    3_642_578_815,
+    4_246_051_178,
+    2_320_239_905,
+    1_769_717_490,
+    388_275_593,
+    3_688_222_672,
+    1_709_579_907,
+    535_506_434,
+    1_258_503_385,
+    1_295_018_021,
+    4_180_747_585,
+];
+
+/// Height, in meters, above which a part of a hunter's class item is the
+/// hood: hooded cloaks reach 1.87 and more, hoodless ones stay under 1.77.
+pub const HOOD_TOP: f32 = 1.78;
+
+/// Whether an item drawn with one of `patterns` takes the cloak's hood off.
+#[must_use]
+pub fn removes_hood(patterns: &[u32]) -> bool {
+    patterns
+        .iter()
+        .any(|pattern| HOOD_REMOVERS.contains(pattern))
+}
+
 /// A part of an item drawn with one pattern: its index range in the
 /// geometry, as the render metadata gives it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -168,5 +209,14 @@ mod tests {
             CoopTable::parse(b"D2DA\x01\0\0\0"),
             Err(Error::Coop(_))
         ));
+    }
+
+    #[test]
+    fn a_helmet_of_the_list_takes_the_hood_off() {
+        // Couturier Mask's pattern, then a pattern of any other helmet.
+        assert!(removes_hood(&[3_953_017_944]));
+        assert!(removes_hood(&[1, 4_180_747_585]));
+        assert!(!removes_hood(&[1_912_138_924, 7]));
+        assert!(!removes_hood(&[]));
     }
 }

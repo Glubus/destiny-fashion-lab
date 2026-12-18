@@ -29,7 +29,7 @@ pub use self::{
     error::Error,
     gear::{
         Arrangement, ArtContentSet, Body, Content, CoopTable, Files, Gear, GearAsset, GearSet,
-        IndexSet, PartKey, Pattern, Region,
+        HOOD_TOP, IndexSet, PartKey, Pattern, Region, removes_hood,
     },
     geometry::{
         BoundingVolume, BufferData, DEFAULT_RENDER_STAGES, DecodeOptions, DyeTarget,

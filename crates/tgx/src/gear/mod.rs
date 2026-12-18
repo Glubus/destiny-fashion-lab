@@ -13,6 +13,6 @@ pub use self::{
     arrangement::{Arrangement, ArtContentSet, GearSet, Pattern, Region},
     asset::{Content, Files, GearAsset, IndexSet},
     body::Body,
-    coop::{CoopTable, PartKey},
+    coop::{CoopTable, HOOD_TOP, PartKey, removes_hood},
     gear_file::Gear,
 };

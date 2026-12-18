@@ -34,6 +34,8 @@ pub(crate) struct MeshBuffers {
     weights: VertexBuffer<Vec4>,
     /// In the rest pose.
     aabb: AxisAlignedBoundingBox,
+    /// Height of each vertex in the rest pose.
+    heights: Vec<f32>,
 }
 
 impl MeshBuffers {
@@ -41,6 +43,7 @@ impl MeshBuffers {
         let positions: Vec<Vec3> = v.positions.iter().map(|&p| Vec3::from(p)).collect();
         Self {
             aabb: AxisAlignedBoundingBox::new_with_positions(&positions),
+            heights: positions.iter().map(|p| p.y).collect(),
             positions: VertexBuffer::new_with_data(context, &positions),
             normals: buffer(context, &v.normals, |&n| Vec3::from(n)),
             tangents: buffer(context, &v.tangents, |&t| Vec4::from(t)),
@@ -104,6 +107,8 @@ pub(crate) struct PartGeometry {
     /// Whether the cross-item rules let it show: a part reading a channel
     /// no equipped item broadcasts is discarded whole in game.
     pub(crate) drawn: bool,
+    /// The highest vertex of the part in the rest pose, in meters.
+    pub(crate) top: f32,
 }
 
 impl PartGeometry {
@@ -121,6 +126,12 @@ impl PartGeometry {
             placement: placement.clone(),
             key,
             drawn: true,
+            top: part
+                .triangles
+                .iter()
+                .filter_map(|&index| buffers.heights.get(index as usize))
+                .copied()
+                .fold(f32::MIN, f32::max),
         }
     }
 

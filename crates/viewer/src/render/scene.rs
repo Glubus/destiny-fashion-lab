@@ -6,7 +6,7 @@ use std::{
     rc::Rc,
 };
 
-use tgx::{CoopTable, DyeAnimations, EffectTable};
+use tgx::{CoopTable, DyeAnimations, EffectTable, HOOD_TOP, removes_hood};
 use three_d::InnerSpace;
 use three_d::{
     AxisAlignedBoundingBox, Camera, ClearState, Context, Geometry, RenderTarget, Vec3, Viewport,
@@ -25,6 +25,8 @@ use crate::render::textures::fallbacks::Fallbacks;
 
 /// Armor slots: helmet, arms, chest, legs, class item.
 pub const SLOTS: usize = 5;
+const HELMET: usize = 0;
+const CLASS_ITEM: usize = 4;
 /// Side of the key light's shadow map, in texels.
 const SHADOW_MAP_SIZE: u32 = 2048;
 
@@ -154,6 +156,13 @@ impl Scene {
                 .needs(&part.geometry.key)
                 .iter()
                 .all(|channel| broadcast.contains(channel));
+        }
+        // A helmet that takes the hunter's hood off: the class item's parts
+        // up at the head go.
+        if removes_hood(&self.slot_patterns[HELMET]) {
+            for part in &mut self.slots[CLASS_ITEM] {
+                part.geometry.drawn &= part.geometry.top <= HOOD_TOP;
+            }
         }
         // The game's shaders read the same channels.
         *self.fallbacks.game.channels.borrow_mut() = broadcast;
