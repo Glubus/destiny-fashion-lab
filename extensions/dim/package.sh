@@ -11,4 +11,6 @@ for t in chrome firefox safari; do
   if [ "$t" = firefox ]; then cp manifest.firefox.json "$d/manifest.json"; else cp manifest.json "$d/manifest.json"; fi
   (cd "$d" && zip -qr "../d2fl-dim-$t.zip" .)
 done
-echo "Built dist/d2fl-dim-{chrome,firefox,safari}.zip"
+# An .xpi is the Firefox zip under its own name.
+cp dist/d2fl-dim-firefox.zip dist/d2fl-dim-firefox.xpi
+echo "Built dist/d2fl-dim-{chrome,firefox,safari}.zip and dist/d2fl-dim-firefox.xpi"

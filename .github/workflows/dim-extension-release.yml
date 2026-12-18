@@ -29,6 +29,7 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" \
             extensions/dim/dist/d2fl-dim-chrome.zip \
+            extensions/dim/dist/d2fl-dim-firefox.xpi \
             --title "D2FL for DIM ${GITHUB_REF_NAME#dim-extension-v}" \
             --notes "Browser extension for Chrome, Edge and Brave: look at Destiny Fashion Lab looks inside DIM, and set them on a loadout.
 
