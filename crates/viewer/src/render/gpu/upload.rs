@@ -314,13 +314,15 @@ fn upload_mesh(
     parts: &mut Vec<GpuPart>,
 ) {
     let buffers = Rc::new(MeshBuffers::new(upload.context, &mesh.vertices));
-    for part in mesh
-        .parts
-        .iter()
-        .filter(|p| !p.triangles.is_empty() && !is_distortion(p))
-    {
+    for part in mesh.parts.iter().filter(|p| !p.triangles.is_empty()) {
         let shading = Shading::of(part);
         let (patterns, mut games) = materials(part);
+        // A distortion card shows nothing as a plain glow: only the game's
+        // own material of it draws.
+        let distortion = is_distortion(part);
+        if distortion && games.is_empty() {
+            continue;
+        }
         let geometry = || upload.geometry(&buffers, pattern, part);
         // The game's own material of the pass the part draws in replaces
         // the ported one; its other passes draw too.
@@ -334,6 +336,7 @@ fn upload_mesh(
                 geometry(),
                 PartMaterial::Game(games.swap_remove(own)),
             )),
+            None if distortion => {}
             None => {
                 let material = upload.material(shading, plates.clone(), dyes, patterns, part);
                 parts.push(Gm::new(geometry(), PartMaterial::Gear(material)));
