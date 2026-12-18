@@ -1,7 +1,6 @@
 //! Geometry with plates: every part draws from the geometry's plate atlas.
 
 use std::collections::{HashMap, HashSet};
-use std::error::Error;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -20,6 +19,10 @@ use crate::item::load::resolve::{Resolved, Textures, item_image};
 use crate::item::push::{Build, bucket_of, flush, needs_effect_shader, push_part, stage_of};
 use crate::item::push::plate_less::{pattern_texture, push_plate_less, sheet_material};
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a part's carriers: the build, the resolved material set and the tables"
+)]
 pub(crate) fn push_item(
     build: &mut Build,
     item: &LoadedItem,

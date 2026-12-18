@@ -115,6 +115,8 @@ pub fn ChangelogNotice(version: &'static str) -> impl IntoView {
 
 #[cfg(test)]
 mod tests {
+    use glubus_ui::Change;
+
     use super::*;
 
     const RELEASES: &[UpdateRelease] = &[

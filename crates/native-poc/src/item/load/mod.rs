@@ -31,9 +31,9 @@ use crate::item::push::plated::{push_item};
 
 /// The cross-item rules, the animated dyes and the iridescence lookup, as the
 /// web viewer reads them from `game-assets`.
-const COOP: &[u8] = include_bytes!("../../../../game-assets/coop.bin");
-const DYE_ANIMATIONS: &[u8] = include_bytes!("../../../../game-assets/dye-animations.bin");
-const IRIDESCENCE: &[u8] = include_bytes!("../../../../game-assets/iridescence-lookup.png");
+const COOP: &[u8] = include_bytes!("../../../../../game-assets/coop.bin");
+const DYE_ANIMATIONS: &[u8] = include_bytes!("../../../../../game-assets/dye-animations.bin");
+const IRIDESCENCE: &[u8] = include_bytes!("../../../../../game-assets/iridescence-lookup.png");
 
 /// Downloads and decodes the armor set of `class` plus `shader_hash` (`0`
 /// for no shader). `origin` is the site serving the catalog API and the

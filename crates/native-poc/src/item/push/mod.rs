@@ -100,11 +100,6 @@ pub(crate) fn bucket_parts(bucket: usize) -> (Stage, bool, bool) {
     }
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "a part's carriers: the build, the resolved material set and the tables"
-)]
-
 /// Appends a part's triangles to `out`, counting them; the plates, not the
 /// glows or the plate-less parts, frame the camera.
 pub(crate) fn push_part(
