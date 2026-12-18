@@ -320,6 +320,19 @@ impl Scene {
         self.orbit.zoom(factor);
     }
 
+    /// Like [`Self::zoom`], keeping the point under `screen` (fractions of
+    /// the canvas from its top-left corner) where it is on screen. Zooms
+    /// about the middle when no point is under it.
+    pub fn zoom_at(&mut self, factor: f32, screen: [f32; 2]) {
+        // The camera as the orbit has it now: wheel events can come faster
+        // than frames.
+        self.orbit.aim(&mut self.camera);
+        match self.point_under(screen, self.orbit.target.into()) {
+            Some(focus) => self.orbit.zoom_toward(factor, Vec3::from(focus)),
+            None => self.orbit.zoom(factor),
+        }
+    }
+
     /// The scene as it stands (camera included) as an opaque RGBA8 image of
     /// `width` × `height` pixels, rows top-first: `width * height * 4` bytes.
     ///

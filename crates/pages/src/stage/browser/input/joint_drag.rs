@@ -65,7 +65,7 @@ pub fn joint_down(event: &ev::PointerEvent, joint: JointId, editor: Editor) {
 
 /// Where `event` is on the canvas, as fractions from its top-left
 /// corner.
-fn screen_point(event: &ev::PointerEvent) -> Option<[f32; 2]> {
+pub(super) fn screen_point(event: &ev::MouseEvent) -> Option<[f32; 2]> {
     STATE.with_borrow(|state| {
         let rect = state.as_ref()?.canvas.get_bounding_client_rect();
         (rect.width() > 0.0 && rect.height() > 0.0).then(|| {

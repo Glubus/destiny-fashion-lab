@@ -60,6 +60,16 @@ impl Orbit {
         self.distance = (self.distance * factor).clamp(Self::MIN_DISTANCE, Self::MAX_DISTANCE);
     }
 
+    /// Moves closer or farther like [`Self::zoom`], and shifts the target so
+    /// that `focus` (a point on the plane through the target facing the
+    /// camera) stays where it is on screen.
+    pub(super) fn zoom_toward(&mut self, factor: f32, focus: Vec3) {
+        let before = self.distance;
+        self.zoom(factor);
+        let applied = self.distance / before;
+        self.target += (focus - self.target) * (1.0 - applied);
+    }
+
     /// Points at the middle of `aabb`, far enough to see all of it.
     pub(super) fn fit(&mut self, aabb: &AxisAlignedBoundingBox) {
         let radius = aabb.size().magnitude() / 2.0;
@@ -233,6 +243,22 @@ mod tests {
         // The canvas measures y down, the projection up.
         let screen_y = 0.5 * (1.0 - 0.7) + 0.2;
         assert!((1.0 - shown[1] - screen_y).abs() < 1e-6);
+    }
+
+    #[test]
+    fn zooming_toward_a_point_keeps_it_where_it_is_on_screen() {
+        let mut orbit = Orbit::default();
+        orbit.drag(40.0, -25.0);
+        // A point on the plane through the target facing the camera.
+        let camera = orbit.camera();
+        let right = camera.right_direction();
+        let focus = orbit.target + right * 0.3 + camera.up() * 0.2;
+        let at = |orbit: &Orbit| orbit.camera().uv_coordinates_at_position(focus);
+        let before = at(&orbit);
+        orbit.zoom_toward(0.5, focus);
+        let after = at(&orbit);
+        assert!((before.u - after.u).abs() < 1e-4 && (before.v - after.v).abs() < 1e-4);
+        assert!((orbit.distance - 1.6).abs() < 1e-5);
     }
 
     #[test]

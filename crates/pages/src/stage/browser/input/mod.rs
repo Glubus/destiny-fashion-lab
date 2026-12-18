@@ -1,6 +1,6 @@
 pub(in crate::stage::browser) mod joint_drag;
 
-use self::joint_drag::drag_joint;
+use self::joint_drag::{drag_joint, screen_point};
 use crate::stage::browser::scene::render::redraw;
 use crate::stage::browser::state::{JOINT_DRAG, with_state};
 use crate::stage::touch::Gesture;
@@ -73,8 +73,13 @@ pub fn pointer_up(event: &ev::PointerEvent) {
     });
 }
 
+/// Zooms about the point under the cursor.
 pub fn wheel(event: &ev::WheelEvent) {
     let factor = (event.delta_y() * ZOOM_PER_PIXEL).exp() as f32;
-    with_state(|state| state.scene.zoom(factor));
+    let screen = screen_point(event);
+    with_state(|state| match screen {
+        Some(screen) => state.scene.zoom_at(factor, screen),
+        None => state.scene.zoom(factor),
+    });
     redraw();
 }
