@@ -47,6 +47,10 @@ pub(super) fn toggle_color(colors: &mut Vec<ShaderColor>, color: ShaderColor) {
     }
 }
 
+/// How long the search waits after the last key, in milliseconds.
+#[cfg(feature = "hydrate")]
+const SEARCH_WAIT_MS: i32 = 200;
+
 /// What `target` holds, when something is picked.
 pub(super) fn chosen(editor: Editor, target: PickerTarget) -> Option<u32> {
     match target.slot {
@@ -344,6 +348,8 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
         editor.picker.get().or(previous.copied()).unwrap_or(first)
     });
     let text = RwSignal::new(String::new());
+    // The search waits for a pause in the typing.
+    let typing = RwSignal::new(None::<i32>);
     let page = RwSignal::new(1u64);
     // A step onto a page the grid has not read yet: where its entry sits.
     let stepping = RwSignal::new(None::<(u64, usize)>);
@@ -572,8 +578,10 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
             last.set(Some(found));
         }
     });
+    // `last` is read untracked: it follows `results`, and the grid is built
+    // once per page read.
     let list = move || {
-        results.get().or_else(|| last.get().map(Ok)).map(|result| match result {
+        results.get().or_else(|| last.get_untracked().map(Ok)).map(|result| match result {
             Err(error) => view! { <PageNote kind=NoteKind::Alert>{error}</PageNote> }.into_any(),
             Ok(found) => {
                 let pick = move |hash: Option<u32>| {
@@ -598,7 +606,7 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
                             name=caption
                             caption=caption
                             placeholder=Some(Placeholder::Clear)
-                            selected=current.get().is_none()
+                            selected=Signal::derive(move || current.get().is_none())
                             on_press=pick(None)
                         />
                     }
@@ -635,8 +643,8 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
                                     note=note.clone()
                                     kind=Some(kind.clone())
                                     palette=palette.clone()
-                                    flash=flashed.get() == Some(hash)
-                                    selected=current.get() == Some(hash)
+                                    flash=Signal::derive(move || flashed.get() == Some(hash))
+                                    selected=Signal::derive(move || current.get() == Some(hash))
                                     on_press=select
                                 />
                             }
@@ -704,9 +712,21 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
                 value=""
                 stacked=true
                 on_input=Callback::new(move |value: String| {
-                    text.set(value);
-                    page.set(1);
-                    stepping.set(None);
+                    let search = move || {
+                        typing.try_set(None);
+                        text.try_set(value);
+                        page.try_set(1);
+                        stepping.try_set(None);
+                    };
+                    #[cfg(feature = "hydrate")]
+                    {
+                        if let Some(waiting) = typing.get_untracked() {
+                            glubus_ui::clear_timer(waiting);
+                        }
+                        typing.set(Some(glubus_ui::after(SEARCH_WAIT_MS, search)));
+                    }
+                    #[cfg(not(feature = "hydrate"))]
+                    search();
                 })
                 trailing=move || {
                     move || {

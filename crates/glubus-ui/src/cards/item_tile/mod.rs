@@ -42,23 +42,22 @@ impl Placeholder {
 /// red with a lock for an item the viewer does not own (it can still be pressed), `animated` adds sparkles for an item the game animates. With a `caption`
 /// the name is written under the tile. Hovering (or focusing) a tile shows the item's card: its name, its `kind` ("Helmet ornament"), what it lacks, its
 /// effect, the `note` (where the item comes from, say) and the `palette` (a shader's dye colors). `flash` draws the eye to it, a pick made for the visitor: the list
-/// scrolls to it and a ring pulses around it. A placeholder has no card: it stands for no item.
+/// scrolls to it and a ring pulses around it. A placeholder has no card: it stands for no item. `selected` and `flash` change the tile in place.
 #[component]
-#[expect(clippy::fn_params_excessive_bools, reason = "named props that combine freely, not positional arguments")]
 pub fn ItemTile(
     #[prop(into)] name: String,
     #[prop(optional_no_strip)] icon: Option<String>,
     #[prop(optional)] size: TileSize,
     #[prop(optional)] exotic: bool,
     #[prop(optional)] animated: bool,
-    #[prop(optional)] selected: bool,
+    #[prop(optional, into)] selected: Signal<bool>,
     #[prop(optional_no_strip)] placeholder: Option<Placeholder>,
     #[prop(optional)] missing: bool,
     #[prop(optional, into)] caption: Option<String>,
     #[prop(optional_no_strip, into)] note: Option<String>,
     #[prop(optional_no_strip, into)] kind: Option<String>,
     #[prop(optional)] palette: Vec<PaletteGroup>,
-    #[prop(optional)] flash: bool,
+    #[prop(optional, into)] flash: Signal<bool>,
     #[prop(optional)] on_press: Option<Callback<()>>,
 ) -> impl IntoView {
     let content = match (icon, placeholder) {
@@ -66,7 +65,8 @@ pub fn ItemTile(
         (None, Some(placeholder)) => placeholder.icon().into_any(),
         (None, None) => ().into_any(),
     };
-    let check = (selected && caption.is_some()).then(|| view! { <span class="gu-item-check" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg></span> });
+    let captioned = caption.is_some();
+    let check = move || (selected.get() && captioned).then(|| view! { <span class="gu-item-check" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg></span> });
     let aria_label = if missing { format!("{name}, not owned") } else { name.clone() };
     let lock = missing.then(|| view! { <span class="gu-item-lock" aria-hidden="true">{crate::icon(Icon::Lock, 13)}</span> });
     let spark = animated.then(|| view! { <span class="gu-item-spark" aria-hidden="true">{crate::icon(Icon::Sparkles, 13)}</span> });
@@ -75,19 +75,19 @@ pub fn ItemTile(
     let description = card.lines.iter().filter(|line| line.tone != Tone::Alert).map(|line| line.text.as_str()).collect::<Vec<_>>().join(". ");
     let card = placeholder.is_none().then_some(card);
     view! {
-        <div class="gu-item" class:mini=size == TileSize::Mini class:small=size == TileSize::Small class:big=size == TileSize::Big class:gold=exotic class:on=selected class:missing=missing class:gu-item-flash=flash>
+        <div class="gu-item" class:mini=size == TileSize::Mini class:small=size == TileSize::Small class:big=size == TileSize::Big class:gold=exotic class:on=move || selected.get() class:missing=missing class:gu-item-flash=move || flash.get()>
             <button
                 type="button"
                 class="gu-tile"
                 class:exotic=exotic
                 class:missing=missing
-                class:sel=selected
+                class:sel=move || selected.get()
                 class:empty=placeholder.is_some()
                 use:item_card=card
                 use:reveal=flash
                 aria-label=aria_label
                 aria-description=(!description.is_empty()).then_some(description)
-                aria-pressed=selected.then_some("true")
+                aria-pressed=move || selected.get().then_some("true")
                 on:click=move |_| {
                     if let Some(press) = on_press {
                         press.run(());
@@ -104,12 +104,17 @@ pub fn ItemTile(
     }
 }
 
-/// `use:reveal=on`: once laid out, scrolls the element's list to it, gently and no further than needed. A directive: it runs where the element is made in
-/// the browser, never in a server render.
-fn reveal(element: web_sys::Element, on: bool) {
-    if !on {
-        return;
-    }
+/// `use:reveal=on`: each time `on` turns true, once laid out, scrolls the element's list to it, gently and no further than needed. A directive: it runs
+/// where the element is made in the browser, never in a server render.
+fn reveal(element: web_sys::Element, on: Signal<bool>) {
+    Effect::new(move |_| {
+        if on.get() {
+            scroll_into_view(element.clone());
+        }
+    });
+}
+
+fn scroll_into_view(element: web_sys::Element) {
     after(0, move || {
         let options = js_sys::Object::new();
         let _ = js_sys::Reflect::set(&options, &JsValue::from_str("block"), &JsValue::from_str("nearest"));
