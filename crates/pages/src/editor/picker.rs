@@ -47,9 +47,36 @@ pub(super) fn toggle_color(colors: &mut Vec<ShaderColor>, color: ShaderColor) {
     }
 }
 
-/// How long the search waits after the last key, in milliseconds.
+/// How long a search waits after the last key, in milliseconds.
 #[cfg(feature = "hydrate")]
 const SEARCH_WAIT_MS: i32 = 200;
+
+/// A search box's `on_input` that hands the text to `search` once the typing
+/// pauses: one catalog read per search, not one per key.
+pub(in crate::editor) fn after_typing(
+    search: impl Fn(String) + Clone + Send + Sync + 'static,
+) -> Callback<String> {
+    let waiting = RwSignal::new(None::<i32>);
+    Callback::new(move |value: String| {
+        #[cfg(feature = "hydrate")]
+        {
+            if let Some(timer) = waiting.get_untracked() {
+                glubus_ui::clear_timer(timer);
+            }
+            let search = search.clone();
+            let timer = glubus_ui::after(SEARCH_WAIT_MS, move || {
+                waiting.set(None);
+                search(value);
+            });
+            waiting.set(Some(timer));
+        }
+        #[cfg(not(feature = "hydrate"))]
+        {
+            let _ = waiting;
+            search(value);
+        }
+    })
+}
 
 /// What `target` holds, when something is picked.
 pub(super) fn chosen(editor: Editor, target: PickerTarget) -> Option<u32> {
@@ -348,14 +375,9 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
         editor.picker.get().or(previous.copied()).unwrap_or(first)
     });
     let text = RwSignal::new(String::new());
-    // The search waits for a pause in the typing.
-    let typing = RwSignal::new(None::<i32>);
     let page = RwSignal::new(1u64);
     // A step onto a page the grid has not read yet: where its entry sits.
     let stepping = RwSignal::new(None::<(u64, usize)>);
-    // The last page read. Kept while the next is read, but not across a change
-    // of tab or filter: its tiles would be of the wrong kind.
-    let last = RwSignal::new(None::<dfl_types::catalog::CatalogPage>);
     let owned: Owned = expect_context();
     let only_owned = RwSignal::new(false);
     // "Owned only" asks the server for what the account owns. If it cannot
@@ -375,7 +397,6 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
         colors.track();
         page.set(1);
         stepping.set(None);
-        last.set(None);
     });
     // "Owned only" is offered while the account can say what it owns.
     let can_own = move || owned.ready() && !refused.get();
@@ -571,17 +592,10 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
         });
     }
 
-    // The page shown stays on screen while the next one is read, instead of
-    // the list emptying and refilling at each arrow or page step.
-    Effect::new(move |_| {
-        if let Some(Ok(found)) = results.get() {
-            last.set(Some(found));
-        }
-    });
-    // `last` is read untracked: it follows `results`, and the grid is built
-    // once per page read.
+    // The resource keeps the page shown while it reads the next one, so the
+    // grid is built once per page read.
     let list = move || {
-        results.get().or_else(|| last.get_untracked().map(Ok)).map(|result| match result {
+        results.get().map(|result| match result {
             Err(error) => view! { <PageNote kind=NoteKind::Alert>{error}</PageNote> }.into_any(),
             Ok(found) => {
                 let pick = move |hash: Option<u32>| {
@@ -631,23 +645,21 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
                             wear(editor, target.get_untracked(), hash, &label);
                             stepping.set(None);
                         });
-                        move || {
-                            view! {
-                                <ItemTile
-                                    name=name.clone()
-                                    caption=name.clone()
-                                    icon=icon.clone()
-                                    exotic
-                                    animated
-                                    missing=owned.lacks(hash)
-                                    note=note.clone()
-                                    kind=Some(kind.clone())
-                                    palette=palette.clone()
-                                    flash=Signal::derive(move || flashed.get() == Some(hash))
-                                    selected=Signal::derive(move || current.get() == Some(hash))
-                                    on_press=select
-                                />
-                            }
+                        view! {
+                            <ItemTile
+                                name=name.clone()
+                                caption=name
+                                icon
+                                exotic
+                                animated
+                                missing=Signal::derive(move || owned.lacks(hash))
+                                note
+                                kind=Some(kind)
+                                palette
+                                flash=Signal::derive(move || flashed.get() == Some(hash))
+                                selected=Signal::derive(move || current.get() == Some(hash))
+                                on_press=select
+                            />
                         }
                     })
                     .collect_view();
@@ -711,22 +723,10 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
                 placeholder="Search"
                 value=""
                 stacked=true
-                on_input=Callback::new(move |value: String| {
-                    let search = move || {
-                        typing.try_set(None);
-                        text.try_set(value);
-                        page.try_set(1);
-                        stepping.try_set(None);
-                    };
-                    #[cfg(feature = "hydrate")]
-                    {
-                        if let Some(waiting) = typing.get_untracked() {
-                            glubus_ui::clear_timer(waiting);
-                        }
-                        typing.set(Some(glubus_ui::after(SEARCH_WAIT_MS, search)));
-                    }
-                    #[cfg(not(feature = "hydrate"))]
-                    search();
+                on_input=after_typing(move |value| {
+                    text.set(value);
+                    page.set(1);
+                    stepping.set(None);
                 })
                 trailing=move || {
                     move || {

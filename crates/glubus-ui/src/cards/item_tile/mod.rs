@@ -42,7 +42,7 @@ impl Placeholder {
 /// red with a lock for an item the viewer does not own (it can still be pressed), `animated` adds sparkles for an item the game animates. With a `caption`
 /// the name is written under the tile. Hovering (or focusing) a tile shows the item's card: its name, its `kind` ("Helmet ornament"), what it lacks, its
 /// effect, the `note` (where the item comes from, say) and the `palette` (a shader's dye colors). `flash` draws the eye to it, a pick made for the visitor: the list
-/// scrolls to it and a ring pulses around it. A placeholder has no card: it stands for no item. `selected` and `flash` change the tile in place.
+/// scrolls to it and a ring pulses around it. A placeholder has no card: it stands for no item. `selected`, `flash` and `missing` change the tile in place.
 #[component]
 pub fn ItemTile(
     #[prop(into)] name: String,
@@ -52,7 +52,7 @@ pub fn ItemTile(
     #[prop(optional)] animated: bool,
     #[prop(optional, into)] selected: Signal<bool>,
     #[prop(optional_no_strip)] placeholder: Option<Placeholder>,
-    #[prop(optional)] missing: bool,
+    #[prop(optional, into)] missing: Signal<bool>,
     #[prop(optional, into)] caption: Option<String>,
     #[prop(optional_no_strip, into)] note: Option<String>,
     #[prop(optional_no_strip, into)] kind: Option<String>,
@@ -67,20 +67,20 @@ pub fn ItemTile(
     };
     let captioned = caption.is_some();
     let check = move || (selected.get() && captioned).then(|| view! { <span class="gu-item-check" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg></span> });
-    let aria_label = if missing { format!("{name}, not owned") } else { name.clone() };
-    let lock = missing.then(|| view! { <span class="gu-item-lock" aria-hidden="true">{crate::icon(Icon::Lock, 13)}</span> });
+    let label = name.clone();
+    let aria_label = move || if missing.get() { format!("{label}, not owned") } else { label.clone() };
+    let lock = move || missing.get().then(|| view! { <span class="gu-item-lock" aria-hidden="true">{crate::icon(Icon::Lock, 13)}</span> });
     let spark = animated.then(|| view! { <span class="gu-item-spark" aria-hidden="true">{crate::icon(Icon::Sparkles, 13)}</span> });
-    let card = card(&name, kind, exotic, missing, animated, note, palette);
-    // The lines the label does not already say, for a screen reader.
-    let description = card.lines.iter().filter(|line| line.tone != Tone::Alert).map(|line| line.text.as_str()).collect::<Vec<_>>().join(". ");
-    let card = placeholder.is_none().then_some(card);
+    // The lines the label does not already say, for a screen reader: all but "Not owned".
+    let description = card(&name, kind.clone(), exotic, false, animated, note.clone(), palette.clone()).lines.iter().map(|line| line.text.as_str()).collect::<Vec<_>>().join(". ");
+    let card = placeholder.is_none().then(|| Signal::derive(move || card(&name, kind.clone(), exotic, missing.get(), animated, note.clone(), palette.clone())));
     view! {
-        <div class="gu-item" class:mini=size == TileSize::Mini class:small=size == TileSize::Small class:big=size == TileSize::Big class:gold=exotic class:on=move || selected.get() class:missing=missing class:gu-item-flash=move || flash.get()>
+        <div class="gu-item" class:mini=size == TileSize::Mini class:small=size == TileSize::Small class:big=size == TileSize::Big class:gold=exotic class:on=move || selected.get() class:missing=move || missing.get() class:gu-item-flash=move || flash.get()>
             <button
                 type="button"
                 class="gu-tile"
                 class:exotic=exotic
-                class:missing=missing
+                class:missing=move || missing.get()
                 class:sel=move || selected.get()
                 class:empty=placeholder.is_some()
                 use:item_card=card

@@ -227,9 +227,9 @@ pub(crate) fn name_tip(element: web_sys::Element, text: String) {
 
 /// `use:item_card=card`: the card of the item the element stands for, in the shared bubble, as `tooltip` shows a name. A directive: it runs where the element
 /// is made in the browser, never in a server render. `None`: the element stands for no item and has no card.
-pub(crate) fn item_card(element: web_sys::Element, card: Option<ItemCard>) {
+pub(crate) fn item_card(element: web_sys::Element, card: Option<Signal<ItemCard>>) {
     if let Some(card) = card {
-        attach(element.unchecked_into(), move || Some(Content::Card(card.clone())));
+        attach(element.unchecked_into(), move || Some(Content::Card(card.get_untracked())));
     }
 }
 

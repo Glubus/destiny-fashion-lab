@@ -15,7 +15,7 @@ use state::{api::icon_url, outfit::Editor, owned::Owned};
 const SHOWN: usize = 18;
 
 /// A small tile of `shader` that `on_press` takes in or out of the chosen.
-fn shader_tile(shader: Chosen, selected: bool, on_press: Callback<()>) -> impl IntoView {
+fn shader_tile(shader: Chosen, selected: Signal<bool>, on_press: Callback<()>) -> impl IntoView {
     view! {
         <ItemTile
             name=shader.label.name.clone()
@@ -76,13 +76,8 @@ pub(in crate::editor) fn RandomSettings(
     let toggle = move |shader: Chosen| {
         Callback::new(move |()| settings.update(|s| s.toggle_chosen(shader.clone())))
     };
+    // Built once per search: a press only flips the tile's mark.
     let results = move || {
-        let chosen = settings.with(|s| {
-            s.chosen
-                .iter()
-                .map(|shader| shader.hash)
-                .collect::<Vec<_>>()
-        });
         found
             .get()
             .unwrap_or_default()
@@ -95,7 +90,10 @@ pub(in crate::editor) fn RandomSettings(
                     label: entry.label(),
                     colors: entry.colors,
                 };
-                let selected = chosen.contains(&shader.hash);
+                let hash = shader.hash;
+                let selected = Signal::derive(move || {
+                    settings.with(|s| s.chosen.iter().any(|chosen| chosen.hash == hash))
+                });
                 shader_tile(shader.clone(), selected, toggle(shader))
             })
             .collect_view()
@@ -110,11 +108,13 @@ pub(in crate::editor) fn RandomSettings(
             }
         })
     };
+    // Rebuilt when the chosen shaders change, not at every other setting.
+    let chosen_list = Memo::new(move |_| settings.with(|s| s.chosen.clone()));
     let chosen = move || {
-        settings
-            .with(|s| s.chosen.clone())
+        chosen_list
+            .get()
             .into_iter()
-            .map(|shader| shader_tile(shader.clone(), true, toggle(shader)))
+            .map(|shader| shader_tile(shader.clone(), true.into(), toggle(shader)))
             .collect_view()
     };
 
@@ -226,7 +226,7 @@ pub(in crate::editor) fn RandomSettings(
                 placeholder="Search shaders to add"
                 value=""
                 stacked=true
-                on_input=Callback::new(move |value: String| text.set(value))
+                on_input=crate::editor::picker::after_typing(move |value| text.set(value))
             />
             <div class="gu-drop-tiles">{results}</div>
             {more}

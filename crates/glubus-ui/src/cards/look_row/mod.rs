@@ -59,7 +59,7 @@ pub fn LookRow(#[prop(into)] pieces: Signal<Vec<LookIcon>>, #[prop(optional, int
                 {pieces
                     .into_iter()
                     .map(|piece| {
-                        let card = Some(piece.card());
+                        let card = Some(Signal::stored(piece.card()));
                         view! {
                             <li class="gu-look-piece" class:missing=piece.missing class:gone=piece.gone class:shader-missing=piece.shader_missing use:item_card=card>
                                 {match piece.icon {
