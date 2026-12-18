@@ -1,7 +1,7 @@
 //! Writes each component's styles, minified, to OUT_DIR (`<folder>.min.css`) for the component's `SHEET`. The `.css` files stay readable; an invalid one stops the
 //! build here. The same few lines are in the site's `build.rs`.
 
-#[path = "build/gpui_tokens.rs"]
+#[path = "build/gpui_tokens/mod.rs"]
 mod gpui_tokens;
 
 use lightningcss::stylesheet::{MinifyOptions, ParserOptions, PrinterOptions, StyleSheet};

@@ -3,19 +3,19 @@
 //! own page. Read in the browser, with the visitor's cookie.
 
 use glubus_ui::{
-    ButtonKind, ConfirmDialog, EmptyState, FlowGrid, LinkButton, Loading, Page, PageHead, Pager,
+    ButtonKind, ConfirmDialog, EmptyState, FlowGrid, LinkButton, Page, PageHead, Pager,
 };
 use leptos::{portal::Portal, prelude::*};
 use leptos_meta::{Meta, Title};
 use leptos_router::hooks::use_query_map;
 
-use dfl_types::{
-    account::Me,
-    my_outfits::{MyOutfit, MyOutfitsPage},
-};
-use state::account::{ImportNotice, LikelySignedIn, Notice, Session};
+use dfl_types::my_outfits::{MyOutfit, MyOutfitsPage};
+use state::account::{ImportNotice, LikelySignedIn, Notice};
 
-use crate::gallery::{Card, Manage};
+use crate::{
+    gallery::{Card, Manage},
+    sign_in::SignedInGate,
+};
 
 const TITLE: &str = "Your outfits — Destiny Fashion Lab";
 
@@ -54,20 +54,8 @@ fn delete(
     let _ = (code, name, notice, busy, finished);
 }
 
-fn sign_in_prompt() -> AnyView {
-    view! {
-        <EmptyState title="Sign in to see your outfits">
-            <LinkButton href="/auth/bungie" kind=ButtonKind::Pill external=true>
-                "Sign in with Bungie"
-            </LinkButton>
-        </EmptyState>
-    }
-    .into_any()
-}
-
 #[component]
 pub fn MyOutfitsPage() -> impl IntoView {
-    let Session(me) = expect_context();
     let LikelySignedIn(likely) = expect_context();
     let ImportNotice(notice) = expect_context();
     let params = use_query_map();
@@ -89,17 +77,12 @@ pub fn MyOutfitsPage() -> impl IntoView {
     let busy = RwSignal::new(false);
     #[cfg(feature = "hydrate")]
     {
+        let me: state::account::Session = expect_context();
         let navigate = leptos_router::hooks::use_navigate();
         Effect::new(move |_| {
             let page = page.get();
             refresh.track();
-            if matches!(
-                me.get(),
-                Some(Me {
-                    signed_in: true,
-                    ..
-                })
-            ) {
+            if me.signed_in() {
                 let navigate = navigate.clone();
                 leptos::task::spawn_local(async move {
                     let result = server_fns::my_outfits_page(page).await.map_err(|error| {
@@ -144,22 +127,12 @@ pub fn MyOutfitsPage() -> impl IntoView {
                     "New outfit"
                 </LinkButton>
             </PageHead>
-            {move || match me.get() {
-                None if !likely => sign_in_prompt(),
-                None => view! { <Loading/> }.into_any(),
-                Some(Me { available: false, .. }) => {
-                    view! { <EmptyState title="Sign-in with Bungie is not set up on this site"/> }
-                        .into_any()
-                }
-                Some(Me { signed_in: false, .. }) => sign_in_prompt(),
-                Some(_) => {
-                    match found.get() {
-                        None => view! { <Loading/> }.into_any(),
-                        Some(Err(message)) => view! { <EmptyState title=message/> }.into_any(),
-                        Some(Ok(listing)) => view! { <Outfits listing pending/> }.into_any(),
-                    }
-                }
-            }}
+            <SignedInGate
+                found
+                signed_out="Sign in to see your outfits"
+                likely
+                body=Callback::new(move |listing| view! { <Outfits listing pending/> }.into_any())
+            />
             {move || {
                 pending
                     .get()
@@ -247,24 +220,19 @@ pub fn DeleteOutfit(
     open: RwSignal<bool>,
     mine: RwSignal<bool>,
 ) -> impl IntoView {
-    let Session(me) = expect_context();
     let ImportNotice(notice) = expect_context();
     let code = StoredValue::new(code);
     let name = StoredValue::new(name);
     let busy = RwSignal::new(false);
     // Whose it is is asked once, when the visitor is known to be signed in.
     #[cfg(feature = "hydrate")]
+    let me: state::account::Session = expect_context();
+    #[cfg(feature = "hydrate")]
     Effect::new(move |asked: Option<bool>| {
         if asked == Some(true) {
             return true;
         }
-        if matches!(
-            me.get(),
-            Some(Me {
-                signed_in: true,
-                ..
-            })
-        ) {
+        if me.signed_in() {
             leptos::task::spawn_local(async move {
                 if let Ok(codes) = server_fns::my_outfit_codes().await {
                     mine.set(code.with_value(|code| codes.contains(code)));
@@ -275,7 +243,7 @@ pub fn DeleteOutfit(
         false
     });
     #[cfg(not(feature = "hydrate"))]
-    let _ = (me, mine);
+    let _ = mine;
     #[cfg(feature = "hydrate")]
     let navigate = leptos_router::hooks::use_navigate();
     let finished = Callback::new(move |ok: bool| {

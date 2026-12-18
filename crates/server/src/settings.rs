@@ -1,5 +1,6 @@
 //! The app's `settings:` block in `config/<env>.yaml`.
 
+use loco_rs::app::AppContext;
 use serde::Deserialize;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -35,6 +36,17 @@ pub struct Settings {
 }
 
 impl Settings {
+    /// The `settings:` block of the app's config.
+    ///
+    /// # Panics
+    /// When the block is invalid; boot checks it.
+    #[must_use]
+    pub fn checked(ctx: &AppContext) -> Self {
+        ctx.config
+            .settings()
+            .expect("config needs a valid `settings:` block (see Settings)")
+    }
+
     fn default_season_watermarks_url() -> String {
         catalog::manifest::seasons::WATERMARKS_URL.to_owned()
     }

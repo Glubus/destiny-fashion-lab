@@ -1,6 +1,7 @@
 //! Random picks: one item among what a catalog search finds (the picker's
 //! dice), and a whole random look (the stage bar's), as its settings say.
 
+mod draw;
 mod panel;
 mod settings;
 
@@ -10,7 +11,7 @@ use settings::PLACES;
 pub(super) use settings::{Settings, WEAPON, place, remembered};
 
 #[cfg(feature = "hydrate")]
-use super::picker::wear;
+use super::picker::tile::wear;
 use state::outfit::Editor;
 
 #[cfg(feature = "hydrate")]
@@ -253,7 +254,7 @@ fn draw_shaders(
     for _ in 0..count {
         let taken: Vec<u32> = drawn.iter().map(|shader| shader.hash).collect();
         let shader = if settings.chosen.is_empty() {
-            settings::draw_shader(
+            draw::draw_shader(
                 &pool.shaders,
                 settings,
                 reference.as_deref(),
@@ -268,8 +269,7 @@ fn draw_shaders(
                     .as_deref()
                     .is_none_or(|reference| settings.shared.fits(reference, colors))
             };
-            settings::draw_chosen(&chosen, &settings.colors, &taken, fits, random())
-                .map(Drawn::from)
+            draw::draw_chosen(&chosen, &settings.colors, &taken, fits, random()).map(Drawn::from)
         };
         let Some(shader) = shader else { break };
         reference.get_or_insert_with(|| shader.colors.clone());
@@ -332,12 +332,12 @@ pub(super) fn random_look(
                 slot: Some(*slot),
                 kind: Kind::Ornament,
             };
-            match settings::draw_ornament(&pool.ornaments, *slot, owned.as_deref(), random()) {
+            match draw::draw_ornament(&pool.ornaments, *slot, owned.as_deref(), random()) {
                 Some(entry) => wear(editor, target, entry.hash, &entry.label()),
                 None => editor.choose(target, None),
             }
         }
-        let worn = settings::assign(shader_places.len(), shaders.len(), random);
+        let worn = draw::assign(shader_places.len(), shaders.len(), random);
         for (place, shader) in shader_places.iter().zip(worn) {
             let shader = &shaders[shader];
             let target = PickerTarget {

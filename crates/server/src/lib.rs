@@ -20,4 +20,5 @@ pub mod limiter;
 pub mod rpc;
 pub mod services;
 pub mod settings;
+mod shared;
 pub mod tasks;

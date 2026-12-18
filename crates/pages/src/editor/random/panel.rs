@@ -206,7 +206,7 @@ pub(in crate::editor) fn RandomSettings(
                 })
                 on_toggle=Callback::new(move |index: usize| {
                     if let Some(color) = ShaderColor::ALL.get(index).copied() {
-                        settings.update(|s| crate::editor::picker::toggle_color(&mut s.colors, color));
+                        settings.update(|s| crate::editor::picker::palette::toggle_color(&mut s.colors, color));
                     }
                 })
             />
@@ -226,7 +226,7 @@ pub(in crate::editor) fn RandomSettings(
                 placeholder="Search shaders to add"
                 value=""
                 stacked=true
-                on_input=crate::editor::picker::after_typing(move |value| text.set(value))
+                on_input=crate::editor::picker::debounce::after_typing(move |value| text.set(value))
             />
             <div class="gu-drop-tiles">{results}</div>
             {more}

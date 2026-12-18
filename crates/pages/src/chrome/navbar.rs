@@ -6,7 +6,6 @@ use leptos_router::hooks::use_location;
 
 use super::account::AccountTools;
 
-use dfl_types::account::Me;
 use state::account::Session;
 
 use crate::SITE_NAME;
@@ -23,20 +22,14 @@ fn section(path: &str) -> String {
 
 #[component]
 pub fn NavBar() -> impl IntoView {
-    let Session(me) = expect_context();
+    let me: Session = expect_context();
     let location = use_location();
     let current = Signal::derive(move || section(&location.pathname.get()));
     // `/api` is the server's Scalar page, outside the router, and for a desk:
     // the phone's menu leaves it out. The loadouts and the saved outfits are
     // the signed-in user's own.
     let links = move || {
-        let signed_in = matches!(
-            me.get(),
-            Some(Me {
-                signed_in: true,
-                ..
-            })
-        );
+        let signed_in = me.signed_in();
         let page = |path: &str, label: &str| NavItem {
             path: path.to_owned(),
             href: path.to_owned(),

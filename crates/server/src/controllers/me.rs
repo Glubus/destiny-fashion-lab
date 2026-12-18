@@ -5,13 +5,13 @@ use axum::{
     body::{Body, Bytes},
     http::{
         HeaderValue,
-        header::{CACHE_CONTROL, CONTENT_TYPE, SET_COOKIE},
+        header::{CACHE_CONTROL, CONTENT_TYPE},
     },
 };
 use futures_util::StreamExt as _;
 use loco_rs::prelude::*;
 
-use super::private;
+use super::{private, with_cookies};
 use crate::{
     api_error::{ApiError, ApiJson},
     dtos::me::WearRequest,
@@ -23,12 +23,7 @@ use crate::{
 #[debug_handler]
 async fn show(State(ctx): State<AppContext>, caller: Caller) -> Result<Response, ApiError> {
     let (me, stale) = services::account::me(&ctx, &caller).await?;
-    let mut response = private(Json(me).into_response());
-    if let Some(cookie) = stale {
-        let value = cookie.to_string().parse().map_err(ApiError::internal)?;
-        response.headers_mut().append(SET_COOKIE, value);
-    }
-    Ok(response)
+    with_cookies(private(Json(me).into_response()), stale.as_slice())
 }
 
 /// The gear a character wears now, as an outfit of this site.
@@ -99,8 +94,7 @@ async fn wear_loadout(
     Path((character_id, index)): Path<(String, usize)>,
     ApiJson(request): ApiJson<WearRequest>,
 ) -> Result<Response, ApiError> {
-    let received =
-        services::wear::start(&ctx, &caller, character_id, request, Some(index)).await?;
+    let received = services::wear::start(&ctx, &caller, character_id, request, Some(index)).await?;
     wear_response(received)
 }
 

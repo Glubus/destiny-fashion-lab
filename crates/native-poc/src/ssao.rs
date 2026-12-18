@@ -163,7 +163,7 @@ impl Ssao {
         // target: it needs only the per-batch group.
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("gear"),
-            source: wgpu::ShaderSource::Wgsl(crate::gpu::gear_shader().into()),
+            source: wgpu::ShaderSource::Wgsl(crate::gpu::shader::gear_shader().into()),
         });
         let depth_pipeline_layout =
             device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {

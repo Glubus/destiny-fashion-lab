@@ -10,7 +10,10 @@ use std::{
 
 use loco_rs::app::AppContext;
 
-use crate::settings::{OutfitRate, Settings};
+use crate::{
+    settings::{OutfitRate, Settings},
+    shared,
+};
 
 /// Accounts the limiter remembers before it forgets the ones that have fully
 /// recovered.
@@ -86,24 +89,16 @@ impl CommentLimits {
 #[must_use]
 pub fn comments(ctx: &AppContext) -> Arc<CommentLimits> {
     static INSTALL: Mutex<()> = Mutex::new(());
-    let _one_at_a_time = INSTALL.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some(limits) = ctx.shared_store.get::<Arc<CommentLimits>>() {
-        return limits;
-    }
-    let settings: Settings = ctx
-        .config
-        .settings()
-        .expect("config needs a valid `settings:` block (see Settings)");
-    let rate = settings.outfit_rate;
-    assert!(
-        rate.replenish_seconds > 0 && rate.burst > 0,
-        "settings.outfit_rate: replenish_seconds and burst must be > 0"
-    );
-    let limits = Arc::new(CommentLimits {
-        inner: CreateLimits::new(&rate),
-    });
-    ctx.shared_store.insert(limits.clone());
-    limits
+    shared::of(ctx, &INSTALL, || {
+        let rate = Settings::checked(ctx).outfit_rate;
+        assert!(
+            rate.replenish_seconds > 0 && rate.burst > 0,
+            "settings.outfit_rate: replenish_seconds and burst must be > 0"
+        );
+        CommentLimits {
+            inner: CreateLimits::new(&rate),
+        }
+    })
 }
 
 /// The limits of the app, made on first use in its shared store from
@@ -114,22 +109,14 @@ pub fn comments(ctx: &AppContext) -> Arc<CommentLimits> {
 #[must_use]
 pub fn of(ctx: &AppContext) -> Arc<CreateLimits> {
     static INSTALL: Mutex<()> = Mutex::new(());
-    let _one_at_a_time = INSTALL.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some(limits) = ctx.shared_store.get::<Arc<CreateLimits>>() {
-        return limits;
-    }
-    let settings: Settings = ctx
-        .config
-        .settings()
-        .expect("config needs a valid `settings:` block (see Settings)");
-    let rate = settings.outfit_rate;
-    assert!(
-        rate.replenish_seconds > 0 && rate.burst > 0 && rate.max_per_account > 0,
-        "settings.outfit_rate: replenish_seconds, burst and max_per_account must be > 0"
-    );
-    let limits = Arc::new(CreateLimits::new(&rate));
-    ctx.shared_store.insert(limits.clone());
-    limits
+    shared::of(ctx, &INSTALL, || {
+        let rate = Settings::checked(ctx).outfit_rate;
+        assert!(
+            rate.replenish_seconds > 0 && rate.burst > 0 && rate.max_per_account > 0,
+            "settings.outfit_rate: replenish_seconds, burst and max_per_account must be > 0"
+        );
+        CreateLimits::new(&rate)
+    })
 }
 
 #[cfg(test)]

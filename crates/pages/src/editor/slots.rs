@@ -1,5 +1,5 @@
 use super::index_of;
-use super::picker::{PickTile, chosen, shown_name};
+use super::picker::tile::{PickTile, chosen, shown_name};
 use super::random::{Settings, WEAPON, place};
 use dfl_types::outfit::{Body, Class, Kind, Slot};
 use glubus_ui::{

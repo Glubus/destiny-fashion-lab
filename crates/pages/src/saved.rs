@@ -1,12 +1,11 @@
 //! `/saved`, the list of what the visitor saved, and the bookmark on a card.
 
-use crate::gallery::Listing;
-use dfl_types::{account::Me, gallery::GalleryPage};
-use glubus_ui::{ButtonKind, EmptyState, LinkButton, Loading, Page, PageHead, SaveToggle};
+use crate::{gallery::Listing, sign_in::SignedInGate};
+use dfl_types::gallery::GalleryPage;
+use glubus_ui::{ButtonKind, LinkButton, Page, PageHead, SaveToggle};
 use leptos::prelude::*;
 use leptos_meta::{Meta, Title};
 use leptos_router::hooks::use_query_map;
-use state::account::Session;
 use state::saved::Saved;
 
 /// The bookmark of an outfit card: filled while the outfit is saved, and
@@ -33,7 +32,6 @@ pub fn SaveOutfit(code: String) -> impl IntoView {
 /// the browser, with the visitor's cookie.
 #[component]
 pub fn SavedPage() -> impl IntoView {
-    let Session(me) = expect_context();
     let params = use_query_map();
     let page = Memo::new(move |_| {
         params.with(|params| {
@@ -48,15 +46,11 @@ pub fn SavedPage() -> impl IntoView {
     // The page is read again when the page number changes, and once the
     // session is known: the list needs the browser's cookie.
     #[cfg(feature = "hydrate")]
+    let me: state::account::Session = expect_context();
+    #[cfg(feature = "hydrate")]
     Effect::new(move |_| {
         let page = page.get();
-        if matches!(
-            me.get(),
-            Some(Me {
-                signed_in: true,
-                ..
-            })
-        ) {
+        if me.signed_in() {
             leptos::task::spawn_local(async move {
                 found.set(Some(server_fns::saved_page(page).await.map_err(|error| {
                     state::text::explain(&error, state::text::Action::ReadSaved)
@@ -75,40 +69,21 @@ pub fn SavedPage() -> impl IntoView {
                     "Browse the gallery"
                 </LinkButton>
             </PageHead>
-            {move || match me.get() {
-                None => view! { <Loading/> }.into_any(),
-                Some(Me { available: false, .. }) => {
-                    view! { <EmptyState title="Sign-in with Bungie is not set up on this site"/> }
-                        .into_any()
-                }
-                Some(Me { signed_in: false, .. }) => {
+            <SignedInGate
+                found
+                signed_out="Sign in to see your saved outfits"
+                body=Callback::new(|listing| {
+                    let href = Callback::new(|page: u32| {
+                        if page > 1 { format!("/saved?page={page}") } else { "/saved".to_owned() }
+                    });
                     view! {
-                        <EmptyState title="Sign in to see your saved outfits">
-                            <LinkButton href="/auth/bungie" kind=ButtonKind::Pill external=true>
-                                "Sign in with Bungie"
-                            </LinkButton>
-                        </EmptyState>
+                        <Listing listing empty="Nothing saved yet" href>
+                            <p>"Use the bookmark on an outfit of the gallery to keep it here."</p>
+                        </Listing>
                     }
                         .into_any()
-                }
-                Some(_) => {
-                    match found.get() {
-                        None => view! { <Loading/> }.into_any(),
-                        Some(Err(message)) => view! { <EmptyState title=message/> }.into_any(),
-                        Some(Ok(listing)) => {
-                            let href = Callback::new(|page: u32| {
-                                if page > 1 { format!("/saved?page={page}") } else { "/saved".to_owned() }
-                            });
-                            view! {
-                                <Listing listing empty="Nothing saved yet" href>
-                                    <p>"Use the bookmark on an outfit of the gallery to keep it here."</p>
-                                </Listing>
-                            }
-                                .into_any()
-                        }
-                    }
-                }
-            }}
+                })
+            />
         </Page>
     }
 }

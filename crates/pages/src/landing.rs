@@ -10,7 +10,7 @@ use leptos_meta::Meta;
 use dfl_types::{account::Me, query::gallery::GalleryQuery};
 use state::account::{LikelySignedIn, Session};
 
-use crate::{CharacterBanner, SITE_NAME, gallery::Card};
+use crate::{CharacterBanner, SITE_NAME, gallery::Card, sign_in::SignInLink};
 
 /// How many outfits the "fresh" strip shows: two rows of the three-column grid.
 const FRESH: usize = 6;
@@ -115,9 +115,7 @@ pub fn Landing() -> impl IntoView {
                     }
                     _ => {
                         view! {
-                            <LinkButton href="/auth/bungie" external=true>
-                                "Sign in with Bungie"
-                            </LinkButton>
+                            <SignInLink kind=ButtonKind::Primary/>
                             <LinkButton href="/editor" kind=ButtonKind::Secondary>
                                 "Start without an account"
                             </LinkButton>

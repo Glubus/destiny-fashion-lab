@@ -3,13 +3,13 @@
 
 use std::{
     path::Path,
-    sync::{Arc, Mutex, PoisonError},
+    sync::{Arc, Mutex},
 };
 
 use cdn::AnimatedDyes;
 use loco_rs::app::AppContext;
 
-use crate::settings::Settings;
+use crate::{settings::Settings, shared};
 
 /// The table of the app, read on first use. Tests may put their own in
 /// the store beforehand.
@@ -19,17 +19,8 @@ use crate::settings::Settings;
 #[must_use]
 pub fn of(ctx: &AppContext) -> Arc<AnimatedDyes> {
     static INSTALL: Mutex<()> = Mutex::new(());
-    let _one_at_a_time = INSTALL.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some(dyes) = ctx.shared_store.get::<Arc<AnimatedDyes>>() {
-        return dyes;
-    }
-    let settings: Settings = ctx
-        .config
-        .settings()
-        .expect("config needs a valid `settings:` block (see Settings)");
-    let dyes = Arc::new(AnimatedDyes::read(
-        &Path::new(&settings.site.root).join(cdn::ANIMATED_DYES_FILE),
-    ));
-    ctx.shared_store.insert(dyes.clone());
-    dyes
+    shared::of(ctx, &INSTALL, || {
+        let settings = Settings::checked(ctx);
+        AnimatedDyes::read(&Path::new(&settings.site.root).join(cdn::ANIMATED_DYES_FILE))
+    })
 }

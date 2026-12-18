@@ -4,15 +4,13 @@
 use ::cookie::{Cookie, time::Duration};
 use axum::{
     body::Body,
-    http::{
-        HeaderMap, StatusCode,
-        header::{LOCATION, SET_COOKIE},
-    },
+    http::{HeaderMap, StatusCode, header::LOCATION},
 };
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use loco_rs::prelude::*;
 use serde::Deserialize;
 
+use super::with_cookies;
 use crate::{
     api_error::ApiError,
     cookies::{
@@ -27,15 +25,6 @@ use accounts::sessions::{self, ModelExt as _};
 const STATE_LIFETIME: Duration = Duration::minutes(10);
 /// Entropy of `state`, in bytes.
 const STATE_BYTES: usize = 16;
-
-/// Puts `cookies` on `response`.
-fn with_cookies(mut response: Response, cookies: &[Cookie<'_>]) -> Result<Response, ApiError> {
-    for cookie in cookies {
-        let value = cookie.to_string().parse().map_err(ApiError::internal)?;
-        response.headers_mut().append(SET_COOKIE, value);
-    }
-    Ok(response)
-}
 
 fn found(location: &str, cookies: &[Cookie<'_>]) -> Result<Response, ApiError> {
     let response = Response::builder()

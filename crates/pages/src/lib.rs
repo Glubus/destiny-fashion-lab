@@ -11,6 +11,7 @@ mod look;
 mod my_outfits;
 mod saved;
 mod shared;
+mod sign_in;
 mod social;
 mod stage;
 mod thumbnails;

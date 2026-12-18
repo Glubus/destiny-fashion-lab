@@ -10,12 +10,12 @@ use dfl_types::guardian::{Body, Class};
 use loco_rs::prelude::*;
 use serde::Deserialize;
 
-use super::character_outfit::{Assembly, CharacterOutfit, KINETIC_BUCKET, known_plugs};
+use super::character_outfit::{
+    Assembly, CharacterOutfit, KINETIC_BUCKET, known_plugs, weapon_buckets,
+};
 use crate::Error;
 use catalog::items::ModelExt as _;
 use catalog::items::{self, Kind, Slot};
-use catalog::manifest::definitions::ModelExt as _;
-use catalog::manifest::definitions::{self, Kind as Definition};
 
 /// Where a pasted DIM link leads.
 #[derive(Debug, Clone, PartialEq)]
@@ -130,16 +130,7 @@ impl DimLoadout {
     pub async fn outfit(&self, db: &DatabaseConnection) -> Result<CharacterOutfit, Error> {
         let class = Class::from_class_type(self.class_type).ok_or(LinkError::AnyClass)?;
         let catalog = items::Model::find_by_hashes(db, &self.hashes()).await?;
-        let weapons: Vec<u32> = catalog
-            .iter()
-            .filter(|(_, item)| item.kind == Kind::Weapon.as_str())
-            .map(|(hash, _)| *hash)
-            .collect();
-        let weapon_buckets = definitions::Model::values(db, Definition::WeaponBucket, &weapons)
-            .await?
-            .into_iter()
-            .filter_map(|(hash, bucket)| Some((hash, bucket.parse().ok()?)))
-            .collect();
+        let weapon_buckets = weapon_buckets(db, &catalog).await?;
         Ok(self.map(class, &catalog, &weapon_buckets))
     }
 
@@ -226,32 +217,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-
-    const HELMET_BUCKET: u32 = 3_448_274_439;
-    const CHEST_BUCKET: u32 = 14_239_492;
-
-    fn entry(hash: i64, kind: Kind, class: Option<Class>, slot: Option<Slot>) -> items::Model {
-        items::Model {
-            created_at: chrono::Utc::now().into(),
-            updated_at: chrono::Utc::now().into(),
-            id: hash,
-            hash,
-            kind: kind.as_str().to_owned(),
-            class: class.map(|c| c.as_str().to_owned()),
-            slot: slot.map(|s| s.as_str().to_owned()),
-            name: format!("Item {hash}"),
-            icon: None,
-            season: None,
-            exotic: false,
-            asset: json!({}),
-            dye_slots: json!({}),
-            look_key: String::new(),
-            collectible_hash: None,
-            source: None,
-            colors: None,
-            palette: None,
-        }
-    }
+    use crate::test_support::{CHEST_BUCKET, ENERGY_BUCKET, HELMET_BUCKET, model};
 
     fn loadout(value: serde_json::Value) -> DimLoadout {
         serde_json::from_value(value).expect("a DIM loadout")
@@ -304,17 +270,29 @@ mod tests {
         let catalog = HashMap::from([
             (
                 10,
-                entry(10, Kind::Armor, Some(Class::Warlock), Some(Slot::Helmet)),
+                model(
+                    10,
+                    Kind::Armor,
+                    Some(Class::Warlock),
+                    Some(Slot::Helmet),
+                    false,
+                ),
             ),
             (
                 11,
-                entry(11, Kind::Ornament, Some(Class::Warlock), Some(Slot::Helmet)),
+                model(
+                    11,
+                    Kind::Ornament,
+                    Some(Class::Warlock),
+                    Some(Slot::Helmet),
+                    false,
+                ),
             ),
-            (12, entry(12, Kind::Shader, None, None)),
-            (40, entry(40, Kind::Weapon, None, None)),
-            (41, entry(41, Kind::Weapon, None, None)),
+            (12, model(12, Kind::Shader, None, None, false)),
+            (40, model(40, Kind::Weapon, None, None, false)),
+            (41, model(41, Kind::Weapon, None, None, false)),
         ]);
-        let weapon_buckets = HashMap::from([(40, 2_465_295_065), (41, KINETIC_BUCKET)]);
+        let weapon_buckets = HashMap::from([(40, ENERGY_BUCKET), (41, KINETIC_BUCKET)]);
         let read = loadout(json!({
             "classType": 2,
             "equipped": [{ "hash": 40 }, { "hash": 41, "socketOverrides": { "0": 12 } }, { "hash": 10 }, { "hash": 99 }],

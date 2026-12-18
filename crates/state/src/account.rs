@@ -73,6 +73,15 @@ pub enum Notice {
 #[derive(Debug, Clone, Copy)]
 pub struct Session(pub RwSignal<Option<Me>>);
 
+impl Session {
+    /// Whether the visitor is known to be signed in.
+    #[must_use]
+    pub fn signed_in(self) -> bool {
+        self.0
+            .with(|me| matches!(me, Some(Me { signed_in: true, .. })))
+    }
+}
+
 /// Whether the page was asked for with a session cookie (see
 /// [`crate::api::SessionHint`]), the same on the server and once hydrated:
 /// the signed-in layout can show before `/api/me` answers.

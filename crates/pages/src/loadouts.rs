@@ -5,15 +5,16 @@
 use crate::{
     CharacterBanner,
     look::{ClassGlyph, hue},
+    sign_in::SignedInGate,
     thumbnails,
 };
 use dfl_types::{
-    account::{Character, Me},
+    account::Character,
     loadouts::{LoadoutsStatus, Overview, Owner},
 };
 use glubus_ui::{
-    BannerTarget, ButtonKind, EmblemBanner, EmblemSolo, EmblemTabs, EmptyState, FlowAlign, FlowGap,
-    FlowGrid, LinkButton, Loading, LoadoutCard, NoteKind, Page, PageHero, PageNote, PageSection,
+    BannerTarget, EmblemBanner, EmblemSolo, EmblemTabs, EmptyState, FlowAlign, FlowGap, FlowGrid,
+    LoadoutCard, NoteKind, Page, PageHero, PageNote, PageSection,
 };
 use leptos::prelude::*;
 use leptos_meta::{Meta, Title};
@@ -21,10 +22,7 @@ use leptos_router::{
     NavigateOptions,
     hooks::{use_navigate, use_query_map},
 };
-use state::{
-    account::{Session, played},
-    api::icon_url,
-};
+use state::{account::played, api::icon_url};
 use std::sync::Arc;
 
 /// Where the editor opens a character's gear, or one of its loadouts, the
@@ -44,22 +42,17 @@ pub fn editor_address(character: &str, loadout: Option<usize>, stance: Option<&s
 
 #[component]
 pub fn LoadoutsPage() -> impl IntoView {
-    let Session(me) = expect_context();
     let found = RwSignal::new(None::<Result<Overview, String>>);
     // Once, after hydration and once the session is known: the loadouts need
     // the browser's cookie.
+    #[cfg(feature = "hydrate")]
+    let me: state::account::Session = expect_context();
     #[cfg(feature = "hydrate")]
     Effect::new(move |asked: Option<bool>| {
         if asked == Some(true) {
             return true;
         }
-        if matches!(
-            me.get(),
-            Some(Me {
-                signed_in: true,
-                ..
-            })
-        ) {
+        if me.signed_in() {
             leptos::task::spawn_local(async move {
                 found.set(Some(server_fns::loadouts_overview().await.map_err(
                     |error| state::text::explain(&error, state::text::Action::ReadBungie),
@@ -76,29 +69,11 @@ pub fn LoadoutsPage() -> impl IntoView {
             <PageHero title="Your loadouts" kicker="Destiny 2">
                 <p>"What each of your characters wears, and the loadouts saved in the game. Open one in the editor."</p>
             </PageHero>
-            {move || match me.get() {
-                None => view! { <Loading/> }.into_any(),
-                Some(Me { available: false, .. }) => {
-                    view! { <EmptyState title="Sign-in with Bungie is not set up on this site"/> }.into_any()
-                }
-                Some(Me { signed_in: false, .. }) => {
-                    view! {
-                        <EmptyState title="Sign in to see your loadouts">
-                            <LinkButton href="/auth/bungie" kind=ButtonKind::Pill external=true>
-                                "Sign in with Bungie"
-                            </LinkButton>
-                        </EmptyState>
-                    }
-                        .into_any()
-                }
-                Some(_) => {
-                    match found.get() {
-                        None => view! { <Loading/> }.into_any(),
-                        Some(Err(message)) => view! { <EmptyState title=message/> }.into_any(),
-                        Some(Ok(overview)) => view! { <Characters overview/> }.into_any(),
-                    }
-                }
-            }}
+            <SignedInGate
+                found
+                signed_out="Sign in to see your loadouts"
+                body=Callback::new(|overview| view! { <Characters overview/> }.into_any())
+            />
         </Page>
     }
 }

@@ -154,10 +154,7 @@ const LIMITER_CLEANUP: Duration = Duration::from_secs(60);
 /// `rate_burst` or `rate_replenish_millis` or a `trusted_proxies` entry is
 /// no address or CIDR network; outside a Tokio runtime.
 pub fn routes(ctx: &AppContext) -> Routes {
-    let settings: Settings = ctx
-        .config
-        .settings()
-        .expect("config needs a valid `settings:` block (see Settings)");
+    let settings = Settings::checked(ctx);
     let cache = &settings.cdn_cache;
     let upstream = Upstream::new(&settings.bungie.base_url, &settings.cdn_cache);
     let limits = BundleLimits {

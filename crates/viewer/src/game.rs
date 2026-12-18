@@ -17,7 +17,7 @@ use three_d::{
     Vec4, Viewer, WriteMask, lights_shader_source,
 };
 
-use crate::render::{DyeSet, SharedLookup};
+use crate::render::{dye::DyeSet, fallbacks::SharedLookup};
 use crate::ssao::{SharedOcclusion, use_occlusion};
 
 /// Material ids of the game's shaders: two per shader (opaque, then

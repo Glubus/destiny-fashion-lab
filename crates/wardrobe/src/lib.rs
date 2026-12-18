@@ -15,5 +15,7 @@ pub mod owned;
 pub mod saved_outfits;
 
 mod error;
+#[cfg(test)]
+mod test_support;
 
 pub use error::{Error, Field, OutfitError};

@@ -2,10 +2,13 @@
 //! characters to import), the character banners and the toast that says how
 //! an import went.
 
-use crate::look::{ClassGlyph, hue};
+use crate::{
+    look::{ClassGlyph, hue},
+    sign_in::SignInLink,
+};
 use dfl_types::account::{Character, Me};
 use glubus_ui::{
-    BannerTarget, ButtonKind, EmblemBanner, EmblemList, LinkButton, NoteKind, PageNote, Toast,
+    BannerTarget, ButtonKind, EmblemBanner, EmblemList, NoteKind, PageNote, Toast,
     ToastKind, UserMenu,
 };
 use leptos::prelude::*;
@@ -25,9 +28,7 @@ pub fn AccountTools() -> impl IntoView {
             signed_in: false,
             ..
         }) => view! {
-            <LinkButton href="/auth/bungie" kind=ButtonKind::PillCompact external=true>
-                "Sign in with Bungie"
-            </LinkButton>
+            <SignInLink kind=ButtonKind::PillCompact/>
         }
         .into_any(),
         Some(Me {

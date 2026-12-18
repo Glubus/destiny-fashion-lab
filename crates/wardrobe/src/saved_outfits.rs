@@ -65,7 +65,7 @@ impl ModelExt for Model {
         let page =
             queries::saved_outfits::list(db, account_id, pagination.page, pagination.page_size)
                 .await?;
-        Ok(outfits::response(page, pagination))
+        Ok(outfits::page::response(page, pagination))
     }
 
     async fn codes(db: &DatabaseConnection, account_id: i64) -> Result<Vec<String>, Error> {
