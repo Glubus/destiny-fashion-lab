@@ -18,27 +18,24 @@ mod config;
 mod error;
 mod outcome;
 mod plan;
-mod preview;
 mod runner;
-mod sockets;
 #[cfg(test)]
 mod test_support;
-mod wearer;
 
 pub use config::WearPacing;
 pub use error::Error;
 pub use outcome::{Outcome, Part, Status, Target};
-pub use preview::{PartPreview, TargetPreview};
-pub use sockets::{CosmeticSockets, DEFAULT_ORNAMENTS, OrnamentSocket, ShaderSocket};
+pub use plan::preview::{PartPreview, TargetPreview};
+pub use plan::sockets::{CosmeticSockets, DEFAULT_ORNAMENTS, OrnamentSocket, ShaderSocket};
 
 use catalog::items::ModelExt as _;
 use catalog::items::{self, Slot};
 use loco_rs::prelude::*;
 use wardrobe::outfits::Payload;
 
+use plan::wearer::Wearer;
 use plan::{Plan, Planned, PlannedPart};
 use runner::{Abort, Runner};
-use wearer::Wearer;
 
 /// Wearing an outfit, planned: what each slot gets, decided from the gear
 /// the character wears without changing anything. [`Self::preview`] tells

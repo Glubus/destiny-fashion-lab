@@ -1,19 +1,17 @@
 mod dim_import;
-mod share_panel;
+mod share;
 
 use self::{
     dim_import::DimImport,
-    share_panel::{SharePanel, share_href},
+    share::{SharePanel, share_href},
 };
 use super::{
-    history::RandomHistory,
-    random::{RandomSettings, Settings},
+    random::{RandomSettings, Settings, history::RandomHistory},
     slots::NewOutfit,
 };
 use crate::{
+    account::{DeleteOutfit, sign_in::SignInLink},
     editor::wear::{WearInGame, can_wear},
-    my_outfits::DeleteOutfit,
-    sign_in::SignInLink,
 };
 use glubus_ui::{
     ActionButton, ActionKind, ActionMenu, BarActions, Dropdown, FloatingBar, Icon, IconAction,
@@ -175,7 +173,7 @@ pub(super) fn StageBar(
     let history_open = RwSignal::new(false);
     let settings_open = RwSignal::new(false);
     #[cfg(feature = "hydrate")]
-    Effect::new(move |_| history.set(super::history::stored()));
+    Effect::new(move |_| history.set(super::random::history::stored()));
     // New, the random settings and the history hang from the same corner:
     // one at a time.
     let corner = [new_open, settings_open, history_open];

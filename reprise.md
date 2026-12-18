@@ -8,7 +8,10 @@ Code propre sans changer le comportement :
 - regrouper en composants ou helpers partagés ce qui est répété ;
 - ranger **en profondeur** : sous-dossiers par domaine, au plus 6 ou 7 modules côte à côte par dossier.
 
-## État au moment du snapshot WIP
+## Arrêt
+Les agents ont été arrêtés en plein travail ; le dernier commit de la branche est l'état du working tree à ce moment. Le passage « en profondeur » (sous-dossiers) était en cours dans toutes les crates. Le workspace n'a pas été recompilé depuis : commencer par `cargo check --workspace`, puis corriger crate par crate.
+
+## État au premier snapshot WIP
 | Crates | État |
 |---|---|
 | `wear`, `wardrobe` | Découpés (`wear/{error,outcome,plan,preview,sockets,runner,wearer/}`, `wardrobe/{outfits/,moderation/,character_outfit/,character_loadouts/,loadouts_overview/}`). Clippy propre, 44 tests OK. Passage « en profondeur » demandé ensuite. |

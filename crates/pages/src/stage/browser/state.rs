@@ -1,10 +1,7 @@
-use super::cdn::cdn_base;
-use super::items::Want;
-use super::view::ViewSlide;
-use crate::{
-    stage::{Markers, StageStatus},
-    touch::Pointers,
-};
+use crate::stage::browser::assets::cdn::cdn_base;
+use crate::stage::browser::assets::items::Want;
+use crate::stage::browser::scene::view::ViewSlide;
+use crate::stage::{Markers, StageStatus, touch::Pointers};
 use dfl_types::outfit::{Body, Label};
 use dfl_types::{motion::Animation, pose::JointId};
 use leptos::prelude::*;
@@ -17,44 +14,44 @@ use web_sys::HtmlCanvasElement;
 /// (the width of `glubus_ui::PHONE_QUERY`).
 const PHONE_QUERY: &str = "(pointer: coarse) and (max-width: 760px)";
 
-pub(super) struct State {
-    pub(super) scene: Scene,
-    pub(super) canvas: HtmlCanvasElement,
+pub(in crate::stage::browser) struct State {
+    pub(in crate::stage::browser) scene: Scene,
+    pub(in crate::stage::browser) canvas: HtmlCanvasElement,
     /// How much the scene spends per frame, fixed with the scene.
-    pub(super) quality: Quality,
-    pub(super) wanted: [Option<Want>; SLOTS],
+    pub(in crate::stage::browser) quality: Quality,
+    pub(in crate::stage::browser) wanted: [Option<Want>; SLOTS],
     /// What is touching the canvas.
-    pub(super) pointers: Pointers,
-    pub(super) frame_pending: bool,
-    pub(super) markers: RwSignal<Markers>,
+    pub(in crate::stage::browser) pointers: Pointers,
+    pub(in crate::stage::browser) frame_pending: bool,
+    pub(in crate::stage::browser) markers: RwSignal<Markers>,
     /// Where a shader that fails to build is reported.
-    pub(super) status: RwSignal<StageStatus>,
+    pub(in crate::stage::browser) status: RwSignal<StageStatus>,
     /// The weapon asked for.
-    pub(super) weapon: Option<Want>,
+    pub(in crate::stage::browser) weapon: Option<Want>,
     /// The view sliding beside the open picker.
-    pub(super) slide: ViewSlide,
+    pub(in crate::stage::browser) slide: ViewSlide,
 }
 
 /// A joint marker being dragged: `anchor` moves as the pointer does,
 /// on the plane facing the camera, and `turn` says which joints turn
 /// to follow it.
-pub(super) struct JointDrag {
-    pub(super) editor: Editor,
+pub(in crate::stage::browser) struct JointDrag {
+    pub(in crate::stage::browser) editor: Editor,
     /// The pointer that holds the marker: the others leave it alone.
-    pub(super) pointer: i32,
+    pub(in crate::stage::browser) pointer: i32,
     /// The pose when the drag started.
-    pub(super) rig: Rig,
-    pub(super) turn: Turn,
+    pub(in crate::stage::browser) rig: Rig,
+    pub(in crate::stage::browser) turn: Turn,
     /// The point that follows the pointer, where it was at the start.
-    pub(super) anchor: [f32; 3],
+    pub(in crate::stage::browser) anchor: [f32; 3],
     /// The point under the pointer at the start, on the plane through
     /// `anchor`.
-    pub(super) grab: [f32; 3],
+    pub(in crate::stage::browser) grab: [f32; 3],
 }
 
 /// The joints a drag turns, with their skeleton bones and their angles
 /// when the drag started.
-pub(super) enum Turn {
+pub(in crate::stage::browser) enum Turn {
     /// One joint, about `pivot`.
     One {
         joint: JointId,
@@ -71,37 +68,37 @@ pub(super) enum Turn {
 }
 
 /// The skeleton and what the stage needs of it.
-pub(super) struct Rigging {
-    pub(super) skeleton: Skeleton,
+pub(in crate::stage::browser) struct Rigging {
+    pub(in crate::stage::browser) skeleton: Skeleton,
     /// Skeleton index of each marker of `JointId::all()`.
-    pub(super) markers: Vec<Option<usize>>,
+    pub(in crate::stage::browser) markers: Vec<Option<usize>>,
     /// The pose shown.
-    pub(super) rig: Rig,
+    pub(in crate::stage::browser) rig: Rig,
 }
 
 /// The animation on the guardian, and where it stands.
 #[derive(Default)]
-pub(super) struct Playback {
+pub(in crate::stage::browser) struct Playback {
     /// The animation asked for.
-    pub(super) wanted: Option<Animation>,
+    pub(in crate::stage::browser) wanted: Option<Animation>,
     /// Its frames, once in.
-    pub(super) clip: Option<Rc<Clip>>,
+    pub(in crate::stage::browser) clip: Option<Rc<Clip>>,
     /// The animation moves, as far as the editor goes (else it holds).
-    pub(super) playing: bool,
+    pub(in crate::stage::browser) playing: bool,
     /// Seconds into the clip, as of `since`.
-    pub(super) position: f32,
+    pub(in crate::stage::browser) position: f32,
     /// `Date.now()` when `position` was last settled, in milliseconds.
-    pub(super) since: f64,
+    pub(in crate::stage::browser) since: f64,
 }
 
 impl Playback {
     /// The clip is on the guardian and its clock runs.
-    pub(super) fn running(&self) -> bool {
+    pub(in crate::stage::browser) fn running(&self) -> bool {
         self.playing && self.clip.is_some()
     }
 
     /// Brings `position` up to `now`.
-    pub(super) fn settle(&mut self, now: f64) {
+    pub(in crate::stage::browser) fn settle(&mut self, now: f64) {
         if let (true, Some(clip)) = (self.running(), &self.clip) {
             let elapsed = ((now - self.since) / 1000.0) as f32;
             self.position = (self.position + elapsed).rem_euclid(clip.duration());
@@ -110,7 +107,7 @@ impl Playback {
     }
 
     /// The frames shown: the animation's, once it is in.
-    pub(super) fn clip(&self) -> Option<&Rc<Clip>> {
+    pub(in crate::stage::browser) fn clip(&self) -> Option<&Rc<Clip>> {
         self.wanted.and(self.clip.as_ref())
     }
 }
@@ -123,37 +120,37 @@ type PendingLoad = futures_util::future::Shared<
 >;
 
 thread_local! {
-    pub(super) static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
+    pub(in crate::stage::browser) static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
     /// Decoded items and their names, by hash and body; survives canvas
     /// remounts, and gives each new page's editor its labels.
-    pub(super) static CACHE: RefCell<HashMap<(u32, Body), Cached>> = RefCell::new(HashMap::new());
+    pub(in crate::stage::browser) static CACHE: RefCell<HashMap<(u32, Body), Cached>> = RefCell::new(HashMap::new());
     /// Item loads under way: slots asking for the same item (a shader
     /// on several pieces) share one request, download and decode.
-    pub(super) static PENDING: RefCell<HashMap<(u32, Body), PendingLoad>> = RefCell::new(HashMap::new());
-    pub(super) static CDN_CLIENT: Cdn = Cdn::server(&cdn_base());
+    pub(in crate::stage::browser) static PENDING: RefCell<HashMap<(u32, Body), PendingLoad>> = RefCell::new(HashMap::new());
+    pub(in crate::stage::browser) static CDN_CLIENT: Cdn = Cdn::server(&cdn_base());
     /// Once the skeleton is in; survives canvas remounts.
-    pub(super) static RIGGING: RefCell<Option<Rigging>> = const { RefCell::new(None) };
+    pub(in crate::stage::browser) static RIGGING: RefCell<Option<Rigging>> = const { RefCell::new(None) };
     /// The pose the editor asks for, applied once the skeleton is in.
-    pub(super) static POSE: RefCell<Pose> = RefCell::new(Pose::default());
+    pub(in crate::stage::browser) static POSE: RefCell<Pose> = RefCell::new(Pose::default());
     /// Animations decoded so far, by id.
-    pub(super) static CLIPS: RefCell<HashMap<&'static str, Rc<Clip>>> = RefCell::new(HashMap::new());
-    pub(super) static PLAYBACK: RefCell<Playback> = RefCell::new(Playback::default());
+    pub(in crate::stage::browser) static CLIPS: RefCell<HashMap<&'static str, Rc<Clip>>> = RefCell::new(HashMap::new());
+    pub(in crate::stage::browser) static PLAYBACK: RefCell<Playback> = RefCell::new(Playback::default());
     /// The iridescence lookup once fetched (`None` until then, and for
     /// good when the site has none); survives canvas remounts.
-    pub(super) static IRIDESCENCE: RefCell<Option<Rc<viewer::Image>>> = const { RefCell::new(None) };
+    pub(in crate::stage::browser) static IRIDESCENCE: RefCell<Option<Rc<viewer::Image>>> = const { RefCell::new(None) };
     /// The animated dyes' programs once fetched (`None` until then, and
     /// for good when the site has none); survives canvas remounts.
-    pub(super) static DYE_ANIMATIONS: RefCell<Option<viewer::DyeAnimations>> = const { RefCell::new(None) };
+    pub(in crate::stage::browser) static DYE_ANIMATIONS: RefCell<Option<viewer::DyeAnimations>> = const { RefCell::new(None) };
     /// The cross-item rules once fetched (`None` until then, and for
     /// good when the site has none); survives canvas remounts.
-    pub(super) static COOP: RefCell<Option<viewer::CoopTable>> = const { RefCell::new(None) };
+    pub(in crate::stage::browser) static COOP: RefCell<Option<viewer::CoopTable>> = const { RefCell::new(None) };
     /// The game's own materials once fetched (`None` until then, and
     /// for good when the site has none); survives canvas remounts.
-    pub(super) static EFFECTS: RefCell<Option<Rc<viewer::EffectTable>>> = const { RefCell::new(None) };
-    pub(super) static JOINT_DRAG: RefCell<Option<JointDrag>> = const { RefCell::new(None) };
+    pub(in crate::stage::browser) static EFFECTS: RefCell<Option<Rc<viewer::EffectTable>>> = const { RefCell::new(None) };
+    pub(in crate::stage::browser) static JOINT_DRAG: RefCell<Option<JointDrag>> = const { RefCell::new(None) };
 }
 
-pub(super) fn with_state(f: impl FnOnce(&mut State)) {
+pub(in crate::stage::browser) fn with_state(f: impl FnOnce(&mut State)) {
     STATE.with_borrow_mut(|state| {
         if let Some(state) = state {
             f(state);
@@ -161,7 +158,7 @@ pub(super) fn with_state(f: impl FnOnce(&mut State)) {
     });
 }
 
-pub(super) fn viewer_body(body: Body) -> viewer::Body {
+pub(in crate::stage::browser) fn viewer_body(body: Body) -> viewer::Body {
     match body {
         Body::Male => viewer::Body::Male,
         Body::Female => viewer::Body::Female,
@@ -169,7 +166,7 @@ pub(super) fn viewer_body(body: Body) -> viewer::Body {
 }
 
 /// The effort this screen is worth: [`Quality::Light`] on a phone.
-pub(super) fn screen_quality() -> Quality {
+pub(in crate::stage::browser) fn screen_quality() -> Quality {
     let phone = window()
         .match_media(PHONE_QUERY)
         .ok()

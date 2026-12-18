@@ -2,12 +2,10 @@
 //! outfit, pose and social panel, and the item picker that flies out of the
 //! slot being edited.
 
-mod history;
 mod page;
 mod picker;
 mod pose_panel;
 mod random;
-mod share;
 mod slots;
 mod stage_bar;
 mod wear;

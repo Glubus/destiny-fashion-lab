@@ -5,6 +5,8 @@ mod component;
 mod input;
 #[cfg(any(feature = "hydrate", test))]
 mod overlay;
+#[cfg(any(feature = "hydrate", test))]
+mod touch;
 
 #[cfg(feature = "hydrate")]
 pub(crate) mod browser;

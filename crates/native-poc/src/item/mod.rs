@@ -3,19 +3,11 @@
 //! (`tgx::resolve_dyes`), and turns every part into a textured batch for the
 //! wgpu renderer.
 
-mod batch;
-mod entry;
 mod load;
-mod plate_less;
-mod plated;
-mod resolve;
-mod weapon;
+mod push;
 
-pub(crate) use entry::parse_item;
-pub use load::load;
-pub use weapon::{load_animation, load_weapon};
-
-use std::collections::{HashMap, HashSet};
+pub use load::{load, load_animation, load_weapon};
+pub(crate) use load::parse_item;
 
 use std::sync::Arc;
 

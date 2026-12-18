@@ -2,6 +2,7 @@
 //! it, and the toast of an import.
 
 mod account;
+pub(crate) mod look;
 mod navbar;
 
 pub use self::{

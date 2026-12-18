@@ -17,22 +17,15 @@
 
 mod axes;
 mod container;
-mod dye;
-mod effect;
 mod error;
 mod gear;
 mod geometry;
 mod io;
+mod material;
 mod rig;
-mod tfx;
 
 pub use self::{
     container::{Container, File},
-    dye::{
-        ARMOR_CHANNELS, Dye, DyeAnimations, DyeLayer, DyeProgram, DyeSource, DyeTextures, Layer,
-        MaterialProperties, TextureRef, resolve_dyes,
-    },
-    effect::{DYE_CONSTANTS, Effect, EffectStage, EffectTable, EffectTexture, dye_constants},
     error::Error,
     gear::{
         Arrangement, ArtContentSet, Body, Content, CoopTable, Files, Gear, GearAsset, GearSet,
@@ -43,6 +36,13 @@ pub use self::{
         IndexBufferData, LayoutDefinition, LayoutElement, LayoutFormat, Lod, LodCategory, Mesh,
         Part, Plate, RenderMeshData, RenderMetadata, RenderModel, ShaderData, Skin, StagePartData,
         TexturePlacement, TexturePlate, Vertices, decode_geometry,
+    },
+    material::dye::{
+        ARMOR_CHANNELS, Dye, DyeAnimations, DyeLayer, DyeProgram, DyeSource, DyeTextures, Layer,
+        MaterialProperties, TextureRef, resolve_dyes,
+    },
+    material::effect::{
+        DYE_CONSTANTS, Effect, EffectStage, EffectTable, EffectTexture, dye_constants,
     },
     rig::{Bone, Clip, FRAME_RATE, Local, Skeleton},
 };

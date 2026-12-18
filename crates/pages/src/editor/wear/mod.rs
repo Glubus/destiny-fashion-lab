@@ -12,7 +12,7 @@ use self::{
 };
 use crate::{
     CharacterBanner,
-    sign_in::{SignInLink, sign_in_then},
+    account::sign_in::{SignInLink, sign_in_then},
 };
 use dfl_types::{
     account::{Character, Me},

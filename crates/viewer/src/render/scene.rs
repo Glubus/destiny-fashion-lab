@@ -14,14 +14,14 @@ use three_d::{
 
 use super::camera::{FIELD_OF_VIEW_DEGREES, Orbit, ShiftedViewer, ViewShift};
 use super::capture::{Offscreen, SNAPSHOT_SUPERSAMPLING, Silhouette, average_down, mask_bounds};
-use super::fallbacks::Fallbacks;
-use super::geometry::{Placement, SharedMount};
-use super::upload::{GpuPart, Upload, upload};
 use crate::Quality;
 use crate::load::{Image, LoadedItem};
 use crate::pose::{BoneTexture, Rig, SharedBones};
-use crate::ssao::Ssao;
-use crate::studio::{self, Backdrop, Floor};
+use crate::render::effects::ssao::Ssao;
+use crate::render::effects::studio::{self, Backdrop, Floor};
+use crate::render::gpu::geometry::{Placement, SharedMount};
+use crate::render::gpu::upload::{GpuPart, Upload, upload};
+use crate::render::textures::fallbacks::Fallbacks;
 
 /// Armor slots: helmet, arms, chest, legs, class item.
 pub const SLOTS: usize = 5;

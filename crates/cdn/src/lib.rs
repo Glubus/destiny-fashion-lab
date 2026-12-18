@@ -8,10 +8,7 @@
 mod animated_dyes;
 mod compact;
 mod config;
-mod disk;
 mod error;
-mod flight;
-mod missing;
 mod serve;
 mod upstream;
 

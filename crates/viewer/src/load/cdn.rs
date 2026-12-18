@@ -160,7 +160,7 @@ impl Cdn {
     /// stale.
     async fn get_url(&self, url: String) -> Result<Vec<u8>, Error> {
         #[cfg(target_arch = "wasm32")]
-        if let Some(bytes) = crate::cache::get(&url).await {
+        if let Some(bytes) = crate::web::cache::get(&url).await {
             return Ok(bytes);
         }
         if let Some(store) = &self.store {
@@ -184,7 +184,7 @@ impl Cdn {
             .map_err(|e| Error::Http(url.clone(), e))?
             .into();
         #[cfg(target_arch = "wasm32")]
-        crate::cache::put(&url, &bytes);
+        crate::web::cache::put(&url, &bytes);
         if let Some(store) = &self.store {
             store.write(&url, &bytes);
         }
@@ -276,7 +276,7 @@ impl Cdn {
         let files = item.asset.files(body).ok_or(Error::NoMobileContent)?;
         let gear_file = item.asset.gear.first().ok_or(Error::NoGear)?;
         #[cfg(target_arch = "wasm32")]
-        crate::decoder::start();
+        crate::web::decoder::start();
         let (gear, geometry, textures) = if self.bundles {
             let (own, dyes) = bundle_groups(item, &files, gear_file);
             let (own, dyes) = try_join(self.get_bundle(&own), async {
@@ -305,7 +305,7 @@ impl Cdn {
             let parsed = Parsed::new(body, &gear, &geometry)?;
             let used = parsed.used_textures();
             let encoded = encoded_files(&textures, &parsed.kept_textures(&used))?;
-            let images = crate::decoder::decode_images(&textures, &used).await?;
+            let images = crate::web::decoder::decode_images(&textures, &used).await?;
             Ok(parsed.finish(item, images, encoded))
         }
         #[cfg(not(target_arch = "wasm32"))]

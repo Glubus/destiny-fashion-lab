@@ -1,7 +1,7 @@
 //! The comments under an outfit: the list, and the form to write one.
 
 use super::{Problem, feed::SocialFeed};
-use crate::sign_in::SignInLink;
+use crate::account::sign_in::SignInLink;
 use dfl_types::social::COMMENT_MAX_CHARS;
 #[cfg(feature = "hydrate")]
 use dfl_types::social::COMMENTS_SHOWN;

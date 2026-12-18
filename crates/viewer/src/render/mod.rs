@@ -4,16 +4,12 @@
 
 mod camera;
 mod capture;
-pub(crate) mod dye;
-pub(crate) mod fallbacks;
-mod geometry;
-mod material;
-mod named;
-mod plates;
+mod effects;
+mod gpu;
+mod materials;
 mod scene;
-mod shading;
-mod upload;
+mod textures;
 
 pub use camera::ViewShift;
-pub use material::take_shader_error;
+pub use materials::gear::take_shader_error;
 pub use scene::{SLOTS, Scene};

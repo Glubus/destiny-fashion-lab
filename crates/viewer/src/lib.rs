@@ -8,18 +8,12 @@
 //!
 //! Ported from [tgxm-loader](https://github.com/SolUnshadowed/tgxm-loader) (GPL-3.0).
 
-#[cfg(target_arch = "wasm32")]
-mod cache;
-#[cfg(target_arch = "wasm32")]
-mod decoder;
-mod game;
 mod load;
 mod pose;
 mod quality;
 mod render;
-mod ssao;
-mod studio;
-mod textures;
+#[cfg(target_arch = "wasm32")]
+mod web;
 
 pub use load::{
     CatalogItem, Cdn, DownloadStore, Image, ItemGeometry, LoadedItem, Plates, Prefetch,

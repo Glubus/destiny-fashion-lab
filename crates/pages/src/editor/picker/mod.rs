@@ -1,18 +1,13 @@
 //! The item picker: a catalog search for one slot, as a flyout over the
 //! stage.
 
-mod arrows;
-pub(super) mod debounce;
-mod filters;
-pub(super) mod palette;
-mod results;
+mod grid;
+pub(super) mod search;
 pub(super) mod tile;
 
 use self::{
-    arrows::Stepping,
-    debounce::after_typing,
-    filters::PickerFilters,
-    results::PickerResults,
+    grid::{PickerResults, arrows::Stepping},
+    search::{debounce::after_typing, filters::PickerFilters},
     tile::{PickTile, chosen, fallback},
 };
 use dfl_types::catalog::ShaderColor;
@@ -167,7 +162,7 @@ pub(super) fn Picker(editor: Editor, place: Option<Slot>) -> impl IntoView {
     };
 
     #[cfg(feature = "hydrate")]
-    arrows::keys::listen(editor, target, page, stepping, results);
+    grid::arrows::keys::listen(editor, target, page, stepping, results);
 
     // The resource keeps the page shown while it reads the next one, so the
     // grid is built once per page read.

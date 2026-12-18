@@ -1,6 +1,6 @@
 //! The social side of an outfit as the browser reads it.
 
-use crate::sign_in::sign_in_then;
+use crate::account::sign_in::sign_in_then;
 use dfl_types::social::Social;
 use leptos::prelude::*;
 #[cfg(feature = "hydrate")]

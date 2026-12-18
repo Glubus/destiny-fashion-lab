@@ -2,6 +2,7 @@
 //! dice), and a whole random look (the stage bar's), as its settings say.
 
 mod draw;
+pub(in crate::editor) mod history;
 mod panel;
 mod settings;
 
@@ -288,7 +289,7 @@ fn draw_shaders(
 pub(super) fn random_look(
     editor: Editor,
     settings: Settings,
-    history: RwSignal<Vec<super::history::Rolled>>,
+    history: RwSignal<Vec<history::Rolled>>,
     owned: Option<Arc<HashSet<u32>>>,
 ) {
     #[cfg(feature = "hydrate")]
@@ -347,7 +348,7 @@ pub(super) fn random_look(
             wear(editor, target, shader.hash, &shader.label);
         }
         if !ornament_slots.is_empty() || !shaders.is_empty() {
-            super::history::record(history, editor);
+            history::record(history, editor);
         }
     });
     #[cfg(not(feature = "hydrate"))]
