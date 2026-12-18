@@ -1,19 +1,12 @@
 //! The cross-item rules the equipped set broadcasts.
 
-use std::collections::{HashMap, HashSet};
-use std::error::Error;
-use std::sync::Arc;
-use std::time::Instant;
+use std::collections::HashSet;
 
-use futures_util::future::join_all;
 use tgx::{
-    Clip, CoopTable, DyeAnimations, DyeLayer, DyeSource, EffectTable, Layer, MaterialProperties,
-    PartKey, Skeleton, resolve_dyes,
+    CoopTable,
+    PartKey,
 };
-use viewer::{Body, CatalogItem, Image, ItemGeometry, LoadedItem, Plates};
 
-use crate::log::{detail, say};
-use crate::store;
 
 
 /// The cross-item rules and the channels the equipped set broadcasts.

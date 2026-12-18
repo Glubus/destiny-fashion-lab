@@ -1,23 +1,15 @@
 //! Geometry without plates: parts that name their own textures.
 
-use std::collections::{HashMap, HashSet};
-use std::error::Error;
+use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Instant;
 
-use futures_util::future::join_all;
-use tgx::{
-    Clip, CoopTable, DyeAnimations, DyeLayer, DyeSource, EffectTable, Layer, MaterialProperties,
-    PartKey, Skeleton, resolve_dyes,
-};
-use viewer::{Body, CatalogItem, Image, ItemGeometry, LoadedItem, Plates};
+use viewer::{ItemGeometry, LoadedItem};
 
-use crate::log::{detail, say};
-use crate::store;
-use crate::item::{Material, OpenPart, Origin};
-use crate::item::load::coop::{Coop};
+use crate::item::load::coop::Coop;
 use crate::item::load::resolve::{Resolved, Textures, item_image};
 use crate::item::push::{Build, bucket_of, flush, needs_effect_shader, push_part, stage_of};
+use crate::item::{Material, OpenPart, Origin};
+use crate::log::detail;
 
 /// Geometry without plates: each part names its own textures (gloves and
 /// collar), drawn undyed, and parts naming none share the mesh's own atlas.

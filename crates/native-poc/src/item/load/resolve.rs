@@ -1,19 +1,13 @@
 //! The dye layers and detail textures a part resolves to.
 
-use std::collections::{HashMap, HashSet};
-use std::error::Error;
+use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Instant;
 
-use futures_util::future::join_all;
 use tgx::{
-    Clip, CoopTable, DyeAnimations, DyeLayer, DyeSource, EffectTable, Layer, MaterialProperties,
-    PartKey, Skeleton, resolve_dyes,
+    DyeLayer, DyeSource, Layer, MaterialProperties, resolve_dyes,
 };
-use viewer::{Body, CatalogItem, Image, ItemGeometry, LoadedItem, Plates};
+use viewer::{Image, LoadedItem};
 
-use crate::log::{detail, say};
-use crate::store;
 use crate::item::{Detail};
 
 pub(crate) struct Resolved {

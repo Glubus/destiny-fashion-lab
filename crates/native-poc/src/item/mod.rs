@@ -12,7 +12,7 @@ pub(crate) use load::parse_item;
 use std::sync::Arc;
 
 use tgx::{Clip, DyeAnimations, DyeLayer, EffectTable, Layer, MaterialProperties, Skeleton};
-use viewer::{Image, ItemGeometry, Plates};
+use viewer::Image;
 
 pub const ORIGIN: &str = "https://d2fl.prism.am";
 

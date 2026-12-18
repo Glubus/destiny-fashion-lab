@@ -1,23 +1,17 @@
 //! Geometry with plates: every part draws from the geometry's plate atlas.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Instant;
 
-use futures_util::future::join_all;
-use tgx::{
-    Clip, CoopTable, DyeAnimations, DyeLayer, DyeSource, EffectTable, Layer, MaterialProperties,
-    PartKey, Skeleton, resolve_dyes,
-};
-use viewer::{Body, CatalogItem, Image, ItemGeometry, LoadedItem, Plates};
+use tgx::{EffectTable, PartKey};
+use viewer::{ItemGeometry, LoadedItem, Plates};
 
-use crate::log::{detail, say};
-use crate::store;
-use crate::item::{GameEffect, Material, OpenPart, Origin, Stage};
-use crate::item::load::coop::{Coop};
+use crate::item::load::coop::Coop;
 use crate::item::load::resolve::{Resolved, Textures, item_image};
-use crate::item::push::{Build, bucket_of, flush, needs_effect_shader, push_part, stage_of};
 use crate::item::push::plate_less::{pattern_texture, push_plate_less, sheet_material};
+use crate::item::push::{Build, bucket_of, flush, needs_effect_shader, push_part, stage_of};
+use crate::item::{GameEffect, Material, OpenPart, Origin, Stage};
+use crate::log::detail;
 
 #[expect(
     clippy::too_many_arguments,

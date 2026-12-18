@@ -1,19 +1,8 @@
 //! The catalog API's replies, as the loaders read them.
 
-use std::collections::{HashMap, HashSet};
-use std::error::Error;
-use std::sync::Arc;
-use std::time::Instant;
 
-use futures_util::future::join_all;
-use tgx::{
-    Clip, CoopTable, DyeAnimations, DyeLayer, DyeSource, EffectTable, Layer, MaterialProperties,
-    PartKey, Skeleton, resolve_dyes,
-};
-use viewer::{Body, CatalogItem, Image, ItemGeometry, LoadedItem, Plates};
+use viewer::CatalogItem;
 
-use crate::log::{detail, say};
-use crate::store;
 
 
 /// The API sends the catalog entry plus `name` and presentation fields; the

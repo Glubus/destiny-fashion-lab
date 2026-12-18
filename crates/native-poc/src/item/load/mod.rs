@@ -15,10 +15,9 @@ use std::time::Instant;
 
 use futures_util::future::join_all;
 use tgx::{
-    Clip, CoopTable, DyeAnimations, DyeLayer, DyeSource, EffectTable, Layer, MaterialProperties,
-    PartKey, Skeleton, resolve_dyes,
+    CoopTable, DyeAnimations, EffectTable,
 };
-use viewer::{Body, CatalogItem, Image, ItemGeometry, LoadedItem, Plates};
+use viewer::{Body, Image};
 
 use crate::log::{detail, say};
 use crate::store;

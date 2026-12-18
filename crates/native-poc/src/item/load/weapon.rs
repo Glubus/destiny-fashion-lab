@@ -6,19 +6,17 @@ use std::error::Error;
 use std::sync::Arc;
 use std::time::Instant;
 
-use futures_util::future::join_all;
 use tgx::{
-    Clip, CoopTable, DyeAnimations, DyeLayer, DyeSource, EffectTable, Layer, MaterialProperties,
-    PartKey, Skeleton, resolve_dyes,
+    Clip, DyeAnimations, EffectTable, Skeleton,
 };
-use viewer::{Body, CatalogItem, Image, ItemGeometry, LoadedItem, Plates};
+use viewer::Body;
 
-use crate::log::{detail, say};
+use crate::log::say;
 use crate::store;
 use crate::item::{Scene, Worn};
 use crate::item::load::coop::{Coop};
 use crate::item::load::entry::{parse_item};
-use crate::item::load::{DYE_ANIMATIONS, load};
+use crate::item::load::DYE_ANIMATIONS;
 use crate::item::load::resolve::{resolve};
 use crate::item::push::{Build};
 use crate::item::push::plated::{push_item};

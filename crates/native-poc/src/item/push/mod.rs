@@ -4,20 +4,8 @@
 pub(crate) mod plate_less;
 pub(crate) mod plated;
 
-use std::collections::{HashMap, HashSet};
-use std::error::Error;
 use std::sync::Arc;
-use std::time::Instant;
 
-use futures_util::future::join_all;
-use tgx::{
-    Clip, CoopTable, DyeAnimations, DyeLayer, DyeSource, EffectTable, Layer, MaterialProperties,
-    PartKey, Skeleton, resolve_dyes,
-};
-use viewer::{Body, CatalogItem, Image, ItemGeometry, LoadedItem, Plates};
-
-use crate::log::{detail, say};
-use crate::store;
 use crate::item::{Batch, GameEffect, Material, Origin, Stage, Vertex};
 
 pub(crate) const ALPHA_CLIP_FLAG: u32 = 0x8;
