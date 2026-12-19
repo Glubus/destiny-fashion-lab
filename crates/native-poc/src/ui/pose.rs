@@ -5,7 +5,8 @@ use std::time::Duration;
 
 use gpui::{Context, IntoElement, RenderImage, div, img, prelude::*};
 
-use super::{ClockRunning, Shell};
+use super::Shell;
+use super::workers::ClockRunning;
 use crate::item;
 use dfl_types::pose::{JointId, PoseAngles};
 use glubus_ui::gpui::ActionButton;
