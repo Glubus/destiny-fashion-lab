@@ -30,6 +30,7 @@ fn a_gallery_query_survives_the_url() {
                 page: 3,
                 author,
                 tag: Some("iron-banner".to_owned()),
+                search: Some("iron & @Osef".to_owned()),
             };
             let back = through_the_query(&Gallery {
                 query: query.clone(),

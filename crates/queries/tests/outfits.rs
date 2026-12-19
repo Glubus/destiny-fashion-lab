@@ -153,6 +153,58 @@ async fn the_gallery_lists_only_listed_outfits_and_filters() {
 }
 
 #[tokio::test]
+async fn the_gallery_searches_names_tags_and_creators() {
+    let db = database().await;
+    let osef = account(&db, "Osef").await;
+    let other = account(&db, "Other").await;
+    let frost = outfit(&db, &spec("frost-hunter", osef)).await;
+    let ember = outfit(&db, &spec("ember", other)).await;
+    outfit(
+        &db,
+        &Spec {
+            listed: false,
+            ..spec("frost-hidden", osef)
+        },
+    )
+    .await;
+    queries::outfit_tags::replace(&db, frost.id, &["iron-banner".to_owned()])
+        .await
+        .unwrap();
+    queries::outfit_tags::replace(&db, ember.id, &["frost".to_owned(), "100%".to_owned()])
+        .await
+        .unwrap();
+
+    let find = |search| {
+        let db = &db;
+        async move {
+            let gallery = Gallery {
+                search: Some(search),
+                ..Gallery::default()
+            };
+            let page = outfits::gallery(db, &gallery, 1, 10).await.unwrap();
+            let mut codes = codes(page).await;
+            codes.sort();
+            codes
+        }
+    };
+    // A name, a tag or a creator's name; listed outfits only.
+    assert_eq!(find("frost").await, ["ember", "frost-hunter"]);
+    assert_eq!(find("BANNER").await, ["frost-hunter"]);
+    assert_eq!(find("osef").await, ["frost-hunter"]);
+    // Every word must match, each wherever it can.
+    assert_eq!(find("frost osef").await, ["frost-hunter"]);
+    assert_eq!(find("frost nothing").await, Vec::<String>::new());
+    // `#` is a tag only, `@` a creator only.
+    assert_eq!(find("#frost").await, ["ember"]);
+    assert_eq!(find("@frost").await, Vec::<String>::new());
+    assert_eq!(find("@oth").await, ["ember"]);
+    // Wildcards are letters.
+    assert_eq!(find("%").await, ["ember"]);
+    assert_eq!(find("_").await, Vec::<String>::new());
+    assert_eq!(find("#").await.len(), 2);
+}
+
+#[tokio::test]
 async fn popular_sorts_by_views_then_newest_and_pages() {
     let db = database().await;
     let a = account(&db, "a").await;

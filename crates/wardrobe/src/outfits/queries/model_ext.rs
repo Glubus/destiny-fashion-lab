@@ -278,6 +278,7 @@ impl ModelExt for Model {
             class: filter.class.map(Class::as_str),
             popular: filter.sort == Sort::Popular,
             tag: tag.as_deref(),
+            search: filter.search.as_deref(),
         };
         let pagination = bounded(pagination);
         let page =

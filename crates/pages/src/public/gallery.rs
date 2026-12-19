@@ -5,7 +5,7 @@
 
 use glubus_ui::{
     ButtonKind, Chip, ChipRow, EmptyState, FilterStrip, FilterTag, FilterTags, FlowGrid, Icon,
-    IconAction, LinkButton, Loading, OutfitCard, Page, PageHead, Pager, Tab, Tabs,
+    IconAction, LinkButton, Loading, OutfitCard, Page, PageHead, Pager, SearchBox, Tab, Tabs,
 };
 use leptos::prelude::*;
 use leptos_meta::{Meta, Title};
@@ -42,6 +42,7 @@ pub fn Gallery() -> impl IntoView {
                     "Share your outfit"
                 </LinkButton>
             </PageHead>
+            {move || view! { <Search query=query.get()/> }}
             {move || view! { <Filters query=query.get()/> }}
             {move || {
                 let query = query.get();
@@ -100,6 +101,36 @@ pub fn Gallery() -> impl IntoView {
                 }}
             </Suspense>
         </Page>
+    }
+}
+
+/// The search of the gallery: a form of its own (it works without script),
+/// which keeps the order, class and tag in use and starts on the first page.
+#[component]
+fn Search(query: GalleryQuery) -> impl IntoView {
+    let hidden = [
+        (query.sort != GallerySort::default()).then(|| ("sort", query.sort.as_str().to_owned())),
+        query
+            .class
+            .map(|class| ("class", class.as_str().to_owned())),
+        query.tag.clone().map(|tag| ("tag", tag)),
+    ]
+    .into_iter()
+    .flatten()
+    .map(|(name, value)| (name.to_owned(), value))
+    .collect();
+    let clear_href = query
+        .search
+        .is_some()
+        .then(|| query.clone().with_search(None).href());
+    view! {
+        <SearchBox
+            action="/gallery"
+            placeholder="Search outfits, #tags or @creators"
+            value=query.search.unwrap_or_default()
+            hidden
+            clear_href
+        />
     }
 }
 

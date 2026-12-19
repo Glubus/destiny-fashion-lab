@@ -1,7 +1,7 @@
 //! The `outfits` table: the outfits shared from the editor.
 
 use entities::{
-    outfit_tags,
+    accounts, outfit_tags,
     outfits::{ActiveModel, Column, Entity, Model},
 };
 use sea_orm::{
@@ -10,7 +10,7 @@ use sea_orm::{
     ColumnTrait, ConnectionTrait, DbErr, EntityTrait, JoinType, PaginatorTrait, QueryFilter,
     QueryOrder, QuerySelect, RelationTrait, SqlErr,
     prelude::Json,
-    sea_query::{Expr, ExprTrait},
+    sea_query::{Cond, Expr, ExprTrait, LikeExpr, Query},
 };
 
 use crate::{Page, page::paginate};
@@ -27,6 +27,73 @@ pub struct Gallery<'a> {
     pub popular: bool,
     /// Only the outfits carrying this normalized tag.
     pub tag: Option<&'a str>,
+    /// Only the outfits matching every word of this text, in their name,
+    /// one of their tags or their creator's name (see [`matching`]).
+    pub search: Option<&'a str>,
+}
+
+/// Longest search, in words: the rest is ignored.
+const SEARCH_WORDS: usize = 6;
+
+/// `column` contains `text`, whatever `%` and `_` it has: they are letters.
+fn contains(column: impl ColumnTrait, text: &str) -> sea_orm::sea_query::Expr {
+    let mut pattern = String::from("%");
+    for letter in text.chars() {
+        if matches!(letter, '%' | '_' | '\\') {
+            pattern.push('\\');
+        }
+        pattern.push(letter);
+    }
+    pattern.push('%');
+    Expr::col(column.as_column_ref()).like(LikeExpr::new(pattern).escape('\\'))
+}
+
+/// The condition on outfits for the words of `search`: each must be in the
+/// name, a tag or the creator's name. `#word` looks in tags only and
+/// `@word` in creators' names only.
+fn matching(search: &str) -> Cond {
+    search
+        .split_whitespace()
+        .take(SEARCH_WORDS)
+        .fold(Cond::all(), |all, word| {
+            let (tags, creators, names, text) = if let Some(text) = word.strip_prefix('#') {
+                (true, false, false, text)
+            } else if let Some(text) = word.strip_prefix('@') {
+                (false, true, false, text)
+            } else {
+                (true, true, true, word)
+            };
+            if text.is_empty() {
+                return all;
+            }
+            let mut any = Cond::any();
+            if names {
+                any = any.add(contains(Column::Name, text));
+            }
+            if tags {
+                any = any.add(
+                    Column::Id.in_subquery(
+                        Query::select()
+                            .column(outfit_tags::Column::OutfitId)
+                            .from(outfit_tags::Entity)
+                            .and_where(contains(outfit_tags::Column::Tag, text))
+                            .to_owned(),
+                    ),
+                );
+            }
+            if creators {
+                any = any.add(
+                    Column::OwnerId.in_subquery(
+                        Query::select()
+                            .column(accounts::Column::Id)
+                            .from(accounts::Entity)
+                            .and_where(contains(accounts::Column::DisplayName, text))
+                            .to_owned(),
+                    ),
+                );
+            }
+            all.add(any)
+        })
 }
 
 /// An outfit to insert; its id, counters and dates are the database's.
@@ -113,6 +180,9 @@ pub async fn gallery(
                 outfit_tags::Relation::Outfits.def().rev(),
             )
             .filter(outfit_tags::Column::Tag.eq(tag));
+    }
+    if let Some(search) = gallery.search {
+        select = select.filter(matching(search));
     }
     if gallery.popular {
         select = select.order_by_desc(Column::Views);

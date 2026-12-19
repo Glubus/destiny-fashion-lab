@@ -243,6 +243,7 @@ pub fn gallery_filter(query: &query::gallery::GalleryQuery) -> outfits::Filter {
         }),
         author: query.author,
         tag: query.tag.clone(),
+        search: query.search.clone(),
     }
 }
 

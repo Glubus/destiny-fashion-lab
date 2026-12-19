@@ -29,4 +29,8 @@ pub struct Filter {
     pub class: Option<Class>,
     /// Only outfits carrying this tag; read like a tag, see `normalize_tag`.
     pub tag: Option<String>,
+    /// Only outfits matching every word of this text in their name, a tag
+    /// or their creator's name; `#word` is a tag only, `@word` a creator only.
+    #[serde(rename = "q")]
+    pub search: Option<String>,
 }
