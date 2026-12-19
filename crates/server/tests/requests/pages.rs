@@ -23,6 +23,7 @@ fn titan_with_helmet(item: u32) -> Payload {
         slots: BTreeMap::from([(
             Slot::Helmet,
             Piece {
+                game: dfl_types::game::Game::Destiny2,
                 item,
                 ornament: None,
                 shader: Some(SHADER),

@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use catalog::items::Slot;
+use dfl_types::game::Game;
 use dfl_types::guardian::{Body, Class};
 use serde::{Deserialize, Serialize};
 
@@ -32,11 +33,16 @@ impl From<V1> for u8 {
 }
 
 /// What a slot wears: the armor piece, and optionally an ornament over it
-/// and a shader.
+/// and a shader, all three of one game.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Piece {
+    /// The game of the piece, its ornament and its shader: `destiny2` (left
+    /// out) or `destiny1`. Destiny 1 pieces have no ornaments, and are not
+    /// worn in game.
+    #[serde(default, skip_serializing_if = "Game::is_destiny2")]
+    pub game: Game,
     /// Hash of an armor piece of the outfit's class and of this slot.
     #[cfg_attr(feature = "openapi", schema(format = Int64))]
     pub item: u32,
@@ -62,6 +68,28 @@ pub struct WeaponPiece {
     #[cfg_attr(feature = "openapi", schema(format = Int64))]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shader: Option<u32>,
+}
+
+impl Payload {
+    /// The outfit without its Destiny 1 pieces: what Bungie's Destiny 2 API
+    /// can put on a character.
+    #[must_use]
+    pub fn destiny2_only(&self) -> Self {
+        Self {
+            v: self.v,
+            class: self.class,
+            body: self.body,
+            slots: self
+                .slots
+                .iter()
+                .filter(|(_, piece)| piece.game == Game::Destiny2)
+                .map(|(slot, piece)| (*slot, piece.clone()))
+                .collect(),
+            weapon: self.weapon.clone(),
+            pose: self.pose.clone(),
+            animation: self.animation.clone(),
+        }
+    }
 }
 
 /// Joint angles in degrees by skeleton bone name (`b_l_forearm`, …), as

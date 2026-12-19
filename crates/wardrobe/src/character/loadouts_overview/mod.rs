@@ -68,7 +68,7 @@ impl Overview {
             gathered.push((character.clone(), equipped, loadouts));
         }
 
-        let hashes: Vec<u32> = gathered
+        let hashes: Vec<dfl_types::game::ItemId> = gathered
             .iter()
             .flat_map(|(_, equipped, loadouts)| {
                 std::iter::once(&equipped.payload).chain(loadouts.iter().map(|l| &l.outfit.payload))

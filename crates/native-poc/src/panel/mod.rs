@@ -241,6 +241,8 @@ impl Panel {
             slots.insert(
                 slot,
                 Piece {
+                    // The native catalog lists Destiny 2's items.
+                    game: dfl_types::game::Game::Destiny2,
                     item: piece.hash,
                     ornament: self.ornaments[index].as_ref().map(|entry| entry.hash),
                     shader: self.shader.as_ref().map(|entry| entry.hash),

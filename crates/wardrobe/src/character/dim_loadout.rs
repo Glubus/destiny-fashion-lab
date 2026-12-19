@@ -6,6 +6,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
+use dfl_types::game::Game;
 use dfl_types::guardian::{Body, Class};
 use loco_rs::prelude::*;
 use serde::Deserialize;
@@ -129,7 +130,7 @@ impl DimLoadout {
     /// Database errors; [`LinkError::AnyClass`] (as [`Error::DimLink`]) for a loadout of any class.
     pub async fn outfit(&self, db: &DatabaseConnection) -> Result<CharacterOutfit, Error> {
         let class = Class::from_class_type(self.class_type).ok_or(LinkError::AnyClass)?;
-        let catalog = items::Model::find_by_hashes(db, &self.hashes()).await?;
+        let catalog = items::Model::find_by_hashes(db, Game::Destiny2, &self.hashes()).await?;
         let weapon_buckets = weapon_buckets(db, &catalog).await?;
         Ok(self.map(class, &catalog, &weapon_buckets))
     }

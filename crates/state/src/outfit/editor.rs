@@ -1,8 +1,8 @@
 use super::panel::{PanelTab, PickerTarget};
+use dfl_types::game::{Game, ItemId};
 use dfl_types::motion::Animation;
 use dfl_types::outfit::{
-    Body, Class, DEFAULT_WEAPON, Kind, Label, Payload, Piece, Slot, SlotPick, WeaponPick,
-    WeaponPiece,
+    Body, Class, Kind, Label, Payload, Piece, Slot, SlotPick, WeaponPick, WeaponPiece,
 };
 use dfl_types::pose::{JointId, PoseAngles, Preset};
 use leptos::prelude::*;
@@ -20,8 +20,8 @@ pub struct Editor {
     pub body: RwSignal<Body>,
     pub slots: [RwSignal<SlotPick>; 5],
     pub weapon: RwSignal<WeaponPick>,
-    /// Names and icons of the entries seen so far, by hash.
-    pub labels: RwSignal<HashMap<u32, Label>>,
+    /// Names and icons of the entries seen so far, by game and hash.
+    pub labels: RwSignal<HashMap<ItemId, Label>>,
     pub picker: RwSignal<Option<PickerTarget>>,
     pub tab: RwSignal<PanelTab>,
     /// How the guardian stands; saved with the outfit.
@@ -145,38 +145,96 @@ impl Editor {
     }
 
     /// Sets the `target.kind` choice of `target.slot`; a new armor piece
-    /// drops the ornament, which may not fit it. An ornament or a shader on
-    /// an empty slot dresses the class's default armor, the piece the stage
-    /// already shows there, which becomes the slot's piece.
-    pub fn choose(&self, target: PickerTarget, hash: Option<u32>) {
+    /// drops the ornament, which may not fit it, and a piece of the other
+    /// game its shader too. An ornament or a shader on an empty slot dresses
+    /// the class's default armor, the piece the stage already shows there,
+    /// which becomes the slot's piece.
+    ///
+    /// The games do not mix within a piece: an ornament or a shader of
+    /// another game than the slot's piece, and a weapon or a weapon shader
+    /// that is not Destiny 2's, are refused (the picker offers none).
+    pub fn choose(&self, target: PickerTarget, chosen: Option<ItemId>) {
+        let hash = chosen.map(|id| id.hash);
         let Some(slot) = target.slot else {
+            if chosen.is_some_and(|id| id.game != Game::Destiny2) {
+                return;
+            }
             self.weapon.update(|pick| match target.kind {
                 Kind::Shader => pick.shader = hash,
                 _ => pick.item = hash,
             });
             return;
         };
-        self.slot(slot).update(|pick| match target.kind {
-            Kind::Armor | Kind::Weapon => {
-                if pick.item != hash {
+        let class = self.class.get_untracked();
+        let pick = self.slot(slot);
+        match target.kind {
+            Kind::Armor | Kind::Weapon => pick.update(|pick| {
+                let game = chosen.map_or(Game::Destiny2, |id| id.game);
+                if pick.item != hash || pick.game != game {
                     pick.ornament = None;
                 }
-                pick.item = hash;
-                if hash.is_none() {
+                if hash.is_none() || pick.game != game {
                     pick.shader = None;
                 }
-            }
+                pick.game = game;
+                pick.item = hash;
+            }),
             Kind::Ornament | Kind::Shader => {
-                if hash.is_some() && pick.item.is_none() {
-                    pick.item = Some(self.class.get_untracked().default_armor(slot));
+                // An empty slot shows Destiny 2's default armor.
+                let piece_game = pick.with_untracked(|pick| {
+                    if pick.item.is_some() {
+                        pick.game
+                    } else {
+                        Game::Destiny2
+                    }
+                });
+                if chosen.is_some_and(|id| id.game != piece_game) {
+                    return;
                 }
-                if target.kind == Kind::Ornament {
-                    pick.ornament = hash;
-                } else {
-                    pick.shader = hash;
-                }
+                pick.update(|pick| {
+                    if hash.is_some() && pick.item.is_none() {
+                        pick.game = Game::Destiny2;
+                        pick.item = Some(class.default_armor(slot));
+                    }
+                    if target.kind == Kind::Ornament {
+                        pick.ornament = hash;
+                    } else {
+                        pick.shader = hash;
+                    }
+                });
             }
-        });
+        }
+    }
+
+    /// The game of what `target` chooses: the slot's piece's for its
+    /// ornament and shader (Destiny 2 while the slot is empty), Destiny 2
+    /// for the weapon; `None` for the armor itself, of either game.
+    #[must_use]
+    pub fn locked_game(&self, target: PickerTarget) -> Option<Game> {
+        let Some(slot) = target.slot else {
+            return Some(Game::Destiny2);
+        };
+        match target.kind {
+            Kind::Armor => None,
+            Kind::Weapon => Some(Game::Destiny2),
+            Kind::Ornament | Kind::Shader => Some(self.slot(slot).with(|pick| {
+                if pick.item.is_some() {
+                    pick.game
+                } else {
+                    Game::Destiny2
+                }
+            })),
+        }
+    }
+
+    /// Whether a slot wears a Destiny 1 piece, which DIM and the game do
+    /// not take (tracked).
+    #[must_use]
+    pub fn wears_destiny1(&self) -> bool {
+        Slot::ALL.into_iter().any(|slot| {
+            self.slot(slot)
+                .with(|pick| pick.item.is_some() && pick.game == Game::Destiny1)
+        })
     }
 
     /// The outfit to save.
@@ -190,6 +248,7 @@ impl Editor {
                     (
                         slot,
                         Piece {
+                            game: pick.game,
                             item,
                             ornament: pick.ornament,
                             shader: pick.shader,
@@ -232,32 +291,36 @@ impl Editor {
     /// (the class's default while the slot is empty), ornament and shader,
     /// the weapon (the default one while it is unset) and its shader.
     #[must_use]
-    pub fn shown(&self) -> BTreeSet<u32> {
+    pub fn shown(&self) -> BTreeSet<ItemId> {
         let class = self.class.get();
         let weapon = self.weapon.get();
-        let mut shown = BTreeSet::from([weapon.item.unwrap_or(DEFAULT_WEAPON)]);
-        shown.extend(weapon.shader);
+        let mut shown = BTreeSet::from([ItemId::destiny2(weapon.model())]);
+        shown.extend(weapon.shader.map(ItemId::destiny2));
         for slot in Slot::ALL {
             let pick = self.slot(slot).get();
-            shown.insert(pick.item.unwrap_or_else(|| class.default_armor(slot)));
-            shown.extend(pick.ornament);
-            shown.extend(pick.shader);
+            shown.insert(pick.item.map_or_else(
+                || ItemId::destiny2(class.default_armor(slot)),
+                |item| pick.id(item),
+            ));
+            shown.extend(pick.ornament.map(|hash| pick.id(hash)));
+            shown.extend(pick.shader.map(|hash| pick.id(hash)));
         }
         shown
     }
 
-    /// The name of `hash`, or its number until it is known.
+    /// The name of `id`, or its number until it is known.
     #[must_use]
-    pub fn label(&self, hash: u32) -> String {
+    pub fn label(&self, id: ItemId) -> String {
         self.labels
-            .with(|labels| labels.get(&hash).map(|l| l.name.clone()))
-            .unwrap_or_else(|| format!("#{hash}"))
+            .with(|labels| labels.get(&id).map(|l| l.name.clone()))
+            .unwrap_or_else(|| format!("#{}", id.hash))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use dfl_types::outfit::DEFAULT_WEAPON;
 
     fn payload(json: serde_json::Value) -> Payload {
         serde_json::from_value(json).expect("valid payload")
@@ -289,6 +352,7 @@ mod tests {
         assert_eq!(
             editor.slot(Slot::Helmet).get_untracked(),
             SlotPick {
+                game: Game::Destiny2,
                 item: Some(1),
                 ornament: Some(2),
                 shader: Some(3)
@@ -334,11 +398,12 @@ mod tests {
     fn shown_lists_the_defaults_and_what_dresses_them() {
         Owner::new().with(|| {
             let editor = Editor::new(None);
-            let defaults = |class: Class| -> BTreeSet<u32> {
+            let defaults = |class: Class| -> BTreeSet<ItemId> {
                 Slot::ALL
                     .into_iter()
                     .map(|slot| class.default_armor(slot))
                     .chain([DEFAULT_WEAPON])
+                    .map(ItemId::destiny2)
                     .collect()
             };
             assert_eq!(editor.shown(), defaults(Class::Titan));
@@ -352,17 +417,17 @@ mod tests {
                     slot: Some(Slot::Helmet),
                     kind: Kind::Ornament,
                 },
-                Some(2001),
+                Some(ItemId::destiny2(2001)),
             );
             editor.choose(
                 PickerTarget {
                     slot: None,
                     kind: Kind::Shader,
                 },
-                Some(3001),
+                Some(ItemId::destiny2(3001)),
             );
             let mut expected = defaults(Class::Hunter);
-            expected.extend([2001, 3001]);
+            expected.extend([2001, 3001].map(ItemId::destiny2));
             assert_eq!(editor.shown(), expected);
         });
     }
@@ -375,7 +440,7 @@ mod tests {
                 slot: Some(Slot::Arms),
                 kind,
             };
-            editor.choose(target(Kind::Shader), Some(3001));
+            editor.choose(target(Kind::Shader), Some(ItemId::destiny2(3001)));
             let pick = editor.slot(Slot::Arms).get_untracked();
             let class = editor.class.get_untracked();
             assert_eq!(pick.item, Some(class.default_armor(Slot::Arms)));
@@ -393,11 +458,62 @@ mod tests {
                     slot: Some(Slot::Helmet),
                     kind: Kind::Ornament,
                 },
-                Some(2001),
+                Some(ItemId::destiny2(2001)),
             );
             let pick = editor.slot(Slot::Helmet).get_untracked();
             assert_eq!(pick.item, Some(class.default_armor(Slot::Helmet)));
             assert_eq!(pick.ornament, Some(2001));
+        });
+    }
+
+    #[test]
+    fn a_piece_takes_a_shader_of_its_own_game_only() {
+        Owner::new().with(|| {
+            let editor = Editor::new(None);
+            let target = |kind| PickerTarget {
+                slot: Some(Slot::Helmet),
+                kind,
+            };
+            let d1 = |hash| Some(ItemId::new(Game::Destiny1, hash));
+            editor.choose(target(Kind::Armor), d1(10));
+            assert_eq!(
+                editor.locked_game(target(Kind::Shader)),
+                Some(Game::Destiny1)
+            );
+
+            // A Destiny 2 shader is refused, a Destiny 1 one taken.
+            editor.choose(target(Kind::Shader), Some(ItemId::destiny2(20)));
+            assert_eq!(editor.slot(Slot::Helmet).get_untracked().shader, None);
+            editor.choose(target(Kind::Shader), d1(30));
+            let pick = editor.slot(Slot::Helmet).get_untracked();
+            assert_eq!(
+                (pick.game, pick.item, pick.shader),
+                (Game::Destiny1, Some(10), Some(30))
+            );
+            let saved = editor.payload();
+            assert_eq!(saved.slots[&Slot::Helmet].game, Game::Destiny1);
+            assert!(editor.shown().contains(&ItemId::new(Game::Destiny1, 30)));
+
+            // Another Destiny 1 helmet keeps the shader; a Destiny 2 one
+            // drops it.
+            editor.choose(target(Kind::Armor), d1(11));
+            assert_eq!(editor.slot(Slot::Helmet).get_untracked().shader, Some(30));
+            editor.choose(target(Kind::Armor), Some(ItemId::destiny2(12)));
+            let pick = editor.slot(Slot::Helmet).get_untracked();
+            assert_eq!(
+                (pick.game, pick.item, pick.shader),
+                (Game::Destiny2, Some(12), None)
+            );
+
+            // The weapon is Destiny 2's alone.
+            editor.choose(
+                PickerTarget {
+                    slot: None,
+                    kind: Kind::Shader,
+                },
+                d1(30),
+            );
+            assert_eq!(editor.weapon.get_untracked().shader, None);
         });
     }
 

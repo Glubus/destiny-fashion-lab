@@ -7,11 +7,15 @@
 //! none, angles are hundredths of a degree, zigzag):
 //!
 //! ```text
-//! version(1) flags slot-mask { item ornament? shader? }* [weapon shader?] [pose] [animation]
+//! version(1) flags slot-mask [d1-mask] { item ornament? shader? }* [weapon shader?] [pose] [animation]
 //! ```
+//!
+//! `d1-mask`, there with its flag only, marks the slots whose piece is of
+//! Destiny 1; the others are Destiny 2's, as in every link from before it.
 
 use std::collections::BTreeMap;
 
+use dfl_types::game::Game;
 use dfl_types::outfit::{Body, Class, Payload, Piece, Slot, WeaponPiece};
 use dfl_types::pose::PoseAngles;
 
@@ -30,9 +34,10 @@ const FLAG_FEMALE: u8 = 1 << 2;
 const FLAG_WEAPON: u8 = 1 << 3;
 const FLAG_POSE: u8 = 1 << 4;
 const FLAG_ANIMATION: u8 = 1 << 5;
+const FLAG_DESTINY1: u8 = 1 << 6;
 /// Bits of the flags byte that mean nothing yet: a link using them is for a
 /// newer format.
-const FLAGS_UNUSED: u8 = 0xC0;
+const FLAGS_UNUSED: u8 = 0x80;
 
 const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
@@ -57,12 +62,22 @@ pub fn encode(payload: &Payload) -> String {
     if payload.animation.is_some() {
         flags |= FLAG_ANIMATION;
     }
+    let mask_of = |game: Option<Game>| {
+        payload
+            .slots
+            .iter()
+            .filter(|(_, piece)| game.is_none_or(|game| piece.game == game))
+            .fold(0u8, |mask, (slot, _)| mask | (1 << slot.index()))
+    };
+    let destiny1 = mask_of(Some(Game::Destiny1));
+    if destiny1 != 0 {
+        flags |= FLAG_DESTINY1;
+    }
     out.push(flags);
-    let mask = payload
-        .slots
-        .keys()
-        .fold(0u8, |mask, slot| mask | (1 << slot.index()));
-    out.push(mask);
+    out.push(mask_of(None));
+    if destiny1 != 0 {
+        out.push(destiny1);
+    }
     // `slots` is ordered like `Slot::ALL`, the order the mask is read in.
     for piece in payload.slots.values() {
         put_varint(&mut out, u64::from(piece.item));
@@ -116,10 +131,26 @@ pub fn decode(link: &str) -> Option<Payload> {
     if mask >> Slot::ALL.len() != 0 {
         return None;
     }
+    // Only filled slots, and at least one: else the flag would be off.
+    let destiny1 = if flags & FLAG_DESTINY1 == 0 {
+        0
+    } else {
+        let destiny1 = reader.byte()?;
+        if destiny1 == 0 || destiny1 & !mask != 0 {
+            return None;
+        }
+        destiny1
+    };
     let mut slots = BTreeMap::new();
     for slot in Slot::ALL {
         if mask & (1 << slot.index()) != 0 {
+            let game = if destiny1 & (1 << slot.index()) == 0 {
+                Game::Destiny2
+            } else {
+                Game::Destiny1
+            };
             let piece = Piece {
+                game,
                 item: reader.hash()?,
                 ornament: reader.optional_hash()?,
                 shader: reader.optional_hash()?,
@@ -310,6 +341,7 @@ mod tests {
                 (
                     Slot::Helmet,
                     Piece {
+                        game: Game::Destiny2,
                         item: 4_294_967_295,
                         ornament: Some(0),
                         shader: Some(3),
@@ -318,6 +350,7 @@ mod tests {
                 (
                     Slot::Legs,
                     Piece {
+                        game: Game::Destiny1,
                         item: 7,
                         ornament: None,
                         shader: None,
@@ -326,6 +359,7 @@ mod tests {
                 (
                     Slot::ClassItem,
                     Piece {
+                        game: Game::Destiny1,
                         item: 9,
                         ornament: None,
                         shader: Some(4_294_967_295),
@@ -410,13 +444,33 @@ mod tests {
         assert_eq!(decode(&"A".repeat(MAX_LEN + 4)), None);
         // Another version, unknown flags.
         assert_eq!(decode(&base64url(&[2, 0, 0])), None);
-        assert_eq!(decode(&base64url(&[1, 0xC0, 0])), None);
+        assert_eq!(decode(&base64url(&[1, 0x80, 0])), None);
+        // Destiny 1 pieces in no slot, or in an empty one.
+        assert_eq!(
+            decode(&base64url(&[1, FLAG_DESTINY1, 0b1, 0, 1, 0, 0])),
+            None
+        );
+        assert_eq!(
+            decode(&base64url(&[1, FLAG_DESTINY1, 0b1, 0b10, 1, 0, 0])),
+            None
+        );
         // A class that does not exist.
         assert_eq!(decode(&base64url(&[1, 3, 0])), None);
         // A pose with more bones than a skeleton has.
         let mut huge = vec![1, FLAG_POSE, 0];
         put_varint(&mut huge, 1000);
         assert_eq!(decode(&base64url(&huge)), None);
+    }
+
+    #[test]
+    fn a_destiny2_outfit_keeps_the_link_it_had() {
+        // The link of a helmet (item 7, shader 8) on a male titan, as links
+        // were written before Destiny 1 pieces existed.
+        let old = "AQABBwAJ";
+        let payload = decode(old).expect("an old link");
+        assert_eq!(payload.slots[&Slot::Helmet].game, Game::Destiny2);
+        assert_eq!(payload.slots[&Slot::Helmet].shader, Some(8));
+        assert_eq!(encode(&payload), old);
     }
 
     #[test]

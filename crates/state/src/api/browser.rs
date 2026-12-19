@@ -5,6 +5,7 @@ use super::Lines;
 use crate::text::{Action, explain};
 use dfl_types::{
     error::ErrorCode,
+    game::ItemId,
     outfit::{Label, NewOutfit, Payload},
     wear::Event,
 };
@@ -18,11 +19,11 @@ use std::{cell::RefCell, collections::HashMap};
 type Found = Result<(Label, viewer::CatalogItem), FnError>;
 
 thread_local! {
-    /// The requests for items, by hash: whoever asks for one already asked
-    /// for gets its answer, in flight or done. The editor's cards and the
-    /// stage want the same few items when a page opens. A failed request is
-    /// forgotten, so that the next ask makes it again.
-    static ITEMS: RefCell<HashMap<u32, Shared<LocalBoxFuture<'static, Found>>>> =
+    /// The requests for items, by game and hash: whoever asks for one
+    /// already asked for gets its answer, in flight or done. The editor's
+    /// cards and the stage want the same few items when a page opens. A
+    /// failed request is forgotten, so that the next ask makes it again.
+    static ITEMS: RefCell<HashMap<ItemId, Shared<LocalBoxFuture<'static, Found>>>> =
         RefCell::new(HashMap::new());
 }
 
@@ -38,29 +39,29 @@ pub fn origin() -> String {
 /// # Errors
 /// What [`server_fns::item`] fails with, or `Decode` for an asset the viewer
 /// does not know.
-pub async fn item(hash: u32) -> Found {
+pub async fn item(id: ItemId) -> Found {
     let asked = ITEMS.with_borrow_mut(|items| {
         items
-            .entry(hash)
-            .or_insert_with(|| ask(hash).boxed_local().shared())
+            .entry(id)
+            .or_insert_with(|| ask(id).boxed_local().shared())
             .clone()
     });
     let found = asked.await;
     if found.is_err() {
-        ITEMS.with_borrow_mut(|items| items.remove(&hash));
+        ITEMS.with_borrow_mut(|items| items.remove(&id));
     }
     found
 }
 
-async fn ask(hash: u32) -> Found {
-    let found = server_fns::item(hash).await?;
+async fn ask(id: ItemId) -> Found {
+    let found = server_fns::item(id.hash, id.game).await?;
     let asset = serde_json::from_value(found.asset.clone())
         .map_err(|error| FnError::Decode(error.to_string()))?;
     let item = viewer::CatalogItem {
-        hash,
+        hash: id.hash,
         asset,
         dye_slots: found.dye_channels(),
-        game: viewer::Game::Destiny2,
+        game: id.game,
     };
     Ok((found.label(), item))
 }

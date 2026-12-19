@@ -136,19 +136,22 @@ const fn slot_name(slot: LookSlot) -> &'static str {
     }
 }
 
-/// A piece of an outfit's look, as the app reads it.
+/// A piece of an outfit's look, as the app reads it. A Destiny 1 piece and
+/// its shader carry no hash: the app tests the hashes against what the
+/// visitor owns in Destiny 2, where they are not.
 #[must_use]
 pub fn piece(piece: LookPiece) -> gallery::Piece {
+    let ownable = piece.game == dfl_types::game::Game::Destiny2;
     gallery::Piece {
         slot: Some(slot_name(piece.slot).to_owned()),
         name: piece.name,
         icon: piece.icon,
-        hash: piece.hash,
+        hash: piece.hash.filter(|_| ownable),
         gone: piece.gone,
         shader: piece.shader.map(|shader| gallery::Swatch {
             name: shader.name,
             icon: shader.icon,
-            hash: Some(shader.hash),
+            hash: ownable.then_some(shader.hash),
         }),
     }
 }
@@ -325,6 +328,7 @@ mod tests {
             "body": "female",
             "slots": {
                 "helmet": { "item": 1, "ornament": 2, "shader": 3 },
+                "arms": { "game": "destiny1", "item": 6, "shader": 7 },
                 "class_item": { "item": 4 },
             },
             "weapon": { "item": 5, "shader": 3 },

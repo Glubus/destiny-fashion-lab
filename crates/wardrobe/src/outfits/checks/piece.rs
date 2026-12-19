@@ -3,12 +3,15 @@
 
 use std::collections::HashMap;
 
+use dfl_types::game::Game;
+
 use crate::outfits::{Payload, Piece, WeaponPiece};
 use crate::{Field, OutfitError};
 use catalog::items::ModelExt as _;
 use catalog::items::{self, Kind, Slot};
 
 impl Payload {
+    /// `catalog` holds the items of the piece's game.
     pub(super) fn check_piece(
         &self,
         slot: Slot,
@@ -29,6 +32,13 @@ impl Payload {
             });
         }
         if let Some(hash) = piece.ornament {
+            if piece.game == Game::Destiny1 {
+                return Err(OutfitError::OrnamentMisfit {
+                    slot,
+                    hash,
+                    misfit: "is on Destiny 1 armor, which takes no ornament".to_owned(),
+                });
+            }
             let ornament = catalog
                 .get(&hash)
                 .ok_or(OutfitError::UnknownItem { field, hash })?;

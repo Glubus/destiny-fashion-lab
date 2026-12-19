@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+use dfl_types::game::Game;
 use dfl_types::guardian::{Body, Class};
 
 use super::{CharacterOutfit, DEFAULT_SHADER};
@@ -154,6 +155,7 @@ fn armor_piece(
         .find(|(_, plug)| plug.ornament_misfit(item).is_none())
         .map(|(hash, _)| *hash);
     Ok(Piece {
+        game: Game::Destiny2,
         item: hash_of(item)?,
         ornament,
         shader: shader(plugs),

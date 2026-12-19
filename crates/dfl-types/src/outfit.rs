@@ -2,6 +2,7 @@
 //! slot, the weapon, the pose. The server's `models::outfits` writes the
 //! same JSON.
 
+use crate::game::{Game, ItemId};
 use crate::pose::PoseAngles;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -165,9 +166,13 @@ impl Slot {
     }
 }
 
-/// What a slot wears.
+/// What a slot wears. The item, its ornament and its shader are all of
+/// `game`: a piece never mixes the games, an outfit may.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Piece {
+    /// Left out for Destiny 2, as in every outfit from before Destiny 1.
+    #[serde(default, skip_serializing_if = "Game::is_destiny2")]
+    pub game: Game,
     pub item: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ornament: Option<u32>,
@@ -212,17 +217,34 @@ impl Payload {
     /// The items the stage loads for the filled slots and the weapon: each
     /// model (the ornament's when set) and shader.
     #[must_use]
-    pub fn shown_items(&self) -> std::collections::BTreeSet<u32> {
+    pub fn shown_items(&self) -> std::collections::BTreeSet<ItemId> {
         let weapon = self
             .weapon
             .as_ref()
             .map_or((DEFAULT_WEAPON, None), |w| (w.item, w.shader));
+        let weapon = (Game::Destiny2, weapon.0, weapon.1);
         self.slots
             .values()
-            .map(|piece| (piece.ornament.unwrap_or(piece.item), piece.shader))
+            .map(|piece| {
+                let model = piece.ornament.unwrap_or(piece.item);
+                (piece.game, model, piece.shader)
+            })
             .chain(std::iter::once(weapon))
-            .flat_map(|(model, shader)| std::iter::once(model).chain(shader))
+            .flat_map(|(game, model, shader)| {
+                std::iter::once(model)
+                    .chain(shader)
+                    .map(move |hash| ItemId::new(game, hash))
+            })
             .collect()
+    }
+
+    /// Whether a piece is of Destiny 1, which only the site shows: Bungie's
+    /// API and DIM know Destiny 2 items only.
+    #[must_use]
+    pub fn has_destiny1(&self) -> bool {
+        self.slots
+            .values()
+            .any(|piece| piece.game == Game::Destiny1)
     }
 }
 
@@ -237,9 +259,11 @@ pub struct SharedOutfit {
     pub image: Option<String>,
 }
 
-/// The editor's choice for one slot. Ornament and shader need an item.
+/// The editor's choice for one slot. Ornament and shader need an item, and
+/// all three are of `game`; an empty slot shows Destiny 2's default armor.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SlotPick {
+    pub game: Game,
     pub item: Option<u32>,
     pub ornament: Option<u32>,
     pub shader: Option<u32>,
@@ -248,10 +272,19 @@ pub struct SlotPick {
 impl From<&Piece> for SlotPick {
     fn from(piece: &Piece) -> Self {
         Self {
+            game: piece.game,
             item: Some(piece.item),
             ornament: piece.ornament,
             shader: piece.shader,
         }
+    }
+}
+
+impl SlotPick {
+    /// The id of `hash`, one of the slot's.
+    #[must_use]
+    pub fn id(self, hash: u32) -> ItemId {
+        ItemId::new(self.game, hash)
     }
 }
 
@@ -321,6 +354,10 @@ impl Kind {
 /// Display data of a catalog entry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Label {
+    /// The game of the entry, which the editor marks when it is not
+    /// Destiny 2.
+    #[serde(default)]
+    pub game: Game,
     pub name: String,
     pub icon: Option<String>,
     pub exotic: bool,
@@ -352,4 +389,41 @@ pub struct NewOutfit {
 pub struct CreatedOutfit {
     /// The outfit's page is `/o/{code}`.
     pub code: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_payload_keeps_each_piece_game_and_leaves_destiny2_unsaid() {
+        // An outfit from before Destiny 1 reads, and writes back, the same.
+        let old =
+            r#"{"v":1,"class":"titan","body":"male","slots":{"helmet":{"item":7,"shader":8}}}"#;
+        let payload: Payload = serde_json::from_str(old).expect("an old outfit");
+        assert_eq!(payload.slots[&Slot::Helmet].game, Game::Destiny2);
+        assert_eq!(serde_json::to_string(&payload).expect("serializes"), old);
+        assert!(!payload.has_destiny1());
+
+        let mut mixed = payload;
+        mixed.slots.insert(
+            Slot::Arms,
+            Piece {
+                game: Game::Destiny1,
+                item: 7,
+                ornament: None,
+                shader: Some(9),
+            },
+        );
+        let json = serde_json::to_string(&mixed).expect("serializes");
+        let read: Payload = serde_json::from_str(&json).expect("reads back");
+        assert_eq!(read, mixed);
+        assert!(read.has_destiny1());
+        // The same hash in both games is two items.
+        let shown = read.shown_items();
+        assert!(shown.contains(&ItemId::new(Game::Destiny1, 7)));
+        assert!(shown.contains(&ItemId::new(Game::Destiny2, 7)));
+        assert!(shown.contains(&ItemId::new(Game::Destiny1, 9)));
+        assert!(shown.contains(&ItemId::destiny2(DEFAULT_WEAPON)));
+    }
 }

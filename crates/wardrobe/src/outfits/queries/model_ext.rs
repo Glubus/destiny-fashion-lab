@@ -336,7 +336,7 @@ impl ModelExt for Model {
             .iter()
             .filter_map(|o| Some((o.id, serde_json::from_value(o.payload.clone()).ok()?)))
             .collect();
-        let hashes: Vec<u32> = payloads
+        let hashes: Vec<dfl_types::game::ItemId> = payloads
             .iter()
             .flat_map(|(_, payload)| hashes_of(payload, Weapon::Left))
             .collect();

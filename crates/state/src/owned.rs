@@ -17,6 +17,7 @@ use crate::{account::Session, api::icon_url};
 use dfl_types::account::Me;
 use dfl_types::{
     gallery::Piece,
+    game::{Game, ItemId},
     owned::{Inventory, Status},
 };
 
@@ -47,21 +48,23 @@ impl Owned {
         self.hashes.get_untracked()
     }
 
-    /// Whether `hash` is known not to be owned: false while ownership is
-    /// unknown.
+    /// Whether `item` is known not to be owned: false while ownership is
+    /// unknown, and for a Destiny 1 item, which Bungie tells nothing of.
     #[must_use]
-    pub fn lacks(self, hash: u32) -> bool {
-        self.hashes
-            .with(|owned| owned.as_ref().is_some_and(|owned| !owned.contains(&hash)))
+    pub fn lacks(self, item: ItemId) -> bool {
+        self.lacks_any([item])
     }
 
-    /// Whether any of `hashes` is known not to be owned.
+    /// Whether any of `items` is known not to be owned (see
+    /// [`Self::lacks`]).
     #[must_use]
-    pub fn lacks_any(self, hashes: impl IntoIterator<Item = u32>) -> bool {
+    pub fn lacks_any(self, items: impl IntoIterator<Item = ItemId>) -> bool {
         self.hashes.with(|owned| {
-            owned
-                .as_ref()
-                .is_some_and(|owned| hashes.into_iter().any(|hash| !owned.contains(&hash)))
+            owned.as_ref().is_some_and(|owned| {
+                items
+                    .into_iter()
+                    .any(|item| item.game == Game::Destiny2 && !owned.contains(&item.hash))
+            })
         })
     }
 

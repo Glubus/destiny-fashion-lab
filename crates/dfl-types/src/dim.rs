@@ -1,7 +1,7 @@
 //! An outfit's fashion as DIM (Destiny Item Manager) takes it: a loadout with no items whose `parameters.modsByBucket` lists, for each armor
 //! bucket, the plugs DIM puts on whatever is equipped there. DIM opens it from [`LOADOUT_URL`] and applies it without equipping anything.
 
-use crate::outfit::Payload;
+use crate::{game::Game, outfit::Payload};
 use serde_json::{Map, Value, json};
 
 /// DIM's import page; the loadout follows as percent-encoded JSON.
@@ -10,12 +10,13 @@ pub const LOADOUT_URL: &str = "https://app.destinyitemmanager.com/loadouts?loado
 /// The loadout carrying `payload`'s fashion, named `name`.
 ///
 /// A slot sends its shader and its ornament, those it has: the equipped piece keeps whatever the outfit leaves out. The weapon is left
-/// out: DIM applies fashion-only loadouts to armor alone.
+/// out: DIM applies fashion-only loadouts to armor alone, and so is a Destiny 1 piece, which DIM does not know (the editor says so).
 #[must_use]
 pub fn fashion_loadout(payload: &Payload, name: &str) -> Value {
     let mods_by_bucket: Map<String, Value> = payload
         .slots
         .iter()
+        .filter(|(_, piece)| piece.game == Game::Destiny2)
         .filter_map(|(slot, piece)| {
             let plugs: Vec<u32> = piece.shader.into_iter().chain(piece.ornament).collect();
             (!plugs.is_empty()).then(|| (slot.bucket().to_string(), json!(plugs)))
@@ -82,6 +83,7 @@ mod tests {
                     item: 10,
                     ornament: Some(11),
                     shader: Some(12),
+                    game: Game::Destiny2,
                 },
             ),
             (
@@ -90,6 +92,7 @@ mod tests {
                     item: 20,
                     ornament: None,
                     shader: Some(22),
+                    game: Game::Destiny2,
                 },
             ),
             (
@@ -98,6 +101,17 @@ mod tests {
                     item: 30,
                     ornament: None,
                     shader: None,
+                    game: Game::Destiny2,
+                },
+            ),
+            // DIM knows nothing of Destiny 1: its shader is not sent.
+            (
+                Slot::Legs,
+                Piece {
+                    item: 40,
+                    ornament: None,
+                    shader: Some(42),
+                    game: Game::Destiny1,
                 },
             ),
         ]);

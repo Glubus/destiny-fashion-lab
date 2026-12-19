@@ -11,6 +11,7 @@ pub use assembly::{Assembly, Plugs, known_plugs};
 use std::collections::{BTreeSet, HashMap};
 
 use bungie::{Character, Item, Profile, Socket};
+use dfl_types::game::Game;
 use dfl_types::guardian::{Body, Class};
 use loco_rs::prelude::*;
 
@@ -50,7 +51,8 @@ impl CharacterOutfit {
         class: Class,
     ) -> Result<Self, Error> {
         let id = &character.character_id;
-        let catalog = items::Model::find_by_hashes(db, &worn_hashes(profile, id)).await?;
+        let catalog =
+            items::Model::find_by_hashes(db, Game::Destiny2, &worn_hashes(profile, id)).await?;
         Ok(Self::map(class, character.body(), profile, id, &catalog))
     }
 

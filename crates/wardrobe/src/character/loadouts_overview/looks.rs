@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
+use dfl_types::game::{Game, ItemId};
 use dfl_types::guardian::Class;
 use serde::{Deserialize, Serialize};
 
@@ -39,6 +40,10 @@ impl From<Slot> for LookSlot {
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct LookPiece {
     pub slot: LookSlot,
+    /// The game of the piece and its shader: `destiny2` (left out) or
+    /// `destiny1`, which no account owns on Bungie's side.
+    #[serde(default, skip_serializing_if = "Game::is_destiny2")]
+    pub game: Game,
     /// Catalog hash of what is shown: the ornament when one is applied;
     /// `null` for a piece gone.
     pub hash: Option<u32>,
@@ -81,16 +86,23 @@ fn default_armor(class: Class, slot: Slot) -> u32 {
     class.default_armor(slot)
 }
 
-/// What each armor slot shows, `(slot, item, ornament, shader)`: the piece
-/// saved, or the class's default armor for an empty slot.
+/// What each armor slot shows, `(slot, game, item, ornament, shader)`: the
+/// piece saved, or the class's default armor (Destiny 2's) for an empty
+/// slot.
 fn armor_shown(
     payload: &Payload,
-) -> impl Iterator<Item = (Slot, u32, Option<u32>, Option<u32>)> + '_ {
+) -> impl Iterator<Item = (Slot, Game, u32, Option<u32>, Option<u32>)> + '_ {
     Slot::ALL
         .into_iter()
         .map(|slot| match payload.slots.get(&slot) {
-            Some(piece) => (slot, piece.item, piece.ornament, piece.shader),
-            None => (slot, default_armor(payload.class, slot), None, None),
+            Some(piece) => (slot, piece.game, piece.item, piece.ornament, piece.shader),
+            None => (
+                slot,
+                Game::Destiny2,
+                default_armor(payload.class, slot),
+                None,
+                None,
+            ),
         })
 }
 
@@ -113,17 +125,23 @@ pub enum Weapon {
     Left,
 }
 
-/// Every catalog hash a look of `payload` shows, defaults for empty slots
+/// Every catalog item a look of `payload` shows, defaults for empty slots
 /// included.
-pub fn hashes_of(payload: &Payload, weapon: Weapon) -> Vec<u32> {
+pub fn hashes_of(payload: &Payload, weapon: Weapon) -> Vec<ItemId> {
     let held = (weapon == Weapon::Shown).then(|| weapon_shown(payload));
     armor_shown(payload)
-        .flat_map(|(_, item, ornament, shader)| [Some(item), ornament, shader])
-        .chain(
-            held.into_iter()
-                .flat_map(|(item, shader)| [Some(item), shader]),
-        )
-        .flatten()
+        .flat_map(|(_, game, item, ornament, shader)| {
+            [Some(item), ornament, shader]
+                .into_iter()
+                .flatten()
+                .map(move |hash| ItemId::new(game, hash))
+        })
+        .chain(held.into_iter().flat_map(|(item, shader)| {
+            [Some(item), shader]
+                .into_iter()
+                .flatten()
+                .map(ItemId::destiny2)
+        }))
         .collect()
 }
 
@@ -135,38 +153,42 @@ pub fn hashes_of(payload: &Payload, weapon: Weapon) -> Vec<u32> {
 #[must_use]
 pub fn look(
     payload: &Payload,
-    catalog: &HashMap<u32, Summary>,
+    catalog: &HashMap<ItemId, Summary>,
     weapon: Weapon,
     gone: &BTreeSet<Slot>,
 ) -> Vec<LookPiece> {
-    let swatch = |shader: Option<u32>| {
-        let shader = catalog.get(&shader?)?;
+    let find = |game, hash| catalog.get(&ItemId::new(game, hash));
+    let swatch = |game, shader: Option<u32>| {
+        let shader = find(game, shader?)?;
         Some(Swatch {
             hash: u32::try_from(shader.hash).ok()?,
             name: shader.name.clone(),
             icon: shader.icon.clone(),
         })
     };
-    let piece = |slot: LookSlot, item: u32, ornament: Option<u32>, shader: Option<u32>| {
-        // The ornament is what is seen, when the catalog has it.
-        let shown = ornament
-            .and_then(|hash| catalog.get(&hash))
-            .or_else(|| catalog.get(&item))?;
-        Some(LookPiece {
-            slot,
-            hash: Some(u32::try_from(shown.hash).ok()?),
-            name: shown.name.clone(),
-            icon: shown.icon.clone(),
-            shader: swatch(shader),
-            gone: false,
-        })
-    };
+    let piece =
+        |slot: LookSlot, game: Game, item: u32, ornament: Option<u32>, shader: Option<u32>| {
+            // The ornament is what is seen, when the catalog has it.
+            let shown = ornament
+                .and_then(|hash| find(game, hash))
+                .or_else(|| find(game, item))?;
+            Some(LookPiece {
+                slot,
+                game,
+                hash: Some(u32::try_from(shown.hash).ok()?),
+                name: shown.name.clone(),
+                icon: shown.icon.clone(),
+                shader: swatch(game, shader),
+                gone: false,
+            })
+        };
     let held = (weapon == Weapon::Shown).then(|| weapon_shown(payload));
     armor_shown(payload)
-        .filter_map(|(slot, item, ornament, shader)| {
+        .filter_map(|(slot, game, item, ornament, shader)| {
             if gone.contains(&slot) {
                 return Some(LookPiece {
                     slot: slot.into(),
+                    game,
                     hash: None,
                     name: format!("{}: missing piece", slot.label()),
                     icon: None,
@@ -174,9 +196,13 @@ pub fn look(
                     gone: true,
                 });
             }
-            piece(slot.into(), item, ornament, shader)
+            piece(slot.into(), game, item, ornament, shader)
         })
-        .chain(held.and_then(|(item, shader)| piece(LookSlot::Weapon, item, None, shader)))
+        .chain(
+            held.and_then(|(item, shader)| {
+                piece(LookSlot::Weapon, Game::Destiny2, item, None, shader)
+            }),
+        )
         .collect()
 }
 
@@ -186,10 +212,11 @@ mod tests {
 
     use super::*;
 
-    fn summary(hash: i64, name: &str, icon: Option<&str>) -> (u32, Summary) {
+    fn summary(hash: i64, name: &str, icon: Option<&str>) -> (ItemId, Summary) {
         (
-            u32::try_from(hash).expect("small hash"),
+            ItemId::destiny2(u32::try_from(hash).expect("small hash")),
             Summary {
+                game: Game::Destiny2.as_str().to_owned(),
                 hash,
                 name: name.to_owned(),
                 icon: icon.map(str::to_owned),
@@ -205,7 +232,7 @@ mod tests {
         )
     }
 
-    fn catalog() -> HashMap<u32, Summary> {
+    fn catalog() -> HashMap<ItemId, Summary> {
         [
             summary(1, "Helm", Some("/h.jpg")),
             summary(2, "Fancy Helm", Some("/fh.jpg")),
@@ -245,6 +272,7 @@ mod tests {
         let piece =
             |slot, hash, name: &str, icon: Option<&str>, shader: &Option<Swatch>| LookPiece {
                 slot,
+                game: Game::Destiny2,
                 hash: Some(hash),
                 name: name.to_owned(),
                 icon: icon.map(str::to_owned),
@@ -321,18 +349,21 @@ mod tests {
             "weapon": { "item": 6 },
         }));
         // The empty slots show the class's default armor.
-        let mut armor = vec![1, 2, 3];
-        armor.extend(
-            [Slot::Arms, Slot::Chest, Slot::Legs, Slot::ClassItem]
-                .map(|slot| default_armor(Class::Titan, slot)),
-        );
+        let mut armor: Vec<ItemId> = [1, 2, 3]
+            .into_iter()
+            .chain(
+                [Slot::Arms, Slot::Chest, Slot::Legs, Slot::ClassItem]
+                    .map(|slot| default_armor(Class::Titan, slot)),
+            )
+            .map(ItemId::destiny2)
+            .collect();
         armor.sort_unstable();
         let mut hashes = hashes_of(&outfit, Weapon::Left);
         hashes.sort_unstable();
         assert_eq!(hashes, armor);
 
         let mut with_weapon = armor;
-        with_weapon.push(6);
+        with_weapon.push(ItemId::destiny2(6));
         with_weapon.sort_unstable();
         let mut hashes = hashes_of(&outfit, Weapon::Shown);
         hashes.sort_unstable();
@@ -345,7 +376,7 @@ mod tests {
             .into_iter()
             .map(|slot| Some(default_armor(Class::Warlock, slot)))
             .collect();
-        let catalog: HashMap<u32, Summary> = defaults
+        let catalog: HashMap<ItemId, Summary> = defaults
             .iter()
             .flatten()
             .chain([&dfl_types::outfit::DEFAULT_WEAPON])

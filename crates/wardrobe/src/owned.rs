@@ -17,6 +17,7 @@ use loco_rs::prelude::*;
 
 use crate::Error;
 use bungie::{Client, Holdings, Withheld};
+use dfl_types::game::Game;
 
 /// How long an account's answer is reused.
 pub const CACHE_LIFETIME: Duration = Duration::from_secs(5 * 60);
@@ -138,7 +139,7 @@ impl Owned {
         db: &DatabaseConnection,
         holdings: &Holdings,
     ) -> Result<Self, Error> {
-        let rows: Vec<Row> = queries::items::looks(db).await?;
+        let rows: Vec<Row> = queries::items::looks(db, Game::Destiny2.as_str()).await?;
         Ok(Self {
             status: Status::Ready,
             hashes: expand(&rows, holdings),

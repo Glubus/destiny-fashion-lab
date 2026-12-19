@@ -37,6 +37,7 @@ fn entry(
         source: None,
         colors: None,
         palette: None,
+        game: "destiny2".to_owned(),
     }
 }
 

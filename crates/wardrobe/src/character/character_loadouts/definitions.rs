@@ -10,6 +10,7 @@ use catalog::items;
 use catalog::items::ModelExt as _;
 use catalog::manifest::definitions::ModelExt as _;
 use catalog::manifest::definitions::{self, Kind as Definition};
+use dfl_types::game::Game;
 
 /// What the mapping looks things up in.
 #[derive(Debug, Default)]
@@ -49,7 +50,7 @@ impl Definitions {
         }
         hashes.sort_unstable();
         hashes.dedup();
-        let catalog = items::Model::find_by_hashes(db, &hashes).await?;
+        let catalog = items::Model::find_by_hashes(db, Game::Destiny2, &hashes).await?;
 
         let weapon_buckets = weapon_buckets(db, &catalog).await?;
         let name_hashes: Vec<u32> = saved.iter().map(|(_, loadout)| loadout.name_hash).collect();

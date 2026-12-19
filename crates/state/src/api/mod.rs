@@ -20,21 +20,22 @@ pub use self::{
 use crate::text::{Action, explain};
 use dfl_types::{
     account::Imported,
+    game::ItemId,
     loadouts::LoadoutsStatus,
     outfit::{Label, Payload, SharedOutfit},
 };
 use leptos::prelude::Resource;
 use std::collections::BTreeSet;
 
-/// The names and icons of `hashes`, for the page that shows them. The
+/// The names and icons of `items`, for the page that shows them. The
 /// catalog answers, never the 3D stage: a page names its items before the
 /// stage starts, or when it cannot. What the catalog does not know is left
 /// out.
-pub async fn labels(hashes: BTreeSet<u32>) -> Vec<(u32, Label)> {
+pub async fn labels(items: BTreeSet<ItemId>) -> Vec<(ItemId, Label)> {
     futures_util::future::join_all(
-        hashes
+        items
             .into_iter()
-            .map(|hash| async move { label_of(hash).await.map(|label| (hash, label)) }),
+            .map(|id| async move { label_of(id).await.map(|label| (id, label)) }),
     )
     .await
     .into_iter()
@@ -42,16 +43,18 @@ pub async fn labels(hashes: BTreeSet<u32>) -> Vec<(u32, Label)> {
     .collect()
 }
 
-async fn label_of(hash: u32) -> Option<Label> {
+async fn label_of(id: ItemId) -> Option<Label> {
     // The browser shares its answers with the stage, which wants the same
     // items. Its futures stay on the one thread there is; a resource wants
     // them `Send`.
     #[cfg(all(feature = "hydrate", not(feature = "ssr")))]
-    let found = send_wrapper::SendWrapper::new(item(hash))
+    let found = send_wrapper::SendWrapper::new(item(id))
         .await
         .map(|(label, _)| label);
     #[cfg(not(all(feature = "hydrate", not(feature = "ssr"))))]
-    let found = server_fns::item(hash).await.map(|found| found.label());
+    let found = server_fns::item(id.hash, id.game)
+        .await
+        .map(|found| found.label());
     found.ok()
 }
 

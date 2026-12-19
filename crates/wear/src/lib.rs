@@ -13,6 +13,10 @@
 //! shader socket and one of the "Default Ornament" plugs for the ornament
 //! socket, which holds true for every armor piece and weapon that has
 //! those sockets, whatever they hold at the moment.
+//!
+//! A Destiny 1 piece of an outfit is left out: Bungie's Destiny 2 API has
+//! nothing to put on, and its slot keeps what the character wears (the
+//! editor says so before the run).
 
 mod config;
 mod error;
@@ -30,6 +34,7 @@ pub use plan::sockets::{CosmeticSockets, DEFAULT_ORNAMENTS, OrnamentSocket, Shad
 
 use catalog::items::ModelExt as _;
 use catalog::items::{self, Slot};
+use dfl_types::game::Game;
 use loco_rs::prelude::*;
 use wardrobe::outfits::Payload;
 
@@ -47,7 +52,7 @@ pub struct Wear {
 
 impl Wear {
     /// Plans putting the ornaments and shaders of `payload` on the gear
-    /// `character_id` wears now.
+    /// `character_id` wears now; its Destiny 1 pieces are left out.
     ///
     /// # Errors
     /// [`Error::NoCharacter`] for a character that is not on the
@@ -71,6 +76,7 @@ impl Wear {
                 character: character.class(),
             });
         }
+        let payload = &payload.destiny2_only();
         let hashes: Vec<u32> = payload
             .slots
             .values()
@@ -89,7 +95,7 @@ impl Wear {
                     .map(|item| item.item_hash),
             )
             .collect();
-        let catalog = items::Model::find_by_hashes(db, &hashes).await?;
+        let catalog = items::Model::find_by_hashes(db, Game::Destiny2, &hashes).await?;
         let wearer = Wearer {
             profile: &profile,
             character,
