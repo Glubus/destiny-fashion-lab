@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use dfl_types::game::Game;
 use sea_orm::ActiveValue;
 
 use super::{ActiveModel, look::look_key};
@@ -8,6 +9,7 @@ use crate::manifest::placement::Placement;
 /// A catalog row ready to be inserted.
 #[derive(Debug, Clone)]
 pub struct Entry {
+    pub game: Game,
     pub hash: u32,
     pub placement: Placement,
     pub name: String,
@@ -33,6 +35,7 @@ impl From<Entry> for ActiveModel {
         } = entry.placement;
         let look_key = look_key(entry.placement, &entry.name, &entry.asset);
         Self {
+            game: ActiveValue::Set(entry.game.as_str().to_owned()),
             hash: ActiveValue::Set(i64::from(entry.hash)),
             kind: ActiveValue::Set(kind.as_str().to_owned()),
             class: ActiveValue::Set(class.map(|c| c.as_str().to_owned())),

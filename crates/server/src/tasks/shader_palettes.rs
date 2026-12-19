@@ -2,7 +2,8 @@ use catalog::items::{self, ModelExt as _, ShaderColors, UncoloredShader, shader_
 use cdn::Upstream;
 use dfl_types::{
     catalog::ShaderColor,
-    cdn::{CdnPath, GEAR},
+    cdn::{CdnPath, Folders},
+    game::Game,
 };
 use futures_util::{StreamExt as _, stream};
 use loco_rs::prelude::*;
@@ -31,15 +32,18 @@ pub async fn fill(ctx: &AppContext) -> Result<()> {
         .map_err(Error::wrap)?;
     let total = shaders.len();
     let upstream = &upstream;
-    let colored: Vec<(u32, ShaderColors)> = stream::iter(shaders)
-        .map(|shader| async move { Some((shader.hash, colors_of(ctx, upstream, &shader).await?)) })
+    let colored: Vec<(Game, u32, ShaderColors)> = stream::iter(shaders)
+        .map(|shader| async move {
+            let colors = colors_of(ctx, upstream, &shader).await?;
+            Some((shader.game, shader.hash, colors))
+        })
         .buffer_unordered(JOBS)
         .filter_map(|colored| async move { colored })
         .collect()
         .await;
     let palettes = colored
         .iter()
-        .filter(|(_, shader)| shader.palette.is_some())
+        .filter(|(_, _, shader)| shader.palette.is_some())
         .count();
     items::Model::set_colors(&ctx.db, &colored)
         .await
@@ -66,7 +70,8 @@ async fn colors_of(
     Some(shader_colors(gear?.as_ref(), &shader.dye_slots, icon?))
 }
 
-/// The shader's gear file: `Some(None)` when it has none.
+/// The shader's gear file, read as its game's: `Some(None)` when it has
+/// none.
 async fn gear_of(
     ctx: &AppContext,
     upstream: &Upstream,
@@ -75,12 +80,12 @@ async fn gear_of(
     let Some(file) = shader.gear.as_deref() else {
         return Some(None);
     };
-    let path = CdnPath::parse(&format!("{GEAR}{file}"))?;
+    let path = CdnPath::parse(&format!("{}{file}", Folders::of(shader.game).gear))?;
     let served = cdn::serve(&ctx.storage, upstream, &path)
         .await
         .map_err(|err| tracing::warn!(hash = shader.hash, file = %path, %err, "no gear file for the shader's colors"))
         .ok()?;
-    serde_json::from_slice(&served)
+    tgx::Gear::from_json(&served, shader.game)
         .map(Some)
         .map_err(
             |err| tracing::warn!(hash = shader.hash, file = %path, %err, "gear file unreadable"),

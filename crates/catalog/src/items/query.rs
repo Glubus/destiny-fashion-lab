@@ -10,7 +10,12 @@ use serde::Deserialize;
 
 use super::{ActiveModel, Kind, Model, ShaderColors, Slot, look::asset_files, store::Entry};
 use crate::Error;
-use dfl_types::{catalog::ShaderColor, guardian::Class, query::catalog::CatalogQuery};
+use dfl_types::{
+    catalog::ShaderColor,
+    game::{Game, ItemId},
+    guardian::Class,
+    query::catalog::CatalogQuery,
+};
 
 pub use queries::items::Summary;
 
@@ -20,6 +25,8 @@ pub use queries::items::Summary;
 #[cfg_attr(feature = "openapi", derive(utoipa::IntoParams))]
 #[cfg_attr(feature = "openapi", into_params(parameter_in = Query))]
 pub struct Filter {
+    /// Only this game's entries: `destiny2` (the default) or `destiny1`.
+    pub game: Option<Game>,
     /// Only this kind of entry.
     pub kind: Option<Kind>,
     /// Only this class, plus what fits every class (shaders, shared ornaments).
@@ -29,7 +36,8 @@ pub struct Filter {
     /// Part of the name.
     pub q: Option<String>,
     /// `true`: only what the signed-in account owns, looks included (needs
-    /// the session cookie).
+    /// the session cookie). Bungie tells it for Destiny 2 only: a Destiny 1
+    /// search finds nothing owned.
     pub owned: Option<bool>,
     /// `true`: only shaders with an effect in game, that is one of their
     /// dyes is animated. Ignored unless `kind=shader`.
@@ -67,6 +75,7 @@ where
 /// A shader whose colors are not known yet, with what they are read from.
 #[derive(Debug, Clone, PartialEq)]
 pub struct UncoloredShader {
+    pub game: Game,
     pub hash: u32,
     /// CDN path of its icon; `None` when it has none.
     pub icon: Option<String>,
@@ -83,8 +92,12 @@ pub struct UncoloredShader {
 #[allow(async_fn_in_trait)]
 pub trait ModelExt: Sized {
     /// # Errors
-    /// [`Error::NotFound`] when no item has this hash.
-    async fn find_by_hash(db: &DatabaseConnection, hash: u32) -> Result<Self, Error>;
+    /// [`Error::NotFound`] when no item of `game` has this hash.
+    async fn find_by_hash(db: &DatabaseConnection, game: Game, hash: u32) -> Result<Self, Error>;
+
+    /// The game of the item.
+    #[must_use]
+    fn game(&self) -> Game;
 
     /// Paths on Bungie's CDN of every file the catalog's items use (gear
     /// files, meshes, texture containers, icons), each once, sorted.
@@ -93,15 +106,15 @@ pub trait ModelExt: Sized {
     /// Database errors.
     async fn cdn_files(db: &DatabaseConnection) -> Result<Vec<String>, Error>;
 
-    /// The same as [`Self::find_by_hashes`] without the assets, for what
-    /// only names and shows an item.
+    /// The items of these ids without their assets, for what only names
+    /// and shows an item; unknown ids are absent.
     ///
     /// # Errors
     /// Database errors.
     async fn find_summaries(
         db: &DatabaseConnection,
-        hashes: &[u32],
-    ) -> Result<HashMap<u32, Summary>, Error>;
+        ids: &[ItemId],
+    ) -> Result<HashMap<ItemId, Summary>, Error>;
 
     /// Why this entry cannot be the ornament of `piece` (an armor piece),
     /// `None` when it can. An ornament fits its slot and class (or is
@@ -111,18 +124,21 @@ pub trait ModelExt: Sized {
     #[must_use]
     fn ornament_misfit(&self, piece: &Self) -> Option<String>;
 
-    /// Items with these hashes, keyed by hash; unknown hashes are absent.
+    /// Items of `game` with these hashes, keyed by hash; unknown hashes are
+    /// absent.
     ///
     /// # Errors
     /// Database errors.
     async fn find_by_hashes(
         db: &DatabaseConnection,
+        game: Game,
         hashes: &[u32],
     ) -> Result<HashMap<u32, Self>, Error>;
 
-    /// One page of the catalog, sorted by name; `only` restricts it to
-    /// these hashes. `animated_dyes` are the investment hashes of the dyes
-    /// the game animates, which `filter.effect` keeps the shaders of.
+    /// One page of the catalog of `filter.game`, sorted by name; `only`
+    /// restricts it to these hashes. `animated_dyes` are the investment
+    /// hashes of the dyes the game animates, which `filter.effect` keeps
+    /// the shaders of.
     ///
     /// # Errors
     /// Database errors.
@@ -142,38 +158,44 @@ pub trait ModelExt: Sized {
     async fn shaders_without_colors(db: &DatabaseConnection)
     -> Result<Vec<UncoloredShader>, Error>;
 
-    /// Sets the color families and the palette of the shaders with these
-    /// hashes.
+    /// Sets the color families and the palette of the shaders of these
+    /// games and hashes.
     ///
     /// # Errors
     /// Database errors.
     async fn set_colors(
         db: &DatabaseConnection,
-        colors: &[(u32, ShaderColors)],
+        colors: &[(Game, u32, ShaderColors)],
     ) -> Result<(), Error>;
 
-    /// Replaces the whole catalog with `entries`. Runs on the caller's
-    /// transaction so the swap is atomic with the import record.
+    /// Replaces the catalog of `game` with `entries`, which are all of that
+    /// game; the other game's items stay. Runs on the caller's transaction
+    /// so the swap is atomic with the import record.
     ///
     /// # Errors
     /// Database errors.
-    async fn replace_all<C>(db: &C, entries: Vec<Entry>) -> Result<(), Error>
+    async fn replace<C>(db: &C, game: Game, entries: Vec<Entry>) -> Result<(), Error>
     where
         C: ConnectionTrait;
 }
 
 impl ModelExt for Model {
-    async fn find_by_hash(db: &DatabaseConnection, hash: u32) -> Result<Self, Error> {
-        queries::items::find(db, hash)
+    async fn find_by_hash(db: &DatabaseConnection, game: Game, hash: u32) -> Result<Self, Error> {
+        queries::items::find(db, game.as_str(), hash)
             .await?
             .ok_or(Error::NotFound { hash })
+    }
+
+    fn game(&self) -> Game {
+        Game::parse(&self.game).unwrap_or_default()
     }
 
     async fn cdn_files(db: &DatabaseConnection) -> Result<Vec<String>, Error> {
         let rows = queries::items::assets_and_icons(db).await?;
         let mut files = BTreeSet::new();
-        for (asset, icon) in &rows {
-            files.extend(asset_files(asset));
+        for (game, asset, icon) in &rows {
+            let game = Game::parse(game).unwrap_or_default();
+            files.extend(asset_files(asset, game));
             if let Some(icon) = icon {
                 files.insert(icon.trim_start_matches('/').to_owned());
             }
@@ -183,13 +205,28 @@ impl ModelExt for Model {
 
     async fn find_summaries(
         db: &DatabaseConnection,
-        hashes: &[u32],
-    ) -> Result<HashMap<u32, Summary>, Error> {
-        Ok(queries::items::summaries(db, hashes)
-            .await?
-            .into_iter()
-            .filter_map(|item| Some((u32::try_from(item.hash).ok()?, item)))
-            .collect())
+        ids: &[ItemId],
+    ) -> Result<HashMap<ItemId, Summary>, Error> {
+        let mut found = HashMap::with_capacity(ids.len());
+        for game in Game::ALL {
+            let hashes: Vec<u32> = ids
+                .iter()
+                .filter(|id| id.game == game)
+                .map(|id| id.hash)
+                .collect();
+            if hashes.is_empty() {
+                continue;
+            }
+            found.extend(
+                queries::items::summaries(db, game.as_str(), &hashes)
+                    .await?
+                    .into_iter()
+                    .filter_map(|item| {
+                        Some((ItemId::new(game, u32::try_from(item.hash).ok()?), item))
+                    }),
+            );
+        }
+        Ok(found)
     }
 
     fn ornament_misfit(&self, piece: &Self) -> Option<String> {
@@ -226,9 +263,10 @@ impl ModelExt for Model {
 
     async fn find_by_hashes(
         db: &DatabaseConnection,
+        game: Game,
         hashes: &[u32],
     ) -> Result<HashMap<u32, Self>, Error> {
-        Ok(queries::items::find_many(db, hashes)
+        Ok(queries::items::find_many(db, game.as_str(), hashes)
             .await?
             .into_iter()
             .filter_map(|item| Some((u32::try_from(item.hash).ok()?, item)))
@@ -255,6 +293,7 @@ impl ModelExt for Model {
             Vec::new()
         };
         let search = Search {
+            game: Some(filter.game.unwrap_or_default().as_str()),
             only,
             kind: filter.kind.map(Kind::as_str),
             class: filter.class.map(Class::as_str),
@@ -286,6 +325,7 @@ impl ModelExt for Model {
             .filter_map(|shader| {
                 let gear = shader.asset["gear"][0].as_str().map(str::to_owned);
                 Some(UncoloredShader {
+                    game: Game::parse(&shader.game)?,
                     hash: u32::try_from(shader.hash).ok()?,
                     icon: shader
                         .icon
@@ -299,17 +339,23 @@ impl ModelExt for Model {
 
     async fn set_colors(
         db: &DatabaseConnection,
-        colors: &[(u32, ShaderColors)],
+        colors: &[(Game, u32, ShaderColors)],
     ) -> Result<(), Error> {
         let mut encoded = Vec::with_capacity(colors.len());
-        for (hash, shader) in colors {
+        for (game, hash, shader) in colors {
             let names: Vec<&str> = shader.colors.iter().map(|color| color.as_str()).collect();
             let palette = shader.palette.as_ref().map(serde_json::to_string);
-            encoded.push((*hash, serde_json::to_string(&names)?, palette.transpose()?));
+            encoded.push((
+                *game,
+                *hash,
+                serde_json::to_string(&names)?,
+                palette.transpose()?,
+            ));
         }
         let rows: Vec<_> = encoded
             .iter()
-            .map(|(hash, colors, palette)| queries::items::Colors {
+            .map(|(game, hash, colors, palette)| queries::items::Colors {
+                game: game.as_str(),
                 hash: *hash,
                 colors,
                 palette: palette.as_deref(),
@@ -318,11 +364,11 @@ impl ModelExt for Model {
         Ok(queries::items::set_colors(db, &rows).await?)
     }
 
-    async fn replace_all<C>(db: &C, entries: Vec<Entry>) -> Result<(), Error>
+    async fn replace<C>(db: &C, game: Game, entries: Vec<Entry>) -> Result<(), Error>
     where
         C: ConnectionTrait,
     {
         let rows = entries.into_iter().map(ActiveModel::from).collect();
-        Ok(queries::items::replace_all(db, rows).await?)
+        Ok(queries::items::replace(db, game.as_str(), rows).await?)
     }
 }

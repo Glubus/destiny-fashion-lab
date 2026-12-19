@@ -61,6 +61,7 @@ mod tests {
 
     fn copy(hash: u32, name: &str, season: Option<u32>, source: Option<&str>) -> Entry {
         Entry {
+            game: dfl_types::game::Game::Destiny2,
             hash,
             placement: Placement {
                 kind: Kind::Armor,

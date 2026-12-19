@@ -1,7 +1,7 @@
 use std::{collections::HashMap, io::Cursor, path::Path, time::Duration};
 
 use axum::body::Bytes;
-use sea_orm::Database;
+use sea_orm::{Database, DatabaseConnection};
 use serde::Deserialize;
 
 use super::{
@@ -39,9 +39,9 @@ const LOADOUT_DEFINITIONS: [(&str, &str, Extra); 3] = [
 ];
 
 #[derive(Deserialize)]
-struct Envelope<T> {
+pub(super) struct Envelope<T> {
     #[serde(rename = "Response")]
-    response: T,
+    pub(super) response: T,
 }
 
 #[derive(Deserialize)]
@@ -83,14 +83,25 @@ impl Bungie {
         })
     }
 
-    async fn get(&self, path: &str) -> Result<Bytes, Error> {
+    pub(super) async fn get(&self, path: &str) -> Result<Bytes, Error> {
         self.fetch(format!("{}{path}", self.base_url)).await
     }
 
+    /// A platform call that needs the application's API key (the Destiny 1
+    /// API does; the Destiny 2 manifest does not).
+    pub(super) async fn get_with_key(&self, path: &str, api_key: &str) -> Result<Bytes, Error> {
+        let url = format!("{}{path}", self.base_url);
+        let request = self.client.get(&url).header("X-API-Key", api_key);
+        self.send(request, url).await
+    }
+
     async fn fetch(&self, url: String) -> Result<Bytes, Error> {
+        self.send(self.client.get(&url), url).await
+    }
+
+    async fn send(&self, request: reqwest::RequestBuilder, url: String) -> Result<Bytes, Error> {
         let download = async {
-            self.client
-                .get(&url)
+            request
                 .send()
                 .await
                 .and_then(reqwest::Response::error_for_status)?
@@ -212,23 +223,13 @@ impl Bungie {
         bundles: &Bundles,
         seasons: &Seasons,
     ) -> Result<(Vec<Entry>, Vec<definitions::Row>), Error> {
-        let zipped = self.get(path).await?;
-        let dir = tempfile::tempdir()?;
-        let db_path = dir.path().join("gear.sqlite");
-        {
-            let mut archive = zip::ZipArchive::new(Cursor::new(zipped))?;
-            let mut content = archive.by_index(0)?;
-            let mut file = std::fs::File::create(&db_path)?;
-            std::io::copy(&mut content, &mut file)?;
-        }
-
-        let gear = Database::connect(read_only_sqlite_url(&db_path)).await?;
-        let rows = queries::manifest_definitions::gear_assets(&gear).await;
-        gear.close().await?;
+        let rows = self
+            .read_sqlite(path, queries::manifest_definitions::gear_assets)
+            .await?;
 
         let mut entries = Vec::with_capacity(candidates.len());
         let mut buckets = Vec::new();
-        for (id, json) in rows? {
+        for (id, json) in rows {
             // Ids are the item hashes stored as signed 32-bit integers:
             // truncating keeps the low 32 bits, which are the hash.
             let hash = id as u32;
@@ -254,5 +255,28 @@ impl Bungie {
             }
         }
         Ok((entries, buckets))
+    }
+
+    /// Downloads the manifest database at `path` (a zip holding one
+    /// `SQLite` file) and gives `read` a read-only connection to it; the
+    /// file is gone afterwards.
+    pub(super) async fn read_sqlite<T>(
+        &self,
+        path: &str,
+        read: impl AsyncFnOnce(&DatabaseConnection) -> Result<T, sea_orm::DbErr>,
+    ) -> Result<T, Error> {
+        let zipped = self.get(path).await?;
+        let dir = tempfile::tempdir()?;
+        let db_path = dir.path().join("manifest.sqlite");
+        {
+            let mut archive = zip::ZipArchive::new(Cursor::new(zipped))?;
+            let mut content = archive.by_index(0)?;
+            let mut file = std::fs::File::create(&db_path)?;
+            std::io::copy(&mut content, &mut file)?;
+        }
+        let db = Database::connect(read_only_sqlite_url(&db_path)).await?;
+        let read = read(&db).await;
+        db.close().await?;
+        Ok(read?)
     }
 }

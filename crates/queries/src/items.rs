@@ -29,6 +29,7 @@ const WITH_COLOR: &str = sql::body(include_str!("../sql/items/with_color.sql"));
 /// A shader whose colors are not set yet, with what they are read from.
 #[derive(Debug, Clone, FromQueryResult)]
 pub struct UncoloredShader {
+    pub game: String,
     pub hash: i64,
     pub icon: Option<String>,
     pub asset: Json,
@@ -39,6 +40,7 @@ pub struct UncoloredShader {
 #[derive(Debug, Clone, DerivePartialModel)]
 #[sea_orm(entity = "Entity")]
 pub struct Summary {
+    pub game: String,
     pub hash: i64,
     pub name: String,
     pub icon: Option<String>,
@@ -59,6 +61,8 @@ pub struct Summary {
 /// What a catalog search asks for; every part that is `Some` narrows it.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Search<'a> {
+    /// Only items of this game (`destiny2`, `destiny1`).
+    pub game: Option<&'a str>,
     /// Only items with these hashes.
     pub only: Option<&'a [u32]>,
     pub kind: Option<&'a str>,
@@ -97,23 +101,34 @@ fn hashes(hashes: &[u32]) -> impl Iterator<Item = i64> + '_ {
     hashes.iter().copied().map(i64::from)
 }
 
-/// The item with this hash, if the catalog has it.
+/// The item of `game` with this hash, if the catalog has it.
 ///
 /// # Errors
 /// Database errors.
-pub async fn find(db: &impl ConnectionTrait, hash: u32) -> Result<Option<Model>, DbErr> {
+pub async fn find(
+    db: &impl ConnectionTrait,
+    game: &str,
+    hash: u32,
+) -> Result<Option<Model>, DbErr> {
     Entity::find()
+        .filter(Column::Game.eq(game))
         .filter(Column::Hash.eq(i64::from(hash)))
         .one(db)
         .await
 }
 
-/// The items with these hashes, in no order; unknown hashes are absent.
+/// The items of `game` with these hashes, in no order; unknown hashes are
+/// absent.
 ///
 /// # Errors
 /// Database errors.
-pub async fn find_many(db: &impl ConnectionTrait, wanted: &[u32]) -> Result<Vec<Model>, DbErr> {
+pub async fn find_many(
+    db: &impl ConnectionTrait,
+    game: &str,
+    wanted: &[u32],
+) -> Result<Vec<Model>, DbErr> {
     Entity::find()
+        .filter(Column::Game.eq(game))
         .filter(Column::Hash.is_in(hashes(wanted)))
         .all(db)
         .await
@@ -124,24 +139,30 @@ pub async fn find_many(db: &impl ConnectionTrait, wanted: &[u32]) -> Result<Vec<
 ///
 /// # Errors
 /// Database errors.
-pub async fn summaries(db: &impl ConnectionTrait, wanted: &[u32]) -> Result<Vec<Summary>, DbErr> {
+pub async fn summaries(
+    db: &impl ConnectionTrait,
+    game: &str,
+    wanted: &[u32],
+) -> Result<Vec<Summary>, DbErr> {
     Entity::find()
+        .filter(Column::Game.eq(game))
         .filter(Column::Hash.is_in(hashes(wanted)))
         .into_partial_model::<Summary>()
         .all(db)
         .await
 }
 
-/// The asset and the icon of every item, for the list of files the catalog
-/// uses.
+/// The game, the asset and the icon of every item, for the list of files
+/// the catalog uses.
 ///
 /// # Errors
 /// Database errors.
 pub async fn assets_and_icons(
     db: &impl ConnectionTrait,
-) -> Result<Vec<(Json, Option<String>)>, DbErr> {
+) -> Result<Vec<(String, Json, Option<String>)>, DbErr> {
     Entity::find()
         .select_only()
+        .column(Column::Game)
         .column(Column::Asset)
         .column(Column::Icon)
         .into_tuple()
@@ -149,17 +170,21 @@ pub async fn assets_and_icons(
         .await
 }
 
-/// The hash, collectible hash and look key of every item, for what an
-/// account owns to be matched against them.
+/// The hash, collectible hash and look key of every item of `game`, for
+/// what an account owns to be matched against them.
 ///
 /// # Errors
 /// Database errors.
-pub async fn looks(db: &impl ConnectionTrait) -> Result<Vec<(i64, Option<i64>, String)>, DbErr> {
+pub async fn looks(
+    db: &impl ConnectionTrait,
+    game: &str,
+) -> Result<Vec<(i64, Option<i64>, String)>, DbErr> {
     Entity::find()
         .select_only()
         .column(Column::Hash)
         .column(Column::CollectibleHash)
         .column(Column::LookKey)
+        .filter(Column::Game.eq(game))
         .into_tuple()
         .all(db)
         .await
@@ -177,6 +202,9 @@ pub async fn search(
     page_size: u64,
 ) -> Result<Page<Summary>, DbErr> {
     let mut select = Entity::find();
+    if let Some(game) = search.game {
+        select = select.filter(Column::Game.eq(game));
+    }
     if let Some(only) = search.only {
         select = select.filter(Column::Hash.is_in(hashes(only)));
     }
@@ -223,12 +251,14 @@ pub async fn shaders_without_colors(
 ) -> Result<Vec<UncoloredShader>, DbErr> {
     Entity::find()
         .select_only()
+        .column(Column::Game)
         .column(Column::Hash)
         .column(Column::Icon)
         .column(Column::Asset)
         .column(Column::DyeSlots)
         .filter(Column::Kind.eq("shader"))
         .filter(Column::Colors.is_null())
+        .order_by_asc(Column::Game)
         .order_by_asc(Column::Hash)
         .into_model::<UncoloredShader>()
         .all(db)
@@ -238,6 +268,7 @@ pub async fn shaders_without_colors(
 /// What [`set_colors`] stores for one item.
 #[derive(Debug, Clone, Copy)]
 pub struct Colors<'a> {
+    pub game: &'a str,
     pub hash: u32,
     /// The family names, a JSON array.
     pub colors: &'a str,
@@ -255,6 +286,7 @@ pub async fn set_colors(db: &impl ConnectionTrait, rows: &[Colors<'_>]) -> Resul
         Entity::update_many()
             .col_expr(Column::Colors, Expr::value(row.colors))
             .col_expr(Column::Palette, Expr::value(row.palette))
+            .filter(Column::Game.eq(row.game))
             .filter(Column::Hash.eq(i64::from(row.hash)))
             .exec(db)
             .await?;
@@ -262,12 +294,20 @@ pub async fn set_colors(db: &impl ConnectionTrait, rows: &[Colors<'_>]) -> Resul
     Ok(())
 }
 
-/// Replaces the whole catalog with `rows`. Run it on a transaction to make
-/// the swap atomic with whatever records it.
+/// Replaces the catalog of `game` with `rows`, which should all be of that
+/// game; the other game's items stay. Run it on a transaction to make the
+/// swap atomic with whatever records it.
 ///
 /// # Errors
 /// Database errors.
-pub async fn replace_all(db: &impl ConnectionTrait, rows: Vec<ActiveModel>) -> Result<(), DbErr> {
-    Entity::delete_many().exec(db).await?;
+pub async fn replace(
+    db: &impl ConnectionTrait,
+    game: &str,
+    rows: Vec<ActiveModel>,
+) -> Result<(), DbErr> {
+    Entity::delete_many()
+        .filter(Column::Game.eq(game))
+        .exec(db)
+        .await?;
     crate::insert_in_batches(db, rows, INSERT_BATCH).await
 }

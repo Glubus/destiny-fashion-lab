@@ -15,6 +15,8 @@ pub struct Model {
     pub armor: i64,
     pub ornaments: i64,
     pub shaders: i64,
+    /// `destiny2` or `destiny1`: the game of the manifest.
+    pub game: String,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

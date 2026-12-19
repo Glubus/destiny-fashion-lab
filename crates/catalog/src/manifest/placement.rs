@@ -1,16 +1,16 @@
 use std::collections::BTreeMap;
 
-use dfl_types::guardian::Class;
+use dfl_types::{game::Game, guardian::Class};
 
-use super::definition::Definition;
+use super::definition::{Definition, TranslationBlock};
 use crate::items::{Entry, Kind, Slot, has_render_data};
 
 /// `itemType` of armor pieces.
-const ITEM_TYPE_ARMOR: i32 = 2;
+pub(crate) const ITEM_TYPE_ARMOR: i32 = 2;
 /// `itemType` of weapons.
 const ITEM_TYPE_WEAPON: i32 = 3;
 /// `inventory.tierType` of exotic items.
-const TIER_EXOTIC: i32 = 6;
+pub(crate) const TIER_EXOTIC: i32 = 6;
 /// Plug category of every shader.
 const SHADER_PLUG: &str = "shader";
 /// `DestinyArtDyeChannelDefinition` hashes of the armor dye channels, in
@@ -82,6 +82,7 @@ impl Definition {
         }
         let dye_slots = self.dye_slots(placement.kind);
         Some(Entry {
+            game: Game::Destiny2,
             hash: self.hash,
             placement,
             name: self.display_properties.name,
@@ -100,22 +101,29 @@ impl Definition {
     /// distinct hashes; keeping them apart stops armor from picking a weapon
     /// dye, as both map onto indices 0..2.
     fn dye_slots(&self, kind: Kind) -> BTreeMap<u32, u8> {
-        let Some(block) = &self.translation_block else {
-            return BTreeMap::new();
-        };
-        let channels = match kind {
-            Kind::Weapon => &WEAPON_DYE_CHANNELS,
-            Kind::Armor | Kind::Ornament | Kind::Shader => &ARMOR_DYE_CHANNELS,
-        };
-        [&block.default_dyes, &block.custom_dyes, &block.locked_dyes]
-            .into_iter()
-            .flatten()
-            .filter_map(|dye| {
-                let channel = channels.iter().position(|&c| c == dye.channel_hash)?;
-                Some((dye.dye_hash, u8::try_from(channel).expect("3 channels")))
-            })
-            .collect()
+        self.translation_block
+            .as_ref()
+            .map_or_else(BTreeMap::new, |block| dye_slots(block, kind))
     }
+}
+
+/// Dye investment hash → channel index, for the dyes of `block` that color
+/// this kind of object (see [`Definition::dye_slots`]). Destiny 1 lists its
+/// dyes the same way, with the same channel hashes, in its
+/// `equippingBlock`.
+pub(crate) fn dye_slots(block: &TranslationBlock, kind: Kind) -> BTreeMap<u32, u8> {
+    let channels = match kind {
+        Kind::Weapon => &WEAPON_DYE_CHANNELS,
+        Kind::Armor | Kind::Ornament | Kind::Shader => &ARMOR_DYE_CHANNELS,
+    };
+    [&block.default_dyes, &block.custom_dyes, &block.locked_dyes]
+        .into_iter()
+        .flatten()
+        .filter_map(|dye| {
+            let channel = channels.iter().position(|&c| c == dye.channel_hash)?;
+            Some((dye.dye_hash, u8::try_from(channel).expect("3 channels")))
+        })
+        .collect()
 }
 
 /// Parses `armor_skins_<class|shared>[_exotic]_<slot>`. Faction-era

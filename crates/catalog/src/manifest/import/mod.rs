@@ -2,8 +2,10 @@
 
 mod bundles;
 mod client;
+mod destiny1;
 mod sources;
 
+use dfl_types::game::Game;
 use sea_orm::DatabaseConnection;
 
 use crate::{
@@ -17,6 +19,7 @@ use crate::{
 use client::Bungie;
 use sources::share_sources;
 
+pub use destiny1::import_destiny1;
 pub use sources::clean_source;
 
 const DEFINITIONS: &str = "DestinyInventoryItemDefinition";
@@ -42,7 +45,7 @@ pub async fn import(
     let bungie = Bungie::new(base_url)?;
 
     let manifest = bungie.manifest().await?;
-    let latest = imports::Model::latest(db).await?;
+    let latest = imports::Model::latest(db, Game::Destiny2).await?;
     if !force
         && latest.is_some_and(|l| l.version == manifest.version)
         && !definitions::Model::is_empty(db).await?
@@ -80,7 +83,7 @@ pub async fn import(
         .iter()
         .filter(|e| e.placement.kind == Kind::Weapon)
         .count();
-    let import = imports::Model::import(db, &manifest.version, entries).await?;
+    let import = imports::Model::import(db, Game::Destiny2, &manifest.version, entries).await?;
     let extras_count = extras.len();
     definitions::Model::replace_all(db, extras).await?;
     tracing::info!(

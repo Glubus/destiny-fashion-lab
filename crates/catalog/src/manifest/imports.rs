@@ -1,3 +1,4 @@
+use dfl_types::game::Game;
 use sea_orm::{DatabaseConnection, TransactionTrait};
 
 use crate::Error;
@@ -11,32 +12,34 @@ pub type ManifestImports = Entity;
 /// it cannot.
 #[allow(async_fn_in_trait)]
 pub trait ModelExt: Sized {
-    /// The most recent import, if any.
+    /// The most recent import of `game`'s manifest, if any.
     ///
     /// # Errors
     /// Database errors.
-    async fn latest(db: &DatabaseConnection) -> Result<Option<Self>, Error>;
+    async fn latest(db: &DatabaseConnection, game: Game) -> Result<Option<Self>, Error>;
 
-    /// Replaces the catalog with `entries` and records the import of
-    /// `version`, in one transaction. Importing a version again replaces its
-    /// record.
+    /// Replaces the catalog of `game` with `entries` and records the import
+    /// of `version`, in one transaction. Importing a version again replaces
+    /// its record.
     ///
     /// # Errors
     /// Database errors; nothing is changed then.
     async fn import(
         db: &DatabaseConnection,
+        game: Game,
         version: &str,
         entries: Vec<Entry>,
     ) -> Result<Self, Error>;
 }
 
 impl ModelExt for Model {
-    async fn latest(db: &DatabaseConnection) -> Result<Option<Self>, Error> {
-        Ok(queries::manifest_imports::latest(db).await?)
+    async fn latest(db: &DatabaseConnection, game: Game) -> Result<Option<Self>, Error> {
+        Ok(queries::manifest_imports::latest(db, game.as_str()).await?)
     }
 
     async fn import(
         db: &DatabaseConnection,
+        game: Game,
         version: &str,
         entries: Vec<Entry>,
     ) -> Result<Self, Error> {
@@ -50,9 +53,16 @@ impl ModelExt for Model {
             count(Kind::Shader),
         );
         let txn = db.begin().await?;
-        items::Model::replace_all(&txn, entries).await?;
-        let record =
-            queries::manifest_imports::record(&txn, version, armor, ornaments, shaders).await?;
+        items::Model::replace(&txn, game, entries).await?;
+        let record = queries::manifest_imports::record(
+            &txn,
+            game.as_str(),
+            version,
+            armor,
+            ornaments,
+            shaders,
+        )
+        .await?;
         txn.commit().await?;
         Ok(record)
     }

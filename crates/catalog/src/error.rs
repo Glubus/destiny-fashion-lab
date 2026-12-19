@@ -9,6 +9,12 @@ pub enum Error {
     /// The manifest lacks something the import needs.
     #[error("the manifest lists no {what}")]
     Manifest { what: &'static str },
+    /// The Destiny 1 API answers only calls with the application's key.
+    #[error("the Destiny 1 manifest needs the Bungie API key (BUNGIE_API_KEY)")]
+    ApiKeyMissing,
+    /// Bungie answered a platform call with an error.
+    #[error("Bungie refused the call: {status}")]
+    Refused { status: String },
     /// The HTTP client could not be built.
     #[error("building the HTTP client failed")]
     Client(#[source] reqwest::Error),

@@ -5,7 +5,7 @@ use catalog::{
     manifest::imports::{self, ModelExt as _},
     manifest::placement::Placement,
 };
-use dfl_types::{guardian::Class, outfit};
+use dfl_types::{game::Game, guardian::Class, outfit};
 use sea_orm::DatabaseConnection;
 use serde_json::json;
 
@@ -34,6 +34,7 @@ fn entry(
     exotic: bool,
 ) -> Entry {
     Entry {
+        game: Game::Destiny2,
         hash,
         placement: Placement {
             kind,
@@ -104,9 +105,42 @@ pub async fn seed_catalog(db: &DatabaseConnection) {
         entry(SHADER, "Iron Battalion", Shader, None, None, false),
         entry(WEAPON, "Choir of One", Weapon, None, None, true),
     ];
-    imports::Model::import(db, "fixture", entries)
+    imports::Model::import(db, Game::Destiny2, "fixture", entries)
         .await
         .expect("fixture catalog imports");
+}
+
+/// What the Destiny 1 helmet seeded by `seed_destiny1` is called.
+pub const DESTINY1_HELMET_NAME: &str = "Spliced Cosmoclast Helm";
+
+/// A Destiny 1 titan helmet and armor shader, under the hashes of
+/// `TITAN_EXOTIC_HELMET` and `SHADER`: each game keeps its own.
+pub async fn seed_destiny1(db: &DatabaseConnection) {
+    let destiny1 = |entry: Entry| Entry {
+        game: Game::Destiny1,
+        ..entry
+    };
+    let entries = vec![
+        destiny1(entry(
+            TITAN_EXOTIC_HELMET,
+            DESTINY1_HELMET_NAME,
+            Kind::Armor,
+            Some(Class::Titan),
+            Some(Slot::Helmet),
+            false,
+        )),
+        destiny1(entry(
+            SHADER,
+            "Sulfur Burnish",
+            Kind::Shader,
+            None,
+            None,
+            false,
+        )),
+    ];
+    imports::Model::import(db, Game::Destiny1, "fixture-d1", entries)
+        .await
+        .expect("Destiny 1 catalog imports");
 }
 
 /// What the default weapon is called in `seed_default_outfit`.
@@ -148,7 +182,7 @@ pub async fn seed_default_outfit(db: &DatabaseConnection) {
             ));
         }
     }
-    imports::Model::import(db, "fixture-default-outfit", entries)
+    imports::Model::import(db, Game::Destiny2, "fixture-default-outfit", entries)
         .await
         .expect("default outfit imports");
 }

@@ -106,6 +106,7 @@ impl Hooks for App {
 
     fn register_tasks(tasks: &mut Tasks) {
         tasks.register(tasks::import_manifest::ImportManifest);
+        tasks.register(tasks::import_d1_manifest::ImportD1Manifest);
         tasks.register(tasks::shader_palettes::FillShaderPalettes);
         tasks.register(tasks::warm_cdn::WarmCdn);
         // tasks-inject (do not remove)

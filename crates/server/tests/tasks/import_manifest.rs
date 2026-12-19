@@ -333,7 +333,7 @@ async fn imports_the_catalog_once_per_version() {
     assert_eq!(palette["cloth"], json!(["#000000", "#cb0000"]));
     assert_eq!(catalog[0].colors, None);
 
-    let record = imports::Model::latest(&ctx.db)
+    let record = imports::Model::latest(&ctx.db, dfl_types::game::Game::Destiny2)
         .await
         .expect("latest")
         .expect("an import");

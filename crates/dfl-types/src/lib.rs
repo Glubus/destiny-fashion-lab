@@ -7,6 +7,7 @@ pub mod cdn;
 pub mod dim;
 pub mod error;
 pub mod gallery;
+pub mod game;
 pub mod glyphs;
 pub mod guardian;
 pub mod loadouts;

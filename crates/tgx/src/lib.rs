@@ -16,10 +16,12 @@
 //! Every position, normal, tangent and bone transform is converted from
 //! Bungie's Z-up axes to Y up: Bungie's `(x, y, z)` is stored as `(y, z, x)`.
 
+/// The game of an item's files: always given, never guessed from the data.
+pub use dfl_types::game::Game;
+
 mod axes;
 mod container;
 mod error;
-mod game;
 mod gear;
 mod geometry;
 mod io;
@@ -29,7 +31,6 @@ mod rig;
 pub use self::{
     container::{Container, File},
     error::Error,
-    game::Game,
     gear::{
         Arrangement, ArtContentSet, Body, Content, CoopTable, Files, Gear, GearAsset, GearSet,
         HOOD_TOP, IndexSet, PartKey, Pattern, Region, removes_hood,

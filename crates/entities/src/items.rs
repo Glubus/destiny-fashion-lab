@@ -10,7 +10,7 @@ pub struct Model {
     pub updated_at: DateTimeWithTimeZone,
     #[sea_orm(primary_key)]
     pub id: i64,
-    #[sea_orm(unique)]
+    /// Unique with `game`: Bungie reuses hashes across the games.
     pub hash: i64,
     pub kind: String,
     pub class: Option<String>,
@@ -32,6 +32,9 @@ pub struct Model {
     /// A shader's dye tints, as JSON (`DyePalette`); `None` like `colors`.
     #[sea_orm(column_type = "Text", nullable)]
     pub palette: Option<String>,
+    /// `destiny2` or `destiny1`: the game of the manifest the item comes
+    /// from.
+    pub game: String,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

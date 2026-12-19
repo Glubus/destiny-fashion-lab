@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use dfl_types::guardian::Class;
+use dfl_types::{cdn::Folders, game::Game, guardian::Class};
 
 use crate::{
     items::{Kind, Slot},
@@ -8,10 +8,12 @@ use crate::{
 };
 
 /// CDN paths of the gear files, meshes and texture containers of a gear
-/// asset (`{gear: [..], content: [{geometry: [..], textures: [..]}]}`).
-pub(super) fn asset_files(asset: &serde_json::Value) -> impl Iterator<Item = String> + '_ {
-    use dfl_types::cdn::{GEAR, GEOMETRY, TEXTURES};
-
+/// asset (`{gear: [..], content: [{geometry: [..], textures: [..]}]}`) of
+/// `game`.
+pub(super) fn asset_files(
+    asset: &serde_json::Value,
+    game: Game,
+) -> impl Iterator<Item = String> + '_ {
     fn names(value: Option<&serde_json::Value>) -> impl Iterator<Item = &str> {
         value
             .and_then(serde_json::Value::as_array)
@@ -19,15 +21,18 @@ pub(super) fn asset_files(asset: &serde_json::Value) -> impl Iterator<Item = Str
             .flatten()
             .filter_map(serde_json::Value::as_str)
     }
-    let gear = names(asset.get("gear")).map(|name| format!("{GEAR}{name}"));
+    let folders = Folders::of(game);
+    let gear = names(asset.get("gear")).map(move |name| format!("{}{name}", folders.gear));
     let content = asset
         .get("content")
         .and_then(serde_json::Value::as_array)
         .into_iter()
         .flatten();
-    let parts = content.flat_map(|content| {
-        let meshes = names(content.get("geometry")).map(|name| format!("{GEOMETRY}{name}"));
-        let textures = names(content.get("textures")).map(|name| format!("{TEXTURES}{name}"));
+    let parts = content.flat_map(move |content| {
+        let meshes =
+            names(content.get("geometry")).map(move |name| format!("{}{name}", folders.geometry));
+        let textures =
+            names(content.get("textures")).map(move |name| format!("{}{name}", folders.textures));
         meshes.chain(textures)
     });
     gear.chain(parts)

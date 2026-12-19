@@ -14,8 +14,13 @@ pub struct DecodeOptions {
     pub lod: Lod,
     /// Parts drawn in none of these stages are dropped.
     pub render_stages: Vec<u8>,
-    /// The game of the container, which changes how parts are kept and
-    /// dyed.
+    /// The game of the container. Destiny 1 geometry differs in three ways:
+    /// - drawn parts often have no render flag;
+    /// - a part's dye comes from its `gear_dye_change_color_index`, the
+    ///   normals carry none;
+    /// - `texcoord2` is the tiling of the detail textures over `uv0`.
+    ///
+    /// Its dyes have their own properties (see [`crate::Gear::from_json`]).
     pub game: Game,
 }
 
