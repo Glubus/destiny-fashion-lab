@@ -18,6 +18,7 @@ use state::outfit::Editor;
 #[cfg(feature = "hydrate")]
 use dfl_types::{
     catalog::{CatalogEntry, RandomPool, ShaderColor},
+    game::{Game, ItemId},
     outfit::{Class, Kind, Label, Slot},
     query::catalog::CatalogQuery,
 };
@@ -133,21 +134,31 @@ async fn pool_of(class: Class) -> Option<Rc<RandomPool>> {
 }
 
 /// Puts a random entry of what `query` finds on `target`, then tells
-/// `drawn` its hash. The list stays where it is. Nothing happens when the
+/// `drawn` its id. The list stays where it is. Nothing happens when the
 /// search finds nothing or the catalog cannot be read.
 #[cfg(feature = "hydrate")]
 pub(super) fn pick_random(
     editor: Editor,
     target: PickerTarget,
     query: CatalogQuery,
-    drawn: impl FnOnce(u32) + 'static,
+    drawn: impl FnOnce(ItemId) + 'static,
 ) {
     leptos::task::spawn_local(async move {
         if let Some(entry) = draw(query).await {
-            wear(editor, target, entry.hash, &entry.label());
-            drawn(entry.hash);
+            let id = ItemId::new(entry.game, entry.hash);
+            wear(editor, target, id, &entry.label());
+            drawn(id);
         }
     });
+}
+
+/// Whether `slot` wears a Destiny 1 piece: the random look leaves it be, its
+/// pool is Destiny 2's.
+#[cfg(feature = "hydrate")]
+fn wears_destiny1(editor: Editor, slot: Slot) -> bool {
+    editor
+        .slot(slot)
+        .with_untracked(|pick| pick.item.is_some() && pick.game == Game::Destiny1)
 }
 
 /// A shader drawn for the look.
@@ -185,6 +196,7 @@ impl From<&settings::Chosen> for Drawn {
 #[cfg(feature = "hydrate")]
 fn shader_search(editor: Editor, settings: &Settings, colors: Vec<ShaderColor>) -> CatalogQuery {
     CatalogQuery {
+        game: Game::Destiny2,
         kind: Kind::Shader,
         class: editor.class.get_untracked(),
         slot: None,
@@ -209,6 +221,7 @@ async fn kept_reference(
     let hash = (0..PLACES)
         .filter(|place| settings.keep_shader[*place])
         .find_map(|place| match Slot::ALL.get(place) {
+            Some(slot) if wears_destiny1(editor, *slot) => None,
             Some(slot) => editor.slot(*slot).get_untracked().shader,
             None => editor.weapon.get_untracked().shader,
         })?;
@@ -219,7 +232,7 @@ async fn kept_reference(
         return Some(shader.colors.clone());
     }
     let query = CatalogQuery {
-        text: editor.label(hash),
+        text: editor.label(ItemId::destiny2(hash)),
         owned: false,
         effect: false,
         ..shader_search(editor, settings, Vec::new())
@@ -283,9 +296,9 @@ fn draw_shaders(
 /// ornament (not an exotic's) on each legendary piece whose ornament is not
 /// kept, and shaders on each place whose shader is not kept, their colors
 /// tied by the settings' rule. The pieces, an exotic piece's ornament and
-/// the weapon stay. The look drawn goes first in `history`. With "owned
-/// only" on, `owned` (the hashes the account owns, when known) limits what
-/// is drawn.
+/// the weapon stay, and so does what a Destiny 1 piece wears. The look drawn
+/// goes first in `history`. With "owned only" on, `owned` (the hashes the
+/// account owns, when known) limits what is drawn.
 pub(super) fn random_look(
     editor: Editor,
     settings: Settings,
@@ -301,20 +314,29 @@ pub(super) fn random_look(
         };
         // A universal ornament does not go on an exotic piece.
         let exotic_piece = |slot: Slot| {
-            editor.slot(slot).get_untracked().item.is_some_and(|hash| {
-                editor
-                    .labels
-                    .with_untracked(|labels| labels.get(&hash).is_some_and(|label| label.exotic))
+            let pick = editor.slot(slot).get_untracked();
+            pick.item.is_some_and(|hash| {
+                editor.labels.with_untracked(|labels| {
+                    labels.get(&pick.id(hash)).is_some_and(|label| label.exotic)
+                })
             })
         };
         let ornament_slots: Vec<Slot> = Slot::ALL
             .into_iter()
             .filter(|slot| {
-                settings.ornaments && !settings.keep_ornament[slot.index()] && !exotic_piece(*slot)
+                settings.ornaments
+                    && !settings.keep_ornament[slot.index()]
+                    && !exotic_piece(*slot)
+                    && !wears_destiny1(editor, *slot)
             })
             .collect();
         let shader_places: Vec<usize> = (0..PLACES)
             .filter(|place| settings.shaders && !settings.keep_shader[*place])
+            .filter(|place| {
+                Slot::ALL
+                    .get(*place)
+                    .is_none_or(|slot| !wears_destiny1(editor, *slot))
+            })
             .collect();
         let reference = if shader_places.is_empty() {
             None
@@ -334,7 +356,12 @@ pub(super) fn random_look(
                 kind: Kind::Ornament,
             };
             match draw::draw_ornament(&pool.ornaments, *slot, owned.as_deref(), random()) {
-                Some(entry) => wear(editor, target, entry.hash, &entry.label()),
+                Some(entry) => wear(
+                    editor,
+                    target,
+                    ItemId::new(entry.game, entry.hash),
+                    &entry.label(),
+                ),
                 None => editor.choose(target, None),
             }
         }
@@ -345,7 +372,7 @@ pub(super) fn random_look(
                 slot: Slot::ALL.get(*place).copied(),
                 kind: Kind::Shader,
             };
-            wear(editor, target, shader.hash, &shader.label);
+            wear(editor, target, ItemId::destiny2(shader.hash), &shader.label);
         }
         if !ornament_slots.is_empty() || !shaders.is_empty() {
             history::record(history, editor);

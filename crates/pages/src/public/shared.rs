@@ -109,15 +109,10 @@ fn ItemPreloads(payload: dfl_types::outfit::Payload) -> impl IntoView {
     payload
         .shown_items()
         .into_iter()
-        .map(|hash| {
-            view! {
-                <Link
-                    rel="preload"
-                    as_="fetch"
-                    crossorigin="anonymous"
-                    href=format!("/rpc/item?hash={hash}")
-                />
-            }
+        .map(|id| {
+            // The URL `server_fns::item` asks, arguments in their order.
+            let href = format!("/rpc/item?hash={}&game={}", id.hash, id.game.as_str());
+            view! { <Link rel="preload" as_="fetch" crossorigin="anonymous" href/> }
         })
         .collect_view()
 }

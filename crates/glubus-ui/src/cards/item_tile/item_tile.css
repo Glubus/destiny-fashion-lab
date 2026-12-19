@@ -271,3 +271,23 @@
     animation: none;
   }
 }
+
+/* Where the item comes from ("D1"), in the bottom left corner of its icon. */
+.gu-item-badge {
+  position: absolute;
+  z-index: 2;
+  left: 4px;
+  bottom: 4px;
+  display: flex;
+  pointer-events: none;
+  line-height: 1;
+  font-weight: 700;
+  transform-origin: bottom left;
+}
+
+.gu-item.mini .gu-item-badge,
+.gu-item.small .gu-item-badge {
+  left: 2px;
+  bottom: 2px;
+  transform: scale(.75);
+}

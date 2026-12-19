@@ -1,8 +1,8 @@
 //! `ItemTile`: an item as a square tile with its icon, alone or with its name under it.
 
-use crate::Icon;
 use crate::dom::after;
 use crate::feedback::tooltip::{CardLine, ItemCard, PaletteGroup, Tone, item_card};
+use crate::{Badge, Icon};
 use leptos::prelude::*;
 use leptos::wasm_bindgen::{JsCast, JsValue};
 
@@ -42,7 +42,8 @@ impl Placeholder {
 /// red with a lock for an item the viewer does not own (it can still be pressed), `animated` adds sparkles for an item the game animates. With a `caption`
 /// the name is written under the tile. Hovering (or focusing) a tile shows the item's card: its name, its `kind` ("Helmet ornament"), what it lacks, its
 /// effect, the `note` (where the item comes from, say) and the `palette` (a shader's dye colors). `flash` draws the eye to it, a pick made for the visitor: the list
-/// scrolls to it and a ring pulses around it. A placeholder has no card: it stands for no item. `selected`, `flash` and `missing` change the tile in place.
+/// scrolls to it and a ring pulses around it. A placeholder has no card: it stands for no item. `selected`, `flash` and `missing` change the tile in place. A
+/// `badge` ("D1": where the item comes from) sits in the bottom left corner of the icon; the `kind` says it in full for a screen reader.
 #[component]
 pub fn ItemTile(
     #[prop(into)] name: String,
@@ -58,6 +59,7 @@ pub fn ItemTile(
     #[prop(optional_no_strip, into)] kind: Option<String>,
     #[prop(optional)] palette: Vec<PaletteGroup>,
     #[prop(optional, into)] flash: Signal<bool>,
+    #[prop(optional_no_strip, into)] badge: Option<String>,
     #[prop(optional)] on_press: Option<Callback<()>>,
 ) -> impl IntoView {
     let content = match (icon, placeholder) {
@@ -66,11 +68,14 @@ pub fn ItemTile(
         (None, None) => ().into_any(),
     };
     let captioned = caption.is_some();
-    let check = move || (selected.get() && captioned).then(|| view! { <span class="gu-item-check" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg></span> });
+    let check = move || {
+        (selected.get() && captioned).then(|| view! { <span class="gu-item-check" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg></span> })
+    };
     let label = name.clone();
     let aria_label = move || if missing.get() { format!("{label}, not owned") } else { label.clone() };
     let lock = move || missing.get().then(|| view! { <span class="gu-item-lock" aria-hidden="true">{crate::icon(Icon::Lock, 13)}</span> });
     let spark = animated.then(|| view! { <span class="gu-item-spark" aria-hidden="true">{crate::icon(Icon::Sparkles, 13)}</span> });
+    let badge = badge.map(|text| view! { <span class="gu-item-badge" aria-hidden="true"><Badge>{text}</Badge></span> });
     // The lines the label does not already say, for a screen reader: all but "Not owned".
     let description = card(&name, kind.clone(), exotic, false, animated, note.clone(), palette.clone()).lines.iter().map(|line| line.text.as_str()).collect::<Vec<_>>().join(". ");
     let card = placeholder.is_none().then(|| Signal::derive(move || card(&name, kind.clone(), exotic, missing.get(), animated, note.clone(), palette.clone())));
@@ -95,6 +100,7 @@ pub fn ItemTile(
                 }
             >
                 {content}
+                {badge}
             </button>
             {check}
             {lock}
@@ -163,6 +169,14 @@ mod render_tests {
     fn what_the_label_does_not_say_is_its_description() {
         let page = html(|| view! { <ItemTile name="Helm" missing=true animated=true note=Some("Source: Eververse".to_owned())/> });
         assert!(page.contains(r#"aria-description="Animated in game. Source: Eververse""#), "{page}");
+    }
+
+    #[test]
+    fn a_badge_is_drawn_on_the_tile_and_hidden_from_readers() {
+        let page = html(|| view! { <ItemTile name="Helm" badge=Some("D1".to_owned())/> });
+        assert!(page.contains(r#"aria-hidden="true" class="gu-item-badge""#) && page.contains(">D1<"), "{page}");
+        let plain = html(|| view! { <ItemTile name="Helm"/> });
+        assert!(!plain.contains("gu-item-badge"), "{plain}");
     }
 
     #[test]

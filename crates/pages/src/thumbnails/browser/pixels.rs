@@ -159,8 +159,8 @@ fn remember<'a>(wants: impl Iterator<Item = &'a Want>) {
             }
         }
         while session.kept.len() > ITEM_BUDGET {
-            if let Some((hash, body)) = session.kept.pop_front() {
-                evict(hash, body);
+            if let Some((id, body)) = session.kept.pop_front() {
+                evict(id, body);
             }
         }
     });

@@ -48,6 +48,7 @@ pub(in crate::editor) fn RandomSettings(
         // Read while the panel is open, not with the page.
         let shown = open.get();
         let query = CatalogQuery {
+            game: dfl_types::game::Game::Destiny2,
             kind: Kind::Shader,
             class: editor.class.get(),
             slot: None,

@@ -197,6 +197,15 @@ pub(super) fn StageBar(
             );
         }
     });
+    let import_from_dim = Callback::new(move |()| {
+        let was_open = import_open.get_untracked();
+        close_panels();
+        import_open.set(!was_open);
+    });
+    let export_to_dim = Callback::new(move |()| {
+        close_panels();
+        set_in_dim.run(());
+    });
     let actions = vec![
         MenuAction::new(
             "Share",
@@ -211,23 +220,18 @@ pub(super) fn StageBar(
             .when(Signal::derive(move || session.with(can_wear))),
         MenuAction::submenu(
             "DIM",
-            Signal::stored(vec![
-                MenuAction::new(
-                    "Import from DIM",
-                    Callback::new(move |()| {
-                        let was_open = import_open.get_untracked();
-                        close_panels();
-                        import_open.set(!was_open);
-                    }),
-                ),
-                MenuAction::new(
-                    "Export to DIM",
-                    Callback::new(move |()| {
-                        close_panels();
-                        set_in_dim.run(());
-                    }),
-                ),
-            ]),
+            Signal::derive(move || {
+                // DIM knows Destiny 2 alone: the entry says what stays out.
+                let export = if editor.wears_destiny1() {
+                    "Export to DIM (Destiny 1 pieces left out)"
+                } else {
+                    "Export to DIM"
+                };
+                vec![
+                    MenuAction::new("Import from DIM", import_from_dim),
+                    MenuAction::new(export, export_to_dim),
+                ]
+            }),
         ),
         MenuAction::new(
             "Export 3D model (.glb)",

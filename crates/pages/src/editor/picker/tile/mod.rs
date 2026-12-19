@@ -3,6 +3,7 @@
 pub(super) mod palette;
 
 use self::palette::palette_groups;
+use dfl_types::game::{Game, ItemId};
 use dfl_types::outfit::{DEFAULT_WEAPON, Kind, Label, Slot};
 use glubus_ui::{ItemTile, Placeholder, TileSize};
 use leptos::prelude::*;
@@ -13,15 +14,16 @@ use state::{
 };
 
 /// What `target` holds, when something is picked.
-pub(in crate::editor) fn chosen(editor: Editor, target: PickerTarget) -> Option<u32> {
+pub(in crate::editor) fn chosen(editor: Editor, target: PickerTarget) -> Option<ItemId> {
     match target.slot {
         Some(slot) => {
             let pick = editor.slot(slot).get();
-            match target.kind {
+            let hash = match target.kind {
                 Kind::Ornament => pick.ornament,
                 Kind::Shader => pick.shader,
                 Kind::Armor | Kind::Weapon => pick.item,
-            }
+            };
+            hash.map(|hash| pick.id(hash))
         }
         None => {
             let pick = editor.weapon.get();
@@ -30,27 +32,34 @@ pub(in crate::editor) fn chosen(editor: Editor, target: PickerTarget) -> Option<
             } else {
                 pick.item
             }
+            .map(ItemId::destiny2)
         }
     }
 }
 
-/// Puts entry `hash` of a list on `target`, naming it in the editor first,
+/// Puts entry `id` of a list on `target`, naming it in the editor first,
 /// as a press on its tile does.
-pub(in crate::editor) fn wear(editor: Editor, target: PickerTarget, hash: u32, label: &Label) {
+pub(in crate::editor) fn wear(editor: Editor, target: PickerTarget, id: ItemId, label: &Label) {
     editor.labels.update(|labels| {
-        labels.insert(hash, label.clone());
+        labels.insert(id, label.clone());
     });
-    editor.choose(target, Some(hash));
+    editor.choose(target, Some(id));
 }
 
 /// What the stage shows when `target` holds nothing: the class's default
-/// armor or weapon.
-pub(super) fn fallback(editor: Editor, target: PickerTarget) -> Option<u32> {
+/// armor or weapon, Destiny 2's.
+pub(super) fn fallback(editor: Editor, target: PickerTarget) -> Option<ItemId> {
     match (target.slot, target.kind) {
         (Some(slot), Kind::Armor) => Some(editor.class.get().default_armor(slot)),
         (None, Kind::Weapon) => Some(DEFAULT_WEAPON),
         _ => None,
     }
+    .map(ItemId::destiny2)
+}
+
+/// The badge of an item of `game`: Destiny 2's need none.
+pub(super) fn game_badge(game: Game) -> Option<String> {
+    (game != Game::Destiny2).then(|| game.short().to_owned())
 }
 
 /// Whether the armor piece of `slot` counts in what the visitor must own:
@@ -63,10 +72,10 @@ fn piece_counts(editor: Editor, slot: Slot) -> bool {
         kind,
     };
     chosen(editor, target(Kind::Ornament)).is_none()
-        || chosen(editor, target(Kind::Armor)).is_some_and(|hash| {
+        || chosen(editor, target(Kind::Armor)).is_some_and(|id| {
             editor
                 .labels
-                .with(|labels| labels.get(&hash).is_some_and(|label| label.exotic))
+                .with(|labels| labels.get(&id).is_some_and(|label| label.exotic))
         })
 }
 
@@ -74,7 +83,7 @@ fn piece_counts(editor: Editor, slot: Slot) -> bool {
 pub(in crate::editor) fn shown_name(editor: Editor, target: PickerTarget) -> String {
     chosen(editor, target)
         .or_else(|| fallback(editor, target))
-        .map_or_else(String::new, |hash| editor.label(hash))
+        .map_or_else(String::new, |id| editor.label(id))
 }
 
 /// A tile of what `target` holds that opens the picker on it, or on `opens`
@@ -107,12 +116,13 @@ pub(in crate::editor) fn PickTile(
                 .then(|| chosen(editor, piece).or_else(|| fallback(editor, piece)))
                 .flatten()
         });
-        let label = hash.and_then(|hash| editor.labels.with(|labels| labels.get(&hash).cloned()));
+        let label = hash.and_then(|id| editor.labels.with(|labels| labels.get(&id).cloned()));
         let name = match hash {
             Some(_) if default_look => "Default ornament".to_owned(),
-            Some(hash) => editor.label(hash),
+            Some(id) => editor.label(id),
             None => format!("Add {}", target.kind.label().to_lowercase()),
         };
+        let game = hash.map_or(Game::Destiny2, |id| id.game);
         let icon = label
             .as_ref()
             .and_then(|label| label.icon.as_deref().map(icon_url));
@@ -133,19 +143,19 @@ pub(in crate::editor) fn PickTile(
         let sourced = held
             .into_iter()
             .chain(under)
-            .find(|hash| owned.lacks(*hash))
+            .find(|id| owned.lacks(*id))
             .or(hash);
         let note = sourced
-            .and_then(|hash| {
+            .and_then(|id| {
                 editor
                     .labels
-                    .with(|labels| labels.get(&hash).and_then(|label| label.source.clone()))
+                    .with(|labels| labels.get(&id).and_then(|label| label.source.clone()))
             })
             .map(|source| format!("Source: {source}"));
         let palette = hash
-            .map(|hash| {
+            .map(|id| {
                 editor.labels.with(|labels| {
-                    palette_groups(labels.get(&hash).and_then(|label| label.palette.as_ref()))
+                    palette_groups(labels.get(&id).and_then(|label| label.palette.as_ref()))
                 })
             })
             .unwrap_or_default();
@@ -160,7 +170,8 @@ pub(in crate::editor) fn PickTile(
                 selected
                 missing
                 note
-                kind=Some(kind_line(target, exotic))
+                kind=Some(kind_line(target, exotic, game))
+                badge=game_badge(game)
                 placeholder=hash.is_none().then_some(Placeholder::Pick)
                 on_press=Callback::new(move |()| editor.picker.set(Some(opens)))
             />
@@ -168,18 +179,23 @@ pub(in crate::editor) fn PickTile(
     }
 }
 
-/// What an item of `target` is, as its card says under its name: "Exotic
-/// helmet", "Gauntlets ornament", "Shader".
-pub(super) fn kind_line(target: PickerTarget, exotic: bool) -> String {
+/// What an item of `target` and `game` is, as its card says under its name:
+/// "Exotic helmet", "Gauntlets ornament", "Shader", "Destiny 1 shader".
+pub(super) fn kind_line(target: PickerTarget, exotic: bool, game: Game) -> String {
     let place = target.slot.map_or("Weapon", Slot::label);
     let what = match target.kind {
         Kind::Shader => Kind::Shader.label().to_owned(),
         Kind::Ornament => format!("{place} ornament"),
         Kind::Armor | Kind::Weapon => place.to_owned(),
     };
-    if exotic {
+    let what = if exotic {
         format!("Exotic {}", what.to_lowercase())
     } else {
         what
+    };
+    if game == Game::Destiny2 {
+        what
+    } else {
+        format!("{} {}", game.label(), what.to_lowercase())
     }
 }

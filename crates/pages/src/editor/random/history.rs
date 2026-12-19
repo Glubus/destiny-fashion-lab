@@ -91,7 +91,11 @@ fn save(list: &[Rolled]) {
 /// each with its shader, named from the labels the editor holds.
 #[cfg(feature = "hydrate")]
 fn look_of(editor: Editor) -> Vec<Piece> {
-    use dfl_types::{gallery::Swatch, outfit::Slot};
+    use dfl_types::{
+        gallery::Swatch,
+        game::{Game, ItemId},
+        outfit::Slot,
+    };
 
     let payload = editor.payload();
     editor.labels.with_untracked(|labels| {
@@ -99,21 +103,24 @@ fn look_of(editor: Editor) -> Vec<Piece> {
             .into_iter()
             .filter_map(|slot| {
                 let pick = payload.slots.get(&slot)?;
+                let id = |hash| ItemId::new(pick.game, hash);
+                // A Destiny 1 hash is no Destiny 2 item to own.
+                let ownable = |hash| (pick.game == Game::Destiny2).then_some(hash);
                 let shown = pick.ornament.unwrap_or(pick.item);
-                let label = labels.get(&shown);
+                let label = labels.get(&id(shown));
                 Some(Piece {
                     slot: Some(slot.as_str().to_owned()),
                     name: label.map(|label| label.name.clone()).unwrap_or_default(),
                     icon: label.and_then(|label| label.icon.clone()),
                     shader: pick.shader.map(|hash| {
-                        let label = labels.get(&hash);
+                        let label = labels.get(&id(hash));
                         Swatch {
                             name: label.map(|label| label.name.clone()).unwrap_or_default(),
                             icon: label.and_then(|label| label.icon.clone()),
-                            hash: Some(hash),
+                            hash: ownable(hash),
                         }
                     }),
-                    hash: Some(shown),
+                    hash: ownable(shown),
                     gone: false,
                 })
             })

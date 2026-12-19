@@ -2,6 +2,7 @@ use crate::stage::browser::assets::cdn::cdn_base;
 use crate::stage::browser::assets::items::Want;
 use crate::stage::browser::scene::view::ViewSlide;
 use crate::stage::{Markers, StageStatus, touch::Pointers};
+use dfl_types::game::ItemId;
 use dfl_types::outfit::{Body, Label};
 use dfl_types::{motion::Animation, pose::JointId};
 use leptos::prelude::*;
@@ -121,12 +122,12 @@ type PendingLoad = futures_util::future::Shared<
 
 thread_local! {
     pub(in crate::stage::browser) static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
-    /// Decoded items and their names, by hash and body; survives canvas
-    /// remounts, and gives each new page's editor its labels.
-    pub(in crate::stage::browser) static CACHE: RefCell<HashMap<(u32, Body), Cached>> = RefCell::new(HashMap::new());
+    /// Decoded items and their names, by game, hash and body; survives
+    /// canvas remounts, and gives each new page's editor its labels.
+    pub(in crate::stage::browser) static CACHE: RefCell<HashMap<(ItemId, Body), Cached>> = RefCell::new(HashMap::new());
     /// Item loads under way: slots asking for the same item (a shader
     /// on several pieces) share one request, download and decode.
-    pub(in crate::stage::browser) static PENDING: RefCell<HashMap<(u32, Body), PendingLoad>> = RefCell::new(HashMap::new());
+    pub(in crate::stage::browser) static PENDING: RefCell<HashMap<(ItemId, Body), PendingLoad>> = RefCell::new(HashMap::new());
     pub(in crate::stage::browser) static CDN_CLIENT: Cdn = Cdn::server(&cdn_base());
     /// Once the skeleton is in; survives canvas remounts.
     pub(in crate::stage::browser) static RIGGING: RefCell<Option<Rigging>> = const { RefCell::new(None) };

@@ -3,6 +3,7 @@ use super::store;
 use super::worker::work;
 use crate::stage::browser::evict;
 use crate::thumbnails::{cache::cache_key, queue::Queue};
+use dfl_types::game::ItemId;
 use dfl_types::outfit::{Body, Payload};
 use glubus_ui::Portrait;
 use leptos::{prelude::*, task::spawn_local};
@@ -41,7 +42,7 @@ pub(super) struct Session {
     /// Emote clips downloaded this visit, by animation id.
     pub(super) clips: HashMap<&'static str, Rc<Clip>>,
     /// Items the renders put in the stage's cache, oldest first.
-    pub(super) kept: VecDeque<(u32, Body)>,
+    pub(super) kept: VecDeque<(ItemId, Body)>,
 }
 
 impl Session {
@@ -137,8 +138,8 @@ pub fn stop() {
     for url in old.done.values() {
         revoke(url);
     }
-    for (hash, body) in old.kept {
-        evict(hash, body);
+    for (id, body) in old.kept {
+        evict(id, body);
     }
     if let Some(renderer) = old.renderer {
         renderer.release();

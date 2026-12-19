@@ -2,7 +2,7 @@
 
 use super::{Stepping, step};
 use crate::editor::picker::tile::{chosen, wear};
-use dfl_types::{catalog::CatalogPage, outfit::Label, query::catalog::CatalogQuery};
+use dfl_types::{catalog::CatalogPage, game::ItemId, outfit::Label, query::catalog::CatalogQuery};
 use leptos::{
     ev,
     prelude::*,
@@ -11,22 +11,22 @@ use leptos::{
 use state::outfit::{Editor, PickerTarget};
 
 /// Where an arrow step lands: its place among the entries of the whole find,
-/// the page and the place the grid shows it on, and its hash and name when
+/// the page and the place the grid shows it on, and its id and name when
 /// that page is already read.
 struct Landing {
     at: Option<usize>,
     to: usize,
     page: u64,
     place: usize,
-    entry: Option<(u32, Label)>,
+    entry: Option<(ItemId, Label)>,
 }
 
-/// The hash and name of entry `place` of a page.
-fn entry_at(found: &CatalogPage, place: usize) -> Option<(u32, Label)> {
+/// The id and name of entry `place` of a page.
+fn entry_at(found: &CatalogPage, place: usize) -> Option<(ItemId, Label)> {
     found
         .items
         .get(place)
-        .map(|entry| (entry.hash, entry.label()))
+        .map(|entry| (ItemId::new(entry.game, entry.hash), entry.label()))
 }
 
 /// Which way an arrow key steps: `None` for any other key, a held modifier,
@@ -96,7 +96,7 @@ fn reveal_chosen() {
 /// the page `shown` of the find.
 fn land(
     results: LocalResource<Result<CatalogPage, String>>,
-    chosen: Option<u32>,
+    chosen: Option<ItemId>,
     shown: u64,
     forward: bool,
 ) -> Option<Landing> {
@@ -109,8 +109,11 @@ fn land(
                 return None;
             }
             let total = usize::try_from(found.total_items).ok()?;
-            let at = chosen.and_then(|hash| {
-                let place = found.items.iter().position(|entry| entry.hash == hash)?;
+            let at = chosen.and_then(|id| {
+                let place = found
+                    .items
+                    .iter()
+                    .position(|entry| ItemId::new(entry.game, entry.hash) == id)?;
                 usize::try_from(found.page.saturating_sub(1))
                     .ok()?
                     .checked_mul(size)?
@@ -137,7 +140,7 @@ fn arrived(
     results: LocalResource<Result<CatalogPage, String>>,
     on: u64,
     place: usize,
-) -> Option<Option<(u32, Label)>> {
+) -> Option<Option<(ItemId, Label)>> {
     results
         .map(|found| match found {
             Ok(found) if found.page == on => Some(entry_at(found, place)),
@@ -181,8 +184,8 @@ pub(in crate::editor::picker) fn listen(
             // The end of the list: the choice stays where it is.
             return;
         }
-        if let Some((hash, label)) = entry {
-            wear(editor, target, hash, &label);
+        if let Some((id, label)) = entry {
+            wear(editor, target, id, &label);
             reveal_chosen();
             return;
         }
@@ -198,8 +201,8 @@ pub(in crate::editor::picker) fn listen(
             return;
         };
         stepping.set(None);
-        if let Some((hash, label)) = entry {
-            wear(editor, target.get_untracked(), hash, &label);
+        if let Some((id, label)) = entry {
+            wear(editor, target.get_untracked(), id, &label);
             reveal_chosen();
         }
     });

@@ -6,6 +6,18 @@ use glubus_ui::{Change, UpdateRelease};
 /// change is a plain sentence about what a player sees.
 pub const RELEASES: &[UpdateRelease] = &[
     UpdateRelease {
+        version: "0.6.0",
+        date: "2026-12-19",
+        changes: &[
+            Change::new(
+                "Destiny 1 armor: switch the armor picker from D2 to D1 to dress any slot in a Destiny 1 piece, marked D1, beside Destiny 2 pieces. It wears Destiny 1 shaders only and takes no ornament.",
+            ),
+            Change::new(
+                "Share links, saved outfits and the 3D model export keep the Destiny 1 pieces. Export to DIM and Set on one of your loadouts leave them out, as DIM and the game know Destiny 2 gear only.",
+            ),
+        ],
+    },
+    UpdateRelease {
         version: "0.5.0",
         date: "2026-12-19",
         changes: &[

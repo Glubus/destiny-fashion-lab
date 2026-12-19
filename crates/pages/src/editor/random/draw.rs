@@ -167,6 +167,7 @@ mod tests {
 
     fn entry(hash: u32, colors: &[ShaderColor], animated: bool) -> CatalogEntry {
         CatalogEntry {
+            game: dfl_types::game::Game::Destiny2,
             hash,
             name: hash.to_string(),
             icon: None,

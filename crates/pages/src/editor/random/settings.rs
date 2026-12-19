@@ -278,6 +278,7 @@ pub(super) fn test_shader(hash: u32, colors: &[ShaderColor]) -> Chosen {
     Chosen {
         hash,
         label: Label {
+            game: dfl_types::game::Game::Destiny2,
             name: hash.to_string(),
             icon: None,
             exotic: false,

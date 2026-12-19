@@ -218,6 +218,16 @@ pub fn WearInGame(
         menu.set(menu_entries(fitting.get(), &known, go));
     });
 
+    // The game takes Destiny 2 gear alone: the run says what stays out.
+    let leaves_out = move || {
+        editor.wears_destiny1().then(|| {
+            view! {
+                <PageNote kind=NoteKind::Small>
+                    "The Destiny 1 pieces stay out: the game takes Destiny 2 gear only."
+                </PageNote>
+            }
+        })
+    };
     let panel = move || match step.get() {
         Step::Choose => {
             let list = fitting.get();
@@ -256,6 +266,7 @@ pub fn WearInGame(
                         "Put the looks and shaders of this outfit in your in-game loadout " {note_label} " of " {title}
                         "? Bungie equips that loadout first, the outfit goes on its gear, then the loadout is saved again under the same name and icon. The armor itself does not change: a legendary piece of the outfit goes on as its transmog, an exotic one has to be equipped. The character has to be in orbit or a social space."
                     </PageNote>
+                    {leaves_out}
                     <ActionButton kind=ActionKind::Primary on_press=into(index)>
                         "Save into " {label}
                     </ActionButton>
@@ -274,6 +285,7 @@ pub fn WearInGame(
             let items = (run.status != Some(Status::NeedsMoveEquipScope)).then(|| run.items());
             view! {
                 <PageNote kind=NoteKind::Small>{headline}</PageNote>
+                {leaves_out}
                 {items.map(|items| view! { <StatusList items/> })}
                 {over.then(|| view! { <ActionButton on_press=done>"Done"</ActionButton> })}
             }

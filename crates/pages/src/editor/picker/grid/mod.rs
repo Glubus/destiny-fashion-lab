@@ -4,8 +4,9 @@ pub(super) mod arrows;
 
 use self::arrows::Stepping;
 use super::tile::palette::palette_groups;
-use super::tile::{fallback, kind_line, wear};
+use super::tile::{fallback, game_badge, kind_line, wear};
 use dfl_types::catalog::CatalogPage;
+use dfl_types::game::ItemId;
 use dfl_types::outfit::{Kind, Slot};
 use glubus_ui::{ItemResults, ItemTile, Placeholder};
 use leptos::prelude::*;
@@ -23,16 +24,16 @@ pub(super) fn PickerResults(
     editor: Editor,
     target: Memo<PickerTarget>,
     place: Option<Slot>,
-    current: Memo<Option<u32>>,
-    flashed: RwSignal<Option<u32>>,
+    current: Memo<Option<ItemId>>,
+    flashed: RwSignal<Option<ItemId>>,
     stepping: Stepping,
     page: RwSignal<u64>,
     found: CatalogPage,
 ) -> impl IntoView {
     let owned: Owned = expect_context();
-    let pick = move |hash: Option<u32>| {
+    let pick = move |id: Option<ItemId>| {
         Callback::new(move |()| {
-            editor.choose(target.get_untracked(), hash);
+            editor.choose(target.get_untracked(), id);
             stepping.set(None);
         })
     };
@@ -60,12 +61,13 @@ pub(super) fn PickerResults(
         .items
         .into_iter()
         .map(|entry| {
-            let hash = entry.hash;
+            let id = ItemId::new(entry.game, entry.hash);
             let label = entry.label();
             let icon = entry.icon.as_deref().map(icon_url);
             let exotic = entry.exotic;
             let animated = entry.animated;
-            let kind = kind_line(target.get_untracked(), exotic);
+            let kind = kind_line(target.get_untracked(), exotic, entry.game);
+            let badge = game_badge(entry.game);
             let note = entry
                 .source
                 .as_ref()
@@ -73,7 +75,7 @@ pub(super) fn PickerResults(
             let name = entry.name;
             let palette = palette_groups(entry.palette.as_ref());
             let select = Callback::new(move |()| {
-                wear(editor, target.get_untracked(), hash, &label);
+                wear(editor, target.get_untracked(), id, &label);
                 stepping.set(None);
             });
             view! {
@@ -83,12 +85,13 @@ pub(super) fn PickerResults(
                     icon
                     exotic
                     animated
-                    missing=Signal::derive(move || owned.lacks(hash))
+                    missing=Signal::derive(move || owned.lacks(id))
                     note
                     kind=Some(kind)
+                    badge
                     palette
-                    flash=Signal::derive(move || flashed.get() == Some(hash))
-                    selected=Signal::derive(move || current.get() == Some(hash))
+                    flash=Signal::derive(move || flashed.get() == Some(id))
+                    selected=Signal::derive(move || current.get() == Some(id))
                     on_press=select
                 />
             }
