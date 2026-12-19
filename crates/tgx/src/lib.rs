@@ -1,4 +1,5 @@
 //! Reads Destiny 2 TGXM containers and decodes the render geometry they hold.
+//! Destiny 1 armor, in the same formats, is read too when asked ([`Game`]).
 //!
 //! Port of the parsing half of [tgxm-loader](https://github.com/SolUnshadowed/tgxm-loader)
 //! (GPL-3.0). No I/O and no rendering: callers download the files and hand
@@ -18,6 +19,7 @@
 mod axes;
 mod container;
 mod error;
+mod game;
 mod gear;
 mod geometry;
 mod io;
@@ -27,6 +29,7 @@ mod rig;
 pub use self::{
     container::{Container, File},
     error::Error,
+    game::Game,
     gear::{
         Arrangement, ArtContentSet, Body, Content, CoopTable, Files, Gear, GearAsset, GearSet,
         HOOD_TOP, IndexSet, PartKey, Pattern, Region, removes_hood,
@@ -38,8 +41,8 @@ pub use self::{
         TexturePlacement, TexturePlate, Vertices, decode_geometry,
     },
     material::dye::{
-        ARMOR_CHANNELS, Dye, DyeAnimations, DyeLayer, DyeProgram, DyeSource, DyeTextures, Layer,
-        MaterialProperties, TextureRef, resolve_dyes,
+        ARMOR_CHANNELS, Destiny1MaterialProperties, Dye, DyeAnimations, DyeLayer, DyeProgram,
+        DyeSource, DyeTextures, Layer, MaterialProperties, TextureRef, resolve_dyes,
     },
     material::effect::{
         DYE_CONSTANTS, Effect, EffectStage, EffectTable, EffectTexture, dye_constants,

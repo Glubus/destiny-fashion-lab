@@ -1,16 +1,43 @@
 //! Downloads item files from Bungie's CDN.
 
 use futures_util::future::{try_join, try_join_all};
-use tgx::{Body, Files};
+use tgx::{Body, Files, Game};
 
 #[cfg(target_arch = "wasm32")]
 use super::parse::{Parsed, encoded_files};
 use super::{CatalogItem, LoadedItem};
 use crate::Error;
 
-const GEAR_PATH: &str = "/common/destiny2_content/geometry/gear/";
-const GEOMETRY_PATH: &str = "/common/destiny2_content/geometry/platform/mobile/geometry/";
-const TEXTURE_PATH: &str = "/common/destiny2_content/geometry/platform/mobile/textures/";
+/// The CDN folders of an item's files.
+#[derive(Debug, Clone, Copy)]
+struct Folders {
+    gear: &'static str,
+    geometry: &'static str,
+    textures: &'static str,
+}
+
+impl Folders {
+    const DESTINY2: Self = Self {
+        gear: "/common/destiny2_content/geometry/gear/",
+        geometry: "/common/destiny2_content/geometry/platform/mobile/geometry/",
+        textures: "/common/destiny2_content/geometry/platform/mobile/textures/",
+    };
+    /// Not in the server's copy of the CDN: Destiny 1 items load from
+    /// Bungie's (`Cdn::new`).
+    const DESTINY1: Self = Self {
+        gear: "/common/destiny_content/geometry/gear/",
+        geometry: "/common/destiny_content/geometry/platform/mobile/geometry/",
+        textures: "/common/destiny_content/geometry/platform/mobile/textures/",
+    };
+
+    const fn of(item: &CatalogItem) -> Self {
+        match item.game {
+            Game::Destiny2 => Self::DESTINY2,
+            Game::Destiny1 => Self::DESTINY1,
+        }
+    }
+}
+
 /// The guardian skeleton lives on the Destiny 1 side of the CDN.
 const ANIMATION_PATH: &str = "/common/destiny_content/animations/";
 const SKELETON_FILE: &str = "destiny_player_skeleton.js";
@@ -31,19 +58,28 @@ fn bundle_groups(
     files: &Files<'_>,
     gear_file: &str,
 ) -> (Vec<String>, Vec<String>) {
+    let folders = Folders::of(item);
     let mut dyes = item.asset.dye_textures();
     dyes.sort_unstable();
-    let own = std::iter::once(bundle_path(GEAR_PATH, gear_file))
-        .chain(files.geometry.iter().map(|f| bundle_path(GEOMETRY_PATH, f)))
+    let own = std::iter::once(bundle_path(folders.gear, gear_file))
+        .chain(
+            files
+                .geometry
+                .iter()
+                .map(|f| bundle_path(folders.geometry, f)),
+        )
         .chain(
             files
                 .textures
                 .iter()
                 .filter(|f| dyes.binary_search(f).is_err())
-                .map(|f| bundle_path(TEXTURE_PATH, f)),
+                .map(|f| bundle_path(folders.textures, f)),
         )
         .collect();
-    let dyes = dyes.iter().map(|f| bundle_path(TEXTURE_PATH, f)).collect();
+    let dyes = dyes
+        .iter()
+        .map(|f| bundle_path(folders.textures, f))
+        .collect();
     (own, dyes)
 }
 
@@ -219,9 +255,20 @@ impl Cdn {
             }
             return Ok(prefetch);
         }
-        let own: Vec<String> = std::iter::once(bundle_path(GEAR_PATH, gear_file))
-            .chain(files.geometry.iter().map(|f| bundle_path(GEOMETRY_PATH, f)))
-            .chain(files.textures.iter().map(|f| bundle_path(TEXTURE_PATH, f)))
+        let folders = Folders::of(item);
+        let own: Vec<String> = std::iter::once(bundle_path(folders.gear, gear_file))
+            .chain(
+                files
+                    .geometry
+                    .iter()
+                    .map(|f| bundle_path(folders.geometry, f)),
+            )
+            .chain(
+                files
+                    .textures
+                    .iter()
+                    .map(|f| bundle_path(folders.textures, f)),
+            )
             .collect();
         for path in own {
             prefetch.files += 1;
@@ -292,17 +339,18 @@ impl Cdn {
             let geometry = own.by_ref().take(files.geometry.len()).collect();
             (gear, geometry, own.chain(dyes).collect())
         } else {
+            let folders = Folders::of(item);
             let containers = try_join(
-                try_join_all(files.geometry.iter().map(|f| self.get(GEOMETRY_PATH, f))),
-                try_join_all(files.textures.iter().map(|f| self.get(TEXTURE_PATH, f))),
+                try_join_all(files.geometry.iter().map(|f| self.get(folders.geometry, f))),
+                try_join_all(files.textures.iter().map(|f| self.get(folders.textures, f))),
             );
             let (gear, (geometry, textures)) =
-                try_join(self.get(GEAR_PATH, gear_file), containers).await?;
+                try_join(self.get(folders.gear, gear_file), containers).await?;
             (gear, geometry, textures)
         };
         #[cfg(target_arch = "wasm32")]
         {
-            let parsed = Parsed::new(body, &gear, &geometry)?;
+            let parsed = Parsed::new(body, item.game, &gear, &geometry)?;
             let used = parsed.used_textures();
             let encoded = encoded_files(&textures, &parsed.kept_textures(&used))?;
             let images = crate::web::decoder::decode_images(&textures, &used).await?;

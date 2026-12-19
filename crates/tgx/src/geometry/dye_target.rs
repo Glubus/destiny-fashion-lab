@@ -32,6 +32,13 @@ impl DyeTarget {
             investment_decal,
         }
     }
+
+    /// The per-vertex dye slot ([`crate::Vertices::dye_slots`]) naming this
+    /// target's dye layer: primary and secondary of each slot in turn, the
+    /// investment decal slot past the armor channels (6 and 7).
+    pub(crate) const fn vertex_slot(self) -> u8 {
+        self.slot * 2 + if self.primary { 0 } else { 1 }
+    }
 }
 
 #[cfg(test)]
@@ -44,5 +51,13 @@ mod tests {
         assert_eq!((target(3).slot, target(3).primary), (1, false));
         assert!(target(6).investment_decal && target(6).primary);
         assert_eq!(target(42), target(0));
+    }
+
+    #[test]
+    fn vertex_slots_follow_the_change_color_index() {
+        let slots: Vec<u8> = (0..8)
+            .map(|index| DyeTarget::from_change_color_index(index).vertex_slot())
+            .collect();
+        assert_eq!(slots, [0, 1, 2, 3, 4, 5, 6, 7]);
     }
 }

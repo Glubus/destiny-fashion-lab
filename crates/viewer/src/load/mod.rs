@@ -9,7 +9,7 @@ mod parse;
 use std::collections::{BTreeMap, HashMap};
 
 use serde::Deserialize;
-use tgx::{Body, Gear, GearAsset, Mesh};
+use tgx::{Body, Game, Gear, GearAsset, Mesh};
 
 use crate::Error;
 use parse::{Parsed, decode_images, encoded_files};
@@ -30,6 +30,9 @@ pub struct CatalogItem {
     /// Dye investment hash → armor dye channel.
     #[serde(default)]
     pub dye_slots: BTreeMap<u32, u8>,
+    /// The game of the item's files; Destiny 2 unless the entry says so.
+    #[serde(default)]
+    pub game: Game,
 }
 
 /// One geometry container of an item, decoded.
@@ -76,7 +79,7 @@ impl LoadedItem {
         geometry: &[Vec<u8>],
         textures: &[Vec<u8>],
     ) -> Result<Self, Error> {
-        let parsed = Parsed::new(body, gear, geometry)?;
+        let parsed = Parsed::new(body, item.game, gear, geometry)?;
         let used = parsed.used_textures();
         let images = decode_images(textures, &used)?;
         let encoded = encoded_files(textures, &parsed.kept_textures(&used))?;

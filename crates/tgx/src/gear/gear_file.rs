@@ -4,7 +4,7 @@
 use serde::Deserialize;
 
 use super::{Arrangement, ArtContentSet, Body, Pattern};
-use crate::Dye;
+use crate::{Dye, Game, material::dye::Destiny1Dye};
 
 /// A gear file (`<gear>.js`): the item's art arrangements and dyes.
 #[derive(Debug, Clone, Deserialize)]
@@ -25,7 +25,47 @@ pub struct Gear {
     pub locked_dyes: Vec<Dye>,
 }
 
+/// A Destiny 1 gear file: a [`Gear`] whose dyes have the D1 properties.
+#[derive(Debug, Deserialize)]
+struct Destiny1Gear {
+    art_content: Option<Arrangement>,
+    #[serde(default)]
+    art_content_sets: Vec<ArtContentSet>,
+    #[serde(default)]
+    default_dyes: Vec<Destiny1Dye>,
+    #[serde(default)]
+    custom_dyes: Vec<Destiny1Dye>,
+    #[serde(default)]
+    locked_dyes: Vec<Destiny1Dye>,
+}
+
+impl From<Destiny1Gear> for Gear {
+    fn from(d1: Destiny1Gear) -> Self {
+        let dyes = |dyes: Vec<Destiny1Dye>| dyes.into_iter().map(Dye::from).collect();
+        Self {
+            art_content: d1.art_content,
+            art_content_sets: d1.art_content_sets,
+            default_dyes: dyes(d1.default_dyes),
+            custom_dyes: dyes(d1.custom_dyes),
+            locked_dyes: dyes(d1.locked_dyes),
+        }
+    }
+}
+
 impl Gear {
+    /// Reads the gear file of an item of `game`. Destiny 1 dyes are
+    /// converted to the D2 properties (see
+    /// [`crate::Destiny1MaterialProperties`]).
+    ///
+    /// # Errors
+    /// Invalid JSON, or a gear file of another shape.
+    pub fn from_json(bytes: &[u8], game: Game) -> Result<Self, serde_json::Error> {
+        match game {
+            Game::Destiny2 => serde_json::from_slice(bytes),
+            Game::Destiny1 => serde_json::from_slice::<Destiny1Gear>(bytes).map(Self::from),
+        }
+    }
+
     /// Geometry hashes (TGXM identifiers) to draw for `body`. With several
     /// art content sets, the one for `class_hash` wins; with one, it is used
     /// whatever its class.

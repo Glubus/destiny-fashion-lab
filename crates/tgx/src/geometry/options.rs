@@ -1,6 +1,7 @@
 //! What [`crate::decode_geometry`] keeps (port of `TGXLoaderConfig`).
 
 use super::Lod;
+use crate::Game;
 
 /// Render stages drawn by default: gbuffer, decals, investment decals,
 /// additive decals, transparents.
@@ -13,6 +14,9 @@ pub struct DecodeOptions {
     pub lod: Lod,
     /// Parts drawn in none of these stages are dropped.
     pub render_stages: Vec<u8>,
+    /// The game of the container, which changes how parts are kept and
+    /// dyed.
+    pub game: Game,
 }
 
 impl Default for DecodeOptions {
@@ -20,6 +24,7 @@ impl Default for DecodeOptions {
         Self {
             lod: Lod::L0,
             render_stages: DEFAULT_RENDER_STAGES.to_vec(),
+            game: Game::Destiny2,
         }
     }
 }

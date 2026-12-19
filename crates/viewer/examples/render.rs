@@ -17,15 +17,25 @@
 //! the rest axes; repeat it to build a pose.
 //!
 //! `--glb <file>` also writes the armor as a glTF binary, in the pose given.
+//!
+//! `--items <dir>` reads each item from `<dir>/<hash>.json` (a catalog entry:
+//! `hash`, `asset`, `dye_slots`, and `"game": "destiny1"` for Destiny 1
+//! items) instead of the server, and downloads from bungie.net directly;
+//! `--cache <dir>` keeps those downloads on disk. No server is needed then,
+//! and Destiny 1 items render only this way.
+
+use std::path::{Path, PathBuf};
 
 use three_d::{SurfaceSettings, Window};
 use viewer::{
-    Body, CatalogItem, Cdn, CoopTable, DyeAnimations, EffectTable, Image, Joint, LoadedItem, Pose,
-    Rig, Scene,
+    Body, CatalogItem, Cdn, CoopTable, DownloadStore, DyeAnimations, EffectTable, Image, Joint,
+    LoadedItem, Pose, Rig, Scene,
 };
 
 const API: &str = "http://127.0.0.1:5150/api/items/";
 const CDN: &str = "http://127.0.0.1:5150/cdn";
+/// Origin of `--items` downloads.
+const BUNGIE: &str = "https://www.bungie.net";
 const SIZE: u32 = 768;
 
 struct Args {
@@ -51,6 +61,10 @@ struct Args {
     times: Vec<f32>,
     /// Where to write the glTF binary of the armor.
     glb: Option<String>,
+    /// Folder of the item files, instead of the server.
+    items_dir: Option<PathBuf>,
+    /// Folder keeping bungie.net downloads of `--items` renders.
+    cache: Option<PathBuf>,
 }
 
 fn args() -> Args {
@@ -76,6 +90,8 @@ fn args() -> Args {
         clip: None,
         times: vec![0.0],
         glb: None,
+        items_dir: None,
+        cache: None,
     };
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -85,6 +101,8 @@ fn args() -> Args {
             "--coop" => parsed.coop = args.next(),
             "--effects" => parsed.effects = args.next(),
             "--glb" => parsed.glb = args.next(),
+            "--items" => parsed.items_dir = args.next().map(PathBuf::from),
+            "--cache" => parsed.cache = args.next().map(PathBuf::from),
             "--size" => {
                 let spec = args.next().expect("--size <width>x<height>");
                 let (width, height) = spec.split_once('x').expect("--size <width>x<height>");
@@ -137,15 +155,59 @@ fn args() -> Args {
     parsed
 }
 
-async fn load(cdn: &Cdn, hash: &str, body: Body) -> LoadedItem {
-    let response = reqwest::get(format!("{API}{hash}"))
-        .await
-        .and_then(reqwest::Response::error_for_status)
-        .expect("item from the API")
-        .bytes()
-        .await
-        .expect("item body");
-    let item: CatalogItem = serde_json::from_slice(&response).expect("item JSON");
+/// Downloads kept as one file per URL in a folder.
+#[derive(Debug)]
+struct DiskStore(PathBuf);
+
+impl DiskStore {
+    fn path(&self, url: &str) -> PathBuf {
+        let name: String = url
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '.' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        self.0.join(name)
+    }
+}
+
+impl DownloadStore for DiskStore {
+    fn read(&self, url: &str) -> Option<Vec<u8>> {
+        std::fs::read(self.path(url)).ok()
+    }
+
+    fn write(&self, url: &str, bytes: &[u8]) {
+        let path = self.path(url);
+        let partial = path.with_extension("partial");
+        std::fs::create_dir_all(&self.0).expect("cache folder");
+        std::fs::write(&partial, bytes).expect("cached download");
+        std::fs::rename(&partial, &path).expect("cached download");
+    }
+}
+
+/// The catalog entry of `hash`: from `items_dir` when given, else from the
+/// server's API.
+async fn catalog_item(items_dir: Option<&Path>, hash: &str) -> CatalogItem {
+    let bytes = match items_dir {
+        Some(dir) => std::fs::read(dir.join(format!("{hash}.json"))).expect("item file"),
+        None => reqwest::get(format!("{API}{hash}"))
+            .await
+            .and_then(reqwest::Response::error_for_status)
+            .expect("item from the API")
+            .bytes()
+            .await
+            .expect("item body")
+            .into(),
+    };
+    serde_json::from_slice(&bytes).expect("item JSON")
+}
+
+async fn load(cdn: &Cdn, items_dir: Option<&Path>, hash: &str, body: Body) -> LoadedItem {
+    let item = catalog_item(items_dir, hash).await;
     cdn.load(&item, body).await.expect("item files")
 }
 
@@ -153,26 +215,33 @@ fn main() {
     let args = args();
     let runtime = tokio::runtime::Runtime::new().expect("runtime");
     let (items, shader, weapon, rig, clip) = runtime.block_on(async {
-        let cdn = Cdn::server(CDN);
+        let items_dir = args.items_dir.as_deref();
+        let cdn = match (items_dir, &args.cache) {
+            (None, _) => Cdn::server(CDN),
+            (Some(_), None) => Cdn::new(BUNGIE),
+            (Some(_), Some(cache)) => {
+                Cdn::new(BUNGIE).with_store(std::sync::Arc::new(DiskStore(cache.clone())))
+            }
+        };
         let mut items = Vec::new();
         for spec in &args.items {
             let (hash, own_shader) = match spec.split_once('@') {
                 Some((hash, shader)) => (hash, Some(shader)),
                 None => (spec.as_str(), None),
             };
-            let item = load(&cdn, hash, args.body).await;
+            let item = load(&cdn, items_dir, hash, args.body).await;
             let own_shader = match own_shader {
-                Some(shader) => Some(load(&cdn, shader, args.body).await),
+                Some(shader) => Some(load(&cdn, items_dir, shader, args.body).await),
                 None => None,
             };
             items.push((item, own_shader));
         }
         let shader = match &args.shader {
-            Some(hash) => Some(load(&cdn, hash, args.body).await),
+            Some(hash) => Some(load(&cdn, items_dir, hash, args.body).await),
             None => None,
         };
         let weapon = match &args.weapon {
-            Some(hash) => Some(load(&cdn, hash, args.body).await),
+            Some(hash) => Some(load(&cdn, items_dir, hash, args.body).await),
             None => None,
         };
         // A weapon needs the skeleton's hand, even in the rest pose.

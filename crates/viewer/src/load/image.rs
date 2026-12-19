@@ -2,12 +2,15 @@
 
 use std::collections::HashMap;
 
-use tgx::{Plate, TexturePlate};
+use tgx::{Game, Plate, TexturePlate};
 
 use crate::Error;
 
 /// Dye slot plates are stored at a quarter of their declared size.
 const DYESLOT_PLATE_DIVIDER: u32 = 4;
+/// Blue of a remapped Destiny 1 gearstack: opaque, below the glow threshold
+/// of the gear materials (40 / 255).
+const D1_GEARSTACK_BLUE: u8 = 32;
 
 /// An RGBA8 image.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,19 +66,39 @@ pub struct Plates {
 }
 
 impl Plates {
-    pub(super) fn compose(plate_set: &TexturePlate, images: &HashMap<String, Image>) -> Self {
+    /// The plates of `plate_set`, a set of an item of `game`.
+    pub(super) fn compose(
+        plate_set: &TexturePlate,
+        images: &HashMap<String, Image>,
+        game: Game,
+    ) -> Self {
         let plate = |kind: &str, divider: u32| {
             plate_set
                 .plate_set
                 .get(kind)
                 .map(|plate| compose_plate(plate, divider, images))
         };
+        let mut gearstack = plate("gearstack", 1);
+        if game == Game::Destiny1 {
+            gearstack.iter_mut().for_each(remap_destiny1_gearstack);
+        }
         Self {
             diffuse: plate("diffuse", 1),
             normal: plate("normal", 1),
-            gearstack: plate("gearstack", 1),
+            gearstack,
             dyeslot: plate("dyeslot", DYESLOT_PLATE_DIVIDER),
         }
+    }
+}
+
+/// Gives a Destiny 1 gearstack (red: dye mask, green: smoothness, blue:
+/// opacity, no alpha) the channels of a D2 one: no occlusion in red, the
+/// smoothness kept, no glow in blue, and the dye mask in alpha (where D2
+/// keeps its dye mask, unworn above 48).
+fn remap_destiny1_gearstack(image: &mut Image) {
+    for pixel in image.rgba.as_chunks_mut::<4>().0 {
+        let [dye_mask, smoothness, ..] = *pixel;
+        *pixel = [u8::MAX, smoothness, D1_GEARSTACK_BLUE, dye_mask];
     }
 }
 
@@ -130,12 +153,44 @@ mod tests {
         }))
         .expect("plate set");
         let images = HashMap::from([("a".to_owned(), solid(2, 2, 5))]);
-        let plates = Plates::compose(&plate, &images);
+        let plates = Plates::compose(&plate, &images, Game::Destiny2);
         let diffuse = plates.diffuse.expect("diffuse plate");
         assert_eq!((diffuse.width, diffuse.height), (8, 8));
         assert_eq!(diffuse.rgba[4 * 4], 5);
         let dyeslot = plates.dyeslot.expect("dyeslot plate");
         assert_eq!((dyeslot.width, dyeslot.height), (2, 2));
         assert!(plates.normal.is_none());
+    }
+
+    #[test]
+    fn destiny1_gearstacks_move_the_dye_mask_to_alpha() {
+        let plate: TexturePlate = serde_json::from_value(serde_json::json!({
+            "plate_set": {
+                "gearstack": { "plate_index": 2, "plate_size": [2, 1], "texture_placements": [
+                    { "texture_tag_name": "g", "position_x": 0, "position_y": 0, "texture_size_x": 2, "texture_size_y": 1 },
+                ]},
+            },
+        }))
+        .expect("plate set");
+        // A dyed pixel, then an undyed one; D1 decodes without alpha.
+        let images = HashMap::from([(
+            "g".to_owned(),
+            Image {
+                width: 2,
+                height: 1,
+                rgba: vec![255, 120, 255, 255, 0, 60, 255, 255],
+            },
+        )]);
+        let gearstack = |game| {
+            Plates::compose(&plate, &images, game)
+                .gearstack
+                .expect("gearstack")
+                .rgba
+        };
+        assert_eq!(
+            gearstack(Game::Destiny1),
+            [255, 120, 32, 255, 255, 60, 32, 0]
+        );
+        assert_eq!(gearstack(Game::Destiny2), images["g"].rgba);
     }
 }

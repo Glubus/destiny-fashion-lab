@@ -60,6 +60,7 @@ async fn ask(hash: u32) -> Found {
         hash,
         asset,
         dye_slots: found.dye_channels(),
+        game: viewer::Game::Destiny2,
     };
     Ok((found.label(), item))
 }

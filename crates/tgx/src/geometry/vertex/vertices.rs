@@ -21,7 +21,8 @@ pub struct Vertices {
     pub uv2: Vec<[f32; 2]>,
     /// From the data-driven vertex buffer; zero when the mesh has none.
     pub colors: Vec<[f32; 4]>,
-    /// Dye slot of each vertex, `0..=7`, from the low bits of the normal's `w`.
+    /// Dye slot of each vertex, `0..=7`, from the low bits of the normal's
+    /// `w`; for Destiny 1, from the part drawing the vertex.
     pub dye_slots: Vec<u8>,
     /// Skeleton bones moving each vertex.
     pub skin: Vec<Skin>,

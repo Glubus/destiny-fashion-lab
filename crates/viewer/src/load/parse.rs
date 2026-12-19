@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use tgx::{Body, Container, DecodeOptions, Gear, Mesh, Part, RenderMetadata, TexturePlate};
+use tgx::{Body, Container, DecodeOptions, Game, Gear, Mesh, Part, RenderMetadata, TexturePlate};
 
 use super::image::Image;
 use super::{CatalogItem, ItemGeometry, LoadedItem, Plates, SHADER_HOLOGRAM, STAGE_TRANSPARENTS};
@@ -92,14 +92,24 @@ pub(super) fn decode_images(
 
 /// An item's gear file and geometries, before its textures are decoded.
 pub(super) struct Parsed {
+    game: Game,
     gear: Gear,
     patterns: Vec<u32>,
     geometries: Vec<DecodedGeometry>,
 }
 
 impl Parsed {
-    pub(super) fn new(body: Body, gear: &[u8], geometry: &[Vec<u8>]) -> Result<Self, Error> {
-        let gear: Gear = serde_json::from_slice(gear)?;
+    pub(super) fn new(
+        body: Body,
+        game: Game,
+        gear: &[u8],
+        geometry: &[Vec<u8>],
+    ) -> Result<Self, Error> {
+        let gear = Gear::from_json(gear, game)?;
+        let options = DecodeOptions {
+            game,
+            ..DecodeOptions::default()
+        };
         // Wanted geometry → the pattern drawing it, the first one when
         // several share it.
         let mut wanted = HashMap::new();
@@ -119,12 +129,13 @@ impl Parsed {
             // name their textures, and the hands are among them.
             geometries.push(DecodedGeometry {
                 pattern,
-                meshes: tgx::decode_geometry(&container, &metadata, &DecodeOptions::default())?,
+                meshes: tgx::decode_geometry(&container, &metadata, &options)?,
                 plates: metadata.texture_plates.into_iter().next(),
             });
         }
         let patterns = gear.patterns(body, ANY_CLASS).map(|p| p.hash).collect();
         Ok(Self {
+            game,
             gear,
             patterns,
             geometries,
@@ -161,6 +172,7 @@ impl Parsed {
         images: HashMap<String, Image>,
         encoded: HashMap<String, Vec<u8>>,
     ) -> LoadedItem {
+        let game = self.game;
         let geometries = self
             .geometries
             .into_iter()
@@ -168,7 +180,7 @@ impl Parsed {
                 pattern: geometry.pattern,
                 plates: geometry
                     .plates
-                    .map(|plate_set| Plates::compose(&plate_set, &images)),
+                    .map(|plate_set| Plates::compose(&plate_set, &images, game)),
                 meshes: geometry.meshes,
             })
             .collect();

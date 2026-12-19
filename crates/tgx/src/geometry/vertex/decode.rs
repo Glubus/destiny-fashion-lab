@@ -2,14 +2,15 @@
 
 use super::{Vertices, attributes::Attributes, colors::read_colors, stream};
 use crate::{
-    Container, Error,
+    Container, Error, Game,
     geometry::{
         metadata::{BufferData, RenderMeshData},
         skin::SkinBuffer,
     },
 };
 
-/// Decodes every vertex of `mesh`: attributes, colors and skin.
+/// Decodes every vertex of `mesh`, a mesh of `game`: attributes, colors and
+/// skin.
 ///
 /// # Errors
 /// A file named by the metadata is missing or shorter than declared, or a
@@ -17,6 +18,7 @@ use crate::{
 pub(crate) fn decode_vertices(
     container: &Container<'_>,
     mesh: &RenderMeshData,
+    game: Game,
 ) -> Result<Vertices, Error> {
     let streams = stream::Stream::read_all(container, mesh)?;
     let count = mesh.vertex_buffers.first().map_or(0, BufferData::strides);
@@ -46,5 +48,5 @@ pub(crate) fn decode_vertices(
             })
         })
         .transpose()?;
-    Ok(attributes.finish(skin_buffer))
+    Ok(attributes.finish(skin_buffer, game))
 }

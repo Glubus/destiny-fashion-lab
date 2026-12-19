@@ -9,6 +9,7 @@ use super::{
     value_type::ValueType,
 };
 use crate::{
+    Game,
     axes::{y_up, y_up_w},
     geometry::{
         metadata::RenderMeshData,
@@ -109,8 +110,10 @@ impl Attributes {
         self.skin[v].uv_stride = Some(((w >> UV_STRIDE_SHIFT) & UV_STRIDE_MASK) as u16);
     }
 
-    /// Skins the vertices and fills the missing `uv2`.
-    pub(super) fn finish(self, skin_buffer: Option<SkinBuffer<'_>>) -> Vertices {
+    /// Skins the vertices and fills the missing `uv2`. A Destiny 1
+    /// `texcoord2` is the tiling of the detail textures over `uv0`, which
+    /// gives the detail coordinates.
+    pub(super) fn finish(self, skin_buffer: Option<SkinBuffer<'_>>, game: Game) -> Vertices {
         let Self {
             mut vertices,
             has_uv2,
@@ -120,9 +123,11 @@ impl Attributes {
         vertices.skin = skin::assign(&skin, skin_buffer);
         let uvs = vertices.uv2.iter_mut().zip(&vertices.uv0).zip(has_uv2);
         for ((uv2, uv0), has) in uvs {
-            if !has {
-                *uv2 = uv0.map(|c| c * 4.0);
-            }
+            *uv2 = match (has, game) {
+                (false, _) => uv0.map(|c| c * 4.0),
+                (true, Game::Destiny1) => [uv0[0] * uv2[0], uv0[1] * uv2[1]],
+                (true, Game::Destiny2) => *uv2,
+            };
         }
         vertices
     }

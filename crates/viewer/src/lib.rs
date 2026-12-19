@@ -22,7 +22,7 @@ pub use load::{
 pub use pose::{Joint, Pose, Rig};
 pub use quality::Quality;
 pub use render::{SLOTS, Scene, ViewShift, take_shader_error};
-pub use tgx::{Body, Clip, CoopTable, DyeAnimations, EffectTable, FRAME_RATE, Skeleton};
+pub use tgx::{Body, Clip, CoopTable, DyeAnimations, EffectTable, FRAME_RATE, Game, Skeleton};
 pub use three_d::{Context, RenderTarget};
 
 #[derive(Debug, thiserror::Error)]
