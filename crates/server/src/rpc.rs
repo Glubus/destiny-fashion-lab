@@ -77,8 +77,13 @@ impl Backend for Rpc {
         Ok(catalog_page(page))
     }
 
-    async fn item(&self, _: &Parts, hash: u32) -> Result<ItemResponse, FnError> {
-        Ok(services::catalog::item(&self.ctx, hash).await?)
+    async fn item(
+        &self,
+        _: &Parts,
+        game: dfl_types::game::Game,
+        hash: u32,
+    ) -> Result<ItemResponse, FnError> {
+        Ok(services::catalog::item(&self.ctx, game, hash).await?)
     }
 
     async fn dice_pool(&self, _: &Parts, class: Class) -> Result<RandomPool, FnError> {

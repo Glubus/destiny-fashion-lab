@@ -1,4 +1,7 @@
-use crate::outfit::{Label, Slot};
+use crate::{
+    game::Game,
+    outfit::{Label, Slot},
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -118,6 +121,9 @@ pub struct DyePalette {
 /// A catalog entry in a list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CatalogEntry {
+    /// The game of the entry; its hash is that game's.
+    #[serde(default)]
+    pub game: Game,
     pub hash: u32,
     pub name: String,
     pub icon: Option<String>,
@@ -143,6 +149,7 @@ impl CatalogEntry {
     #[must_use]
     pub fn label(&self) -> Label {
         Label {
+            game: self.game,
             name: self.name.clone(),
             icon: self.icon.clone(),
             exotic: self.exotic,
@@ -184,6 +191,9 @@ pub struct RandomPool {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct ItemResponse {
+    /// The game of the item; its hash is that game's.
+    #[serde(default)]
+    pub game: Game,
     #[cfg_attr(feature = "openapi", schema(example = 3_224_066_584_i64))]
     pub hash: i64,
     pub name: String,
@@ -222,6 +232,7 @@ impl ItemResponse {
     #[must_use]
     pub fn label(&self) -> Label {
         Label {
+            game: self.game,
             name: self.name.clone(),
             icon: self.icon.clone(),
             exotic: self.exotic,
@@ -265,6 +276,8 @@ mod tests {
         )
         .expect("an item");
         assert_eq!(item.label().source.as_deref(), Some("Raid"));
+        // An answer from before the games were told apart is Destiny 2's.
+        assert_eq!(item.label().game, Game::Destiny2);
         assert!(item.label().animated);
         assert_eq!(item.dye_channels(), BTreeMap::from([(10, 0), (11, 2)]));
     }

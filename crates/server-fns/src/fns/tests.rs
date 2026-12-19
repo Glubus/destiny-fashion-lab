@@ -1,6 +1,7 @@
 use super::*;
 use dfl_types::{
     catalog::ShaderColor,
+    game::Game,
     outfit::{Class, Kind, Slot},
     query::{
         catalog::CatalogQuery,
@@ -72,6 +73,11 @@ fn a_catalog_query_survives_the_url() {
         ),
     ] {
         let query = CatalogQuery {
+            game: if exotic.is_some() {
+                Game::Destiny1
+            } else {
+                Game::Destiny2
+            },
             kind,
             class: Class::Hunter,
             slot,
@@ -91,13 +97,20 @@ fn a_catalog_query_survives_the_url() {
 
 #[test]
 fn flat_arguments_survive_the_url() {
+    let item = Item {
+        hash: 3_224_066_584,
+        game: Game::Destiny1,
+    };
+    let back = through_the_query(&item);
+    assert_eq!((back.hash, back.game), (item.hash, item.game));
+    // The shared page preloads the item under this very URL.
     assert_eq!(
-        through_the_query(&Item {
-            hash: 3_224_066_584
-        })
-        .hash,
-        3_224_066_584
+        serde_qs::to_string(&item).expect("arguments encode"),
+        "hash=3224066584&game=destiny1"
     );
+    // A page from before Destiny 1 asks without the game: Destiny 2's.
+    let old: Item = serde_qs::from_str("hash=7").expect("old arguments decode");
+    assert_eq!((old.hash, old.game), (7, Game::Destiny2));
     assert_eq!(through_the_query(&SavedPage { page: 12 }).page, 12);
     let code = "aB3 /?&#é".to_owned();
     assert_eq!(through_the_query(&Outfit { code: code.clone() }).code, code);

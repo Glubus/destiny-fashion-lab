@@ -1,8 +1,11 @@
 use serde::{Deserialize, Serialize};
 
 use cdn::AnimatedDyes;
-use dfl_types::catalog::{
-    CatalogEntry, CatalogPage, DyePalette, ItemResponse, PoolOrnament, RandomPool, ShaderColor,
+use dfl_types::{
+    catalog::{
+        CatalogEntry, CatalogPage, DyePalette, ItemResponse, PoolOrnament, RandomPool, ShaderColor,
+    },
+    game::Game,
 };
 
 use super::common::Page;
@@ -12,6 +15,10 @@ use catalog::items;
 /// A catalog entry in a list, without its asset.
 #[derive(Debug, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct CatalogItem {
+    /// The game of the entry, `destiny2` or `destiny1`; its hash is that
+    /// game's.
+    #[serde(default)]
+    pub game: Game,
     #[schema(example = 3_224_066_584_i64)]
     pub hash: i64,
     pub name: String,
@@ -62,6 +69,7 @@ impl CatalogItem {
     pub fn new(item: items::Summary, animated_dyes: &AnimatedDyes) -> Self {
         Self {
             animated: animated_dyes.any(&item.dye_slots),
+            game: Game::parse(&item.game).unwrap_or_default(),
             hash: item.hash,
             name: item.name,
             icon: item.icon,
@@ -81,6 +89,7 @@ impl CatalogItem {
 pub fn item_response(item: items::Model, animated_dyes: &AnimatedDyes) -> ItemResponse {
     ItemResponse {
         animated: animated_dyes.any(&item.dye_slots),
+        game: Game::parse(&item.game).unwrap_or_default(),
         hash: item.hash,
         name: item.name,
         icon: item.icon,
@@ -111,6 +120,7 @@ pub fn catalog_page(page: Page<CatalogItem>) -> CatalogPage {
 /// The entry of the app for `item`; `None` for a hash that is not one.
 fn entry(item: CatalogItem) -> Option<CatalogEntry> {
     Some(CatalogEntry {
+        game: item.game,
         hash: u32::try_from(item.hash).ok()?,
         name: item.name,
         icon: item.icon,
@@ -152,7 +162,10 @@ pub fn random_pool(
 pub fn catalog_filter(
     query: &dfl_types::query::catalog::CatalogQuery,
 ) -> Result<items::Filter, crate::api_error::ApiError> {
-    let mut filter = serde_json::json!({ "kind": query.kind.as_str() });
+    let mut filter = serde_json::json!({
+        "game": query.game.as_str(),
+        "kind": query.kind.as_str(),
+    });
     if let Some((class, slot)) = query.per_slot() {
         filter["class"] = class.as_str().into();
         filter["slot"] = slot.as_str().into();

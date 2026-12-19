@@ -4,9 +4,9 @@ use serial_test::serial;
 use server::app::App;
 
 use crate::fixtures::{
-    EXOTIC_HELMET_SOURCE, REISSUED_ARMS, SHARED_HELMET_ORNAMENT, TITAN_EXOTIC_HELMET,
-    TITAN_EXOTIC_HELMET_ORNAMENT, TITAN_HELMET, WEAPON, animating, seed_catalog,
-    seed_reissue_and_collectibles,
+    DESTINY1_HELMET_NAME, EXOTIC_HELMET_SOURCE, REISSUED_ARMS, SHADER, SHARED_HELMET_ORNAMENT,
+    TITAN_EXOTIC_HELMET, TITAN_EXOTIC_HELMET_ORNAMENT, TITAN_HELMET, WEAPON, animating,
+    seed_catalog, seed_destiny1, seed_reissue_and_collectibles,
 };
 
 fn hashes(page: &Value) -> Vec<u64> {
@@ -101,6 +101,7 @@ async fn seed_shaders(ctx: &loco_rs::app::AppContext) {
     use sea_orm::ActiveModelTrait as _;
 
     let shader = |hash: u32, name: &str, dye: u32| Entry {
+        game: dfl_types::game::Game::Destiny2,
         hash,
         placement: Placement {
             kind: Kind::Shader,
@@ -135,6 +136,7 @@ async fn seed_shaders(ctx: &loco_rs::app::AppContext) {
     };
     let colored = |hash, colors: &[ShaderColor], palette: Option<&DyePalette>| {
         (
+            dfl_types::game::Game::Destiny2,
             hash,
             catalog::items::ShaderColors {
                 colors: colors.to_vec(),
@@ -252,6 +254,56 @@ async fn shows_an_item_with_its_asset() {
 
         let missing = request.get("/api/items/9999").await;
         assert_eq!(missing.status_code(), 404);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn each_game_has_its_own_items_under_a_shared_hash() {
+    request::<App, _, _>(|request, ctx| async move {
+        seed_catalog(&ctx.db).await;
+        seed_destiny1(&ctx.db).await;
+
+        // Without a game, Destiny 2's: what every link made before asks.
+        let item: Value = request
+            .get(&format!("/api/items/{TITAN_EXOTIC_HELMET}"))
+            .await
+            .json();
+        assert_eq!(item["name"], "Helm of Saint-14");
+        assert_eq!(item["game"], "destiny2");
+        let item: Value = request
+            .get(&format!("/api/items/{TITAN_EXOTIC_HELMET}?game=destiny1"))
+            .await
+            .json();
+        assert_eq!(item["name"], DESTINY1_HELMET_NAME);
+        assert_eq!(item["game"], "destiny1");
+        let missing = request
+            .get(&format!("/api/items/{TITAN_HELMET}?game=destiny1"))
+            .await;
+        assert_eq!(missing.status_code(), 404);
+
+        let helmets = "/api/catalog?kind=armor&class=titan&slot=helmet";
+        let destiny2: Value = request.get(helmets).await.json();
+        assert_eq!(
+            hashes(&destiny2),
+            [u64::from(TITAN_EXOTIC_HELMET), u64::from(TITAN_HELMET)]
+        );
+        assert_eq!(destiny2["items"][0]["name"], "Helm of Saint-14");
+        let destiny1: Value = request
+            .get(&format!("{helmets}&game=destiny1"))
+            .await
+            .json();
+        assert_eq!(hashes(&destiny1), [u64::from(TITAN_EXOTIC_HELMET)]);
+        assert_eq!(destiny1["items"][0]["name"], DESTINY1_HELMET_NAME);
+        assert_eq!(destiny1["items"][0]["game"], "destiny1");
+
+        let shaders: Value = request
+            .get("/api/catalog?kind=shader&game=destiny1")
+            .await
+            .json();
+        assert_eq!(hashes(&shaders), [u64::from(SHADER)]);
+        assert_eq!(shaders["items"][0]["name"], "Sulfur Burnish");
     })
     .await;
 }

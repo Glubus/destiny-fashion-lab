@@ -313,9 +313,28 @@ async fn refuses_paths_outside_the_viewer_folders() {
         for path in [
             "/cdn/Platform/Destiny2/Manifest/",
             "/cdn/common/destiny2_content/geometry/gear/sub/file.js",
+            // Destiny 1's manifest databases sit next to its viewer folders.
+            "/cdn/common/destiny_content/sqlite/asset/asset_sql_content_6fe4d7d9b58c335d4d484ab081e3ef36.content",
+            "/cdn/common/destiny_content/sqlite/en/world_sql_content_39adcbfdc2021172e8ccf4720ca76023.content",
+            "/cdn/common/destiny_content/file.js",
+            "/cdn/d1/Platform/Destiny/Manifest/",
         ] {
             request.get(path).await.assert_status_not_found();
         }
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn serves_stored_destiny1_files() {
+    request::<App, _, _>(|request, ctx| async move {
+        const D1_GEAR: &str = "common/destiny_content/geometry/gear/cached.js";
+        put(&ctx.storage, D1_GEAR, b"{}").await;
+
+        let response = request.get(&format!("/cdn/{D1_GEAR}")).await;
+        response.assert_status_ok();
+        assert_eq!(response.as_bytes().as_ref(), b"{}");
     })
     .await;
 }

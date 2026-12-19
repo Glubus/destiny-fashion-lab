@@ -2,26 +2,73 @@
 
 use std::fmt;
 
-/// The CDN folders the site reads: gear files, geometry, textures, the
-/// Destiny 1 animations holding the guardian skeleton, and the icons of
-/// items and emblems.
-const FOLDERS: [&str; 5] = [GEAR, GEOMETRY, TEXTURES, ANIMATIONS, ICONS];
+use crate::game::Game;
 
-/// Gear files: an item's dyes and the parts of its model.
-pub const GEAR: &str = "common/destiny2_content/geometry/gear/";
+/// The CDN folders of one game's items, relative to the CDN origin.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Folders {
+    /// Gear files: an item's dyes and the parts of its model.
+    pub gear: &'static str,
+    /// Meshes.
+    pub geometry: &'static str,
+    /// Containers of PNG and JPEG images, served with them as WebP.
+    pub textures: &'static str,
+    /// Icons of items (and emblems), one JPEG or PNG each, served as WebP.
+    pub icons: &'static str,
+}
 
-/// Meshes.
-pub const GEOMETRY: &str = "common/destiny2_content/geometry/platform/mobile/geometry/";
+impl Folders {
+    pub const DESTINY2: Self = Self {
+        gear: "common/destiny2_content/geometry/gear/",
+        geometry: "common/destiny2_content/geometry/platform/mobile/geometry/",
+        textures: "common/destiny2_content/geometry/platform/mobile/textures/",
+        icons: "common/destiny2_content/icons/",
+    };
+    pub const DESTINY1: Self = Self {
+        gear: "common/destiny_content/geometry/gear/",
+        geometry: "common/destiny_content/geometry/platform/mobile/geometry/",
+        textures: "common/destiny_content/geometry/platform/mobile/textures/",
+        icons: "common/destiny_content/icons/",
+    };
 
-/// The texture folder: containers of PNG and JPEG images, served with
-/// them as WebP.
-pub const TEXTURES: &str = "common/destiny2_content/geometry/platform/mobile/textures/";
+    /// The folders of `game`'s items.
+    #[must_use]
+    pub const fn of(game: Game) -> Self {
+        match game {
+            Game::Destiny2 => Self::DESTINY2,
+            Game::Destiny1 => Self::DESTINY1,
+        }
+    }
+
+    /// Whether `folder` holds texture containers, of either game.
+    #[must_use]
+    pub fn is_textures(folder: &str) -> bool {
+        folder == Self::DESTINY2.textures || folder == Self::DESTINY1.textures
+    }
+
+    /// Whether `folder` holds icons, of either game.
+    #[must_use]
+    pub fn is_icons(folder: &str) -> bool {
+        folder == Self::DESTINY2.icons || folder == Self::DESTINY1.icons
+    }
+}
 
 /// The Destiny 1 animations holding the guardian skeleton.
 pub const ANIMATIONS: &str = "common/destiny_content/animations/";
 
-/// Icons of items and emblems, one JPEG or PNG each, served as WebP.
-pub const ICONS: &str = "common/destiny2_content/icons/";
+/// The CDN folders the site reads: each game's gear files, geometry,
+/// textures and icons, and the animations holding the guardian skeleton.
+const ALLOWED: [&str; 9] = [
+    Folders::DESTINY2.gear,
+    Folders::DESTINY2.geometry,
+    Folders::DESTINY2.textures,
+    Folders::DESTINY2.icons,
+    Folders::DESTINY1.gear,
+    Folders::DESTINY1.geometry,
+    Folders::DESTINY1.textures,
+    Folders::DESTINY1.icons,
+    ANIMATIONS,
+];
 
 /// A file of one of the viewer's CDN folders: anything else is refused,
 /// so the cache is no open proxy to Bungie.
@@ -35,7 +82,7 @@ impl CdnPath {
     /// Parses `path`, relative to the CDN origin.
     #[must_use]
     pub fn parse(path: &str) -> Option<Self> {
-        let (folder, file) = FOLDERS
+        let (folder, file) = ALLOWED
             .iter()
             .find_map(|folder| Some((*folder, path.strip_prefix(folder)?)))?;
         let plain = !file.is_empty()
@@ -49,7 +96,7 @@ impl CdnPath {
         })
     }
 
-    /// The folder of the file: one of the constants of this module.
+    /// The folder of the file: one of [`Folders`] or [`ANIMATIONS`].
     #[must_use]
     pub const fn folder(&self) -> &'static str {
         self.folder
@@ -72,7 +119,7 @@ impl CdnPath {
     /// Media type of the file as the cache serves it.
     #[must_use]
     pub fn content_type(&self) -> &'static str {
-        if self.folder == ICONS {
+        if Folders::is_icons(self.folder) {
             return "image/webp";
         }
         match self.file.rsplit_once('.').map(|(_, ext)| ext) {
@@ -104,6 +151,9 @@ mod tests {
             CdnPath::parse("common/destiny_content/animations/destiny_player_skeleton.js")
                 .is_some()
         );
+        let d1_icon = CdnPath::parse("common/destiny_content/icons/ab12.jpg").expect("D1 icon");
+        assert_eq!(d1_icon.content_type(), "image/webp");
+        assert!(CdnPath::parse("common/destiny_content/geometry/gear/x.js").is_some());
 
         for refused in [
             "common/destiny2_content/geometry/gear/",
@@ -112,6 +162,12 @@ mod tests {
             "common/destiny2_content/geometry/gear/.hidden",
             "common/destiny2_content/sandbox/x.js",
             "Platform/Destiny2/Manifest/",
+            // Destiny 1 folders beside the four the viewer reads.
+            "common/destiny_content/sqlite/en/world_sql_content_39adcbfdc2021172e8ccf4720ca76023.content",
+            "common/destiny_content/sqlite/asset/asset_sql_content_6fe4d7d9b58c335d4d484ab081e3ef36.content",
+            "common/destiny_content/geometry/platform/web/geometry/x.tgxm",
+            "common/destiny_content/geometry/gear/sub/x.js",
+            "common/destiny_content/x.js",
         ] {
             assert_eq!(CdnPath::parse(refused), None, "{refused}");
         }

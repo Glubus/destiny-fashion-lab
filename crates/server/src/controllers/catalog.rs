@@ -8,9 +8,19 @@ use crate::{
     services::{self, Caller},
 };
 use catalog::items;
-use dfl_types::{catalog::ItemResponse, error::ErrorBody};
+use dfl_types::{catalog::ItemResponse, error::ErrorBody, game::Game};
 
-/// The newest imported manifest: its version and what it brought.
+/// Which game's item `GET /api/items/{hash}` reads.
+#[derive(Debug, Default, serde::Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(crate) struct ItemQuery {
+    /// `destiny2` (the default) or `destiny1`: Bungie reuses hashes across
+    /// the games.
+    #[param(value_type = Option<Game>)]
+    pub game: Option<Game>,
+}
+
+/// The newest imported Destiny 2 manifest: its version and what it brought.
 #[derive(serde::Serialize, utoipa::ToSchema)]
 pub(crate) struct ManifestResponse {
     /// The manifest's version string, as the import recorded it.
@@ -20,7 +30,7 @@ pub(crate) struct ManifestResponse {
     pub shaders: i64,
 }
 
-/// Reads the newest imported manifest
+/// Reads the newest imported Destiny 2 manifest
 ///
 /// The client-side snapshot and the shell's `Check for updates` compare their
 /// own version with this one; with nothing imported yet the route answers
@@ -37,7 +47,8 @@ pub(crate) struct ManifestResponse {
 )]
 #[debug_handler]
 pub(crate) async fn manifest(State(ctx): State<AppContext>) -> Result<Response, ApiError> {
-    let Some(import) = queries::manifest_imports::latest(&ctx.db).await? else {
+    let Some(import) = queries::manifest_imports::latest(&ctx.db, Game::Destiny2.as_str()).await?
+    else {
         return Ok(StatusCode::NOT_FOUND.into_response());
     };
     Ok(Json(ManifestResponse {
@@ -51,10 +62,11 @@ pub(crate) async fn manifest(State(ctx): State<AppContext>) -> Result<Response, 
 
 /// Lists the catalog
 ///
-/// Armor, ornaments, shaders and weapons, sorted by name, one entry per
-/// look. With `owned=true` and the session cookie, only what the account
-/// owns (answers 401 signed out, 409 `owned_unavailable` when Bungie
-/// cannot tell).
+/// Armor, ornaments, shaders and weapons of one game (Destiny 2 unless
+/// `game=destiny1`), sorted by name, one entry per look. With `owned=true`
+/// and the session cookie, only what the account owns (answers 401 signed
+/// out, 409 `owned_unavailable` when Bungie cannot tell); Bungie tells it of
+/// Destiny 2 only, so an owned Destiny 1 page is empty.
 #[utoipa::path(
     get,
     path = "/api/catalog",
@@ -89,24 +101,30 @@ pub(crate) async fn list(
 
 /// Reads one catalog entry
 ///
-/// The fields of a catalog entry plus its `season`, `asset` and `dye_slots`.
+/// The fields of a catalog entry plus its `season`, `asset` and `dye_slots`,
+/// of Destiny 2 unless `game=destiny1`.
 #[utoipa::path(
     get,
     path = "/api/items/{hash}",
     tag = "Catalog",
     operation_id = "getItem",
-    params(("hash" = u32, Path, format = Int64, description = "The item's hash, as in the catalog.")),
+    params(
+        ("hash" = u32, Path, format = Int64, description = "The item's hash, as in the catalog."),
+        ItemQuery,
+    ),
     responses(
         (status = 200, description = "The catalog entry.", body = ItemResponse),
-        (status = 404, description = "Unknown hash.", body = ErrorBody),
+        (status = 404, description = "Unknown hash in this game.", body = ErrorBody),
     ),
 )]
 #[debug_handler]
 pub(crate) async fn show(
     State(ctx): State<AppContext>,
     Path(hash): Path<u32>,
+    Query(query): Query<ItemQuery>,
 ) -> Result<Response, ApiError> {
-    Ok(Json(services::catalog::item(&ctx, hash).await?).into_response())
+    let game = query.game.unwrap_or_default();
+    Ok(Json(services::catalog::item(&ctx, game, hash).await?).into_response())
 }
 
 pub fn routes() -> Routes {

@@ -1,4 +1,4 @@
-use dfl_types::cdn::{CdnPath, ICONS, TEXTURES};
+use dfl_types::cdn::{CdnPath, Folders};
 
 use crate::Error;
 
@@ -12,10 +12,13 @@ pub(crate) type Convert = fn(&[u8]) -> Result<Vec<u8>, Error>;
 /// How [`crate::serve`] re-encodes the files of `path`'s folder; `None` for
 /// the folders it gives as they are.
 pub(crate) fn converter(path: &CdnPath) -> Option<Convert> {
-    match path.folder() {
-        TEXTURES => Some(compact_textures),
-        ICONS => Some(webp),
-        _ => None,
+    let folder = path.folder();
+    if Folders::is_textures(folder) {
+        Some(compact_textures)
+    } else if Folders::is_icons(folder) {
+        Some(webp)
+    } else {
+        None
     }
 }
 

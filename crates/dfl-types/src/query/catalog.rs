@@ -2,12 +2,16 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     catalog::ShaderColor,
+    game::Game,
     outfit::{Class, Kind, Slot},
 };
 
 /// A catalog search. `slot` is `None` for the weapon.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CatalogQuery {
+    /// Only this game's entries. The weapon is always Destiny 2's.
+    #[serde(default)]
+    pub game: Game,
     pub kind: Kind,
     pub class: Class,
     pub slot: Option<Slot>,
@@ -50,6 +54,7 @@ mod tests {
 
     fn query(kind: Kind, slot: Option<Slot>) -> CatalogQuery {
         CatalogQuery {
+            game: Game::Destiny2,
             kind,
             class: Class::Hunter,
             slot,

@@ -1,5 +1,6 @@
 use dfl_types::{
     catalog::{CatalogPage, ItemResponse, RandomPool},
+    game::Game,
     outfit::Class,
     query::catalog::CatalogQuery,
 };
@@ -20,13 +21,14 @@ pub async fn catalog(query: CatalogQuery) -> Result<CatalogPage, FnError> {
     forward!(catalog(query))
 }
 
-/// An item's display data and what the viewer loads for it.
+/// An item of `game` with its display data and what the viewer loads for
+/// it. Without `game` (a page loaded before Destiny 1 came), Destiny 2's.
 ///
 /// # Errors
-/// `NotFound` for a hash the catalog does not have.
+/// `NotFound` for a hash the catalog does not have in that game.
 #[server(prefix = "/rpc", input = GetUrl)]
-pub async fn item(hash: u32) -> Result<ItemResponse, FnError> {
-    forward!(item(hash))
+pub async fn item(hash: u32, #[server(default)] game: Game) -> Result<ItemResponse, FnError> {
+    forward!(item(game, hash))
 }
 
 /// Every shader and every non-exotic ornament a random look of `class`

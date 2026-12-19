@@ -76,7 +76,12 @@ impl Backend for Stand {
     async fn catalog(&self, _: &Parts, _: CatalogQuery) -> Result<CatalogPage, FnError> {
         unimplemented!()
     }
-    async fn item(&self, _: &Parts, _: u32) -> Result<ItemResponse, FnError> {
+    async fn item(
+        &self,
+        _: &Parts,
+        _: dfl_types::game::Game,
+        _: u32,
+    ) -> Result<ItemResponse, FnError> {
         unimplemented!()
     }
     async fn dice_pool(&self, _: &Parts, _: Class) -> Result<RandomPool, FnError> {

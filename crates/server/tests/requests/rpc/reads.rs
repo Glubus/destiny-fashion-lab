@@ -18,6 +18,7 @@ async fn every_read_gives_what_its_rest_route_gives() {
     <catalog::items::Model as catalog::items::ModelExt>::set_colors(
         &site.ctx.db,
         &[(
+            dfl_types::game::Game::Destiny2,
             SHADER,
             catalog::items::ShaderColors {
                 colors: vec![

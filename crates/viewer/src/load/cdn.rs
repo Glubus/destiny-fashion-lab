@@ -1,52 +1,23 @@
 //! Downloads item files from Bungie's CDN.
 
+use dfl_types::cdn::{ANIMATIONS, Folders};
 use futures_util::future::{try_join, try_join_all};
-use tgx::{Body, Files, Game};
+use tgx::{Body, Files};
 
 #[cfg(target_arch = "wasm32")]
 use super::parse::{Parsed, encoded_files};
 use super::{CatalogItem, LoadedItem};
 use crate::Error;
 
-/// The CDN folders of an item's files.
-#[derive(Debug, Clone, Copy)]
-struct Folders {
-    gear: &'static str,
-    geometry: &'static str,
-    textures: &'static str,
-}
-
-impl Folders {
-    const DESTINY2: Self = Self {
-        gear: "/common/destiny2_content/geometry/gear/",
-        geometry: "/common/destiny2_content/geometry/platform/mobile/geometry/",
-        textures: "/common/destiny2_content/geometry/platform/mobile/textures/",
-    };
-    /// Not in the server's copy of the CDN: Destiny 1 items load from
-    /// Bungie's (`Cdn::new`).
-    const DESTINY1: Self = Self {
-        gear: "/common/destiny_content/geometry/gear/",
-        geometry: "/common/destiny_content/geometry/platform/mobile/geometry/",
-        textures: "/common/destiny_content/geometry/platform/mobile/textures/",
-    };
-
-    const fn of(item: &CatalogItem) -> Self {
-        match item.game {
-            Game::Destiny2 => Self::DESTINY2,
-            Game::Destiny1 => Self::DESTINY1,
-        }
-    }
-}
-
-/// The guardian skeleton lives on the Destiny 1 side of the CDN.
-const ANIMATION_PATH: &str = "/common/destiny_content/animations/";
+/// The guardian skeleton, on the Destiny 1 side of the CDN ([`ANIMATIONS`]).
 const SKELETON_FILE: &str = "destiny_player_skeleton.js";
 /// An animation `name` is the file `destiny_player_animation_<name>.js`.
 const ANIMATION_FILE_PREFIX: &str = "destiny_player_animation_";
 
-/// `file` of the CDN folder `folder`, as a bundle names it.
+/// `file` of the CDN folder `folder`, relative to the origin, as a bundle
+/// names it.
 fn bundle_path(folder: &str, file: &str) -> String {
-    format!("{}{file}", folder.trim_start_matches('/'))
+    format!("{folder}{file}")
 }
 
 /// An item's files as the server's bundles group them: the item's own
@@ -58,7 +29,7 @@ fn bundle_groups(
     files: &Files<'_>,
     gear_file: &str,
 ) -> (Vec<String>, Vec<String>) {
-    let folders = Folders::of(item);
+    let folders = Folders::of(item.game);
     let mut dyes = item.asset.dye_textures();
     dyes.sort_unstable();
     let own = std::iter::once(bundle_path(folders.gear, gear_file))
@@ -159,9 +130,10 @@ impl Cdn {
         self
     }
 
-    /// Downloads a CDN file.
-    async fn get(&self, path: &str, file: &str) -> Result<Vec<u8>, Error> {
-        self.get_url(format!("{}{path}{file}", self.base_url)).await
+    /// Downloads `file` of the CDN folder `folder`.
+    async fn get(&self, folder: &str, file: &str) -> Result<Vec<u8>, Error> {
+        self.get_url(format!("{}/{folder}{file}", self.base_url))
+            .await
     }
 
     /// The URL of the bundle of `paths`, relative to the origin.
@@ -255,7 +227,7 @@ impl Cdn {
             }
             return Ok(prefetch);
         }
-        let folders = Folders::of(item);
+        let folders = Folders::of(item.game);
         let own: Vec<String> = std::iter::once(bundle_path(folders.gear, gear_file))
             .chain(
                 files
@@ -272,7 +244,7 @@ impl Cdn {
             .collect();
         for path in own {
             prefetch.files += 1;
-            let url = format!("{}{path}", self.base_url);
+            let url = format!("{}/{path}", self.base_url);
             if self.held(&url) {
                 prefetch.skipped += 1;
                 continue;
@@ -294,7 +266,7 @@ impl Cdn {
     /// # Errors
     /// A download failure or an invalid skeleton.
     pub async fn skeleton(&self) -> Result<tgx::Skeleton, Error> {
-        let bytes = self.get(ANIMATION_PATH, SKELETON_FILE).await?;
+        let bytes = self.get(ANIMATIONS, SKELETON_FILE).await?;
         Ok(tgx::Skeleton::from_json(&bytes)?)
     }
 
@@ -309,7 +281,7 @@ impl Cdn {
         skeleton: &tgx::Skeleton,
     ) -> Result<tgx::Clip, Error> {
         let bytes = self
-            .get(ANIMATION_PATH, &format!("{ANIMATION_FILE_PREFIX}{name}.js"))
+            .get(ANIMATIONS, &format!("{ANIMATION_FILE_PREFIX}{name}.js"))
             .await?;
         Ok(tgx::Clip::from_json(&bytes, skeleton)?)
     }
@@ -339,7 +311,7 @@ impl Cdn {
             let geometry = own.by_ref().take(files.geometry.len()).collect();
             (gear, geometry, own.chain(dyes).collect())
         } else {
-            let folders = Folders::of(item);
+            let folders = Folders::of(item.game);
             let containers = try_join(
                 try_join_all(files.geometry.iter().map(|f| self.get(folders.geometry, f))),
                 try_join_all(files.textures.iter().map(|f| self.get(folders.textures, f))),

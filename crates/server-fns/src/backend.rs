@@ -9,6 +9,7 @@ use dfl_types::{
     account::{Imported, Me},
     catalog::{CatalogPage, ItemResponse, RandomPool},
     gallery::GalleryPage,
+    game::Game,
     loadouts::Overview,
     my_outfits::MyOutfitsPage,
     outfit::{Class, CreatedOutfit, NewOutfit, Payload, SharedOutfit},
@@ -29,7 +30,7 @@ use crate::{FnError, rpc_options};
 #[async_trait::async_trait]
 pub trait Backend: Send + Sync + 'static {
     async fn catalog(&self, who: &Parts, query: CatalogQuery) -> Result<CatalogPage, FnError>;
-    async fn item(&self, who: &Parts, hash: u32) -> Result<ItemResponse, FnError>;
+    async fn item(&self, who: &Parts, game: Game, hash: u32) -> Result<ItemResponse, FnError>;
     /// What a random look of `class` draws among. No REST twin: only the app
     /// asks.
     async fn dice_pool(&self, who: &Parts, class: Class) -> Result<RandomPool, FnError>;
