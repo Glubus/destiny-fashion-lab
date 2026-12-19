@@ -129,19 +129,36 @@ impl Editor {
         self.animation.set(None);
     }
 
-    /// A new outfit of `class` and `body`: every slot and the weapon empty,
-    /// the editor's default stance, the picker closed.
-    pub fn start(&self, class: Class, body: Body) {
+    /// A new outfit of `class` and `body` dressed as [`Editor::dress_new`]
+    /// says for `game`, the weapon empty, the editor's default stance, the
+    /// picker closed.
+    pub fn start(&self, class: Class, body: Body, game: Game) {
         self.class.set(class);
         self.body.set(body);
-        for slot in self.slots {
-            slot.set(SlotPick::default());
-        }
+        self.dress_new(game);
         self.weapon.set(WeaponPick::default());
         self.pose.set(PoseAngles::preset(Preset::DEFAULT));
         self.animation.set(None);
         self.playing.set(true);
         self.picker.set(None);
+    }
+
+    /// The armor of a new outfit of the class shown: every slot empty for
+    /// Destiny 2 (the stage shows the class's default armor), the class's
+    /// Destiny 1 set for Destiny 1, without ornament or shader.
+    pub fn dress_new(&self, game: Game) {
+        let class = self.class.get_untracked();
+        for (slot, pick) in Slot::ALL.into_iter().zip(self.slots) {
+            pick.set(match game {
+                Game::Destiny2 => SlotPick::default(),
+                Game::Destiny1 => SlotPick {
+                    game,
+                    item: Some(class.destiny1_armor(slot)),
+                    ornament: None,
+                    shader: None,
+                },
+            });
+        }
     }
 
     /// Sets the `target.kind` choice of `target.slot`; a new armor piece
@@ -463,6 +480,35 @@ mod tests {
             let pick = editor.slot(Slot::Helmet).get_untracked();
             assert_eq!(pick.item, Some(class.default_armor(Slot::Helmet)));
             assert_eq!(pick.ornament, Some(2001));
+        });
+    }
+
+    #[test]
+    fn a_new_destiny1_outfit_wears_its_class_set_and_a_destiny2_one_none() {
+        Owner::new().with(|| {
+            let editor = Editor::new(None);
+            editor.choose(
+                PickerTarget {
+                    slot: None,
+                    kind: Kind::Weapon,
+                },
+                Some(ItemId::destiny2(9)),
+            );
+            editor.start(Class::Hunter, Body::Female, Game::Destiny1);
+            let saved = editor.payload();
+            assert_eq!((saved.class, saved.body), (Class::Hunter, Body::Female));
+            assert_eq!(saved.slots.len(), 5);
+            for slot in Slot::ALL {
+                let piece = &saved.slots[&slot];
+                assert_eq!(piece.game, Game::Destiny1);
+                assert_eq!(piece.item, Class::Hunter.destiny1_armor(slot));
+                assert_eq!((piece.ornament, piece.shader), (None, None));
+            }
+            // The weapon is the default one, Destiny 2's.
+            assert_eq!(saved.weapon, None);
+
+            editor.start(Class::Hunter, Body::Female, Game::Destiny2);
+            assert!(editor.payload().slots.is_empty());
         });
     }
 

@@ -70,6 +70,31 @@ impl Class {
             (Self::Warlock, Slot::ClassItem) => 324_248_047,
         }
     }
+
+    /// The Destiny 1 piece a new Destiny 1 outfit of this class wears in
+    /// `slot`: the class's Spliced set from Wrath of the Machine (Spliced
+    /// Cosmoclast, Nanomania, Red Miasma), one look per class, every piece
+    /// of which draws whole on both bodies.
+    #[must_use]
+    pub fn destiny1_armor(self, slot: Slot) -> u32 {
+        match (self, slot) {
+            (Self::Titan, Slot::Helmet) => 3_138_343_136,
+            (Self::Titan, Slot::Arms) => 3_976_262_649,
+            (Self::Titan, Slot::Chest) => 307_172_369,
+            (Self::Titan, Slot::Legs) => 2_011_530_291,
+            (Self::Titan, Slot::ClassItem) => 3_529_294_924,
+            (Self::Hunter, Slot::Helmet) => 661_529_958,
+            (Self::Hunter, Slot::Arms) => 2_903_199_471,
+            (Self::Hunter, Slot::Chest) => 1_823_306_243,
+            (Self::Hunter, Slot::Legs) => 691_310_313,
+            (Self::Hunter, Slot::ClassItem) => 1_047_302_226,
+            (Self::Warlock, Slot::Helmet) => 1_299_613_399,
+            (Self::Warlock, Slot::Arms) => 2_503_707_046,
+            (Self::Warlock, Slot::Chest) => 2_679_967_696,
+            (Self::Warlock, Slot::Legs) => 1_680_970_216,
+            (Self::Warlock, Slot::ClassItem) => 155_972_845,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

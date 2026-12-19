@@ -1,5 +1,6 @@
 //! `/editor`: a blank outfit, of a class and a body when the editor's "New"
-//! asks for them (`/editor?class=<class>&body=<body>`), or one imported from a character
+//! asks for them (`/editor?class=<class>&body=<body>`, and `&game=destiny1`
+//! for one in the class's Destiny 1 set), or one imported from a character
 //! (`/editor?import=<id>`, which the account menu links to), or from one of
 //! its in-game loadouts (`/editor?import=<id>&loadout=<slot>`, `any` for the id
 //! of whichever character has that slot), the guardian
@@ -12,6 +13,7 @@ use leptos::prelude::*;
 use leptos_meta::{Meta, Title};
 use leptos_router::hooks::use_query_map;
 
+use dfl_types::game::Game;
 use dfl_types::outfit::{Body, Class};
 use dfl_types::pose::PoseAngles;
 use state::{account, api, outfit::Editor};
@@ -27,6 +29,9 @@ pub fn EditorPage() -> impl IntoView {
     }
     if let Some(body) = query.get("body").as_deref().and_then(Body::parse) {
         editor.body.set(body);
+    }
+    if query.get("game").as_deref().and_then(Game::parse) == Some(Game::Destiny1) {
+        editor.dress_new(Game::Destiny1);
     }
     if let Some(id) = query.get("import") {
         let loadout = query.get("loadout").and_then(|slot| slot.parse().ok());

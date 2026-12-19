@@ -1,10 +1,11 @@
 use super::index_of;
 use super::picker::tile::{PickTile, chosen, shown_name};
 use super::random::{Settings, WEAPON, place};
+use dfl_types::game::Game;
 use dfl_types::outfit::{Body, Class, Kind, Slot};
 use glubus_ui::{
-    ActionButton, ActionKind, Dropdown, LinkField, Segmented, SlotCard, SlotLine, SlotLock,
-    TileSize,
+    ActionButton, ActionKind, Dropdown, LinkField, NoteKind, PageNote, Segmented, SlotCard,
+    SlotLine, SlotLock, TileSize,
 };
 use leptos::prelude::*;
 use state::outfit::{Editor, PickerTarget};
@@ -159,23 +160,34 @@ pub(super) fn WeaponCard(editor: Editor, random: RwSignal<Settings>) -> impl Int
 pub(super) fn NewOutfit(editor: Editor, open: RwSignal<bool>) -> impl IntoView {
     let class = RwSignal::new(editor.class.get_untracked());
     let body = RwSignal::new(editor.body.get_untracked());
+    let game = RwSignal::new(Game::Destiny2);
     #[cfg(feature = "hydrate")]
     let navigate = leptos_router::hooks::use_navigate();
     let start = Callback::new(move |()| {
-        let (class, body) = (class.get_untracked(), body.get_untracked());
-        editor.start(class, body);
+        let (class, body, game) = (
+            class.get_untracked(),
+            body.get_untracked(),
+            game.get_untracked(),
+        );
+        editor.start(class, body, game);
         open.set(false);
         #[cfg(feature = "hydrate")]
         navigate(
-            &format!("/editor?class={}&body={}", class.as_str(), body.as_str()),
+            &new_address(class, body, game),
             leptos_router::NavigateOptions::default(),
         );
     });
-    // The menu opens on the guardian shown.
+    // The menu opens on the guardian shown: Destiny 1 when it wears a
+    // Destiny 1 piece, else Destiny 2.
     Effect::new(move |_| {
         if open.get() {
             class.set(editor.class.get_untracked());
             body.set(editor.body.get_untracked());
+            game.set(if untrack(|| editor.wears_destiny1()) {
+                Game::Destiny1
+            } else {
+                Game::Destiny2
+            });
         }
     });
     let toggle = Callback::new(move |()| open.update(|open| *open = !*open));
@@ -238,19 +250,74 @@ pub(super) fn NewOutfit(editor: Editor, open: RwSignal<bool>) -> impl IntoView {
                     }
                 })
             />
+            <Segmented
+                label="Game"
+                glass=true
+                options=Game::ALL.map(|game| game.short().to_owned()).to_vec()
+                selected=Signal::derive(move || index_of(&Game::ALL, game.get()))
+                on_select=Callback::new(move |index: usize| {
+                    if let Some(choice) = Game::ALL.get(index) {
+                        game.set(*choice);
+                    }
+                })
+            />
             <ActionButton kind=ActionKind::Primary on_press=start>
                 "Start"
             </ActionButton>
-            <LinkField
-                heading="Or import from DIM"
-                value=dim_link
-                placeholder="dim.gg/… or a DIM loadout link"
-                label="DIM loadout link"
-                action="Import"
-                busy=importing
-                error=dim_error
-                on_submit=import_dim
-            />
+            // DIM knows Destiny 2 loadouts only.
+            <Show
+                when=move || game.get() == Game::Destiny2
+                fallback=|| {
+                    view! {
+                        <PageNote kind=NoteKind::Small>
+                            "DIM import brings Destiny 2 loadouts: switch to D2 to use it."
+                        </PageNote>
+                    }
+                }
+            >
+                <LinkField
+                    heading="Or import from DIM"
+                    value=dim_link
+                    placeholder="dim.gg/… or a DIM loadout link"
+                    label="DIM loadout link"
+                    action="Import"
+                    busy=importing
+                    error=dim_error
+                    on_submit=import_dim
+                />
+            </Show>
         </Dropdown>
+    }
+}
+
+/// Where "New" goes: the class and the body, and the game when it is
+/// Destiny 1 (a Destiny 2 outfit keeps the address it always had).
+#[cfg_attr(not(feature = "hydrate"), allow(dead_code))]
+fn new_address(class: Class, body: Body, game: Game) -> String {
+    let address = format!("/editor?class={}&body={}", class.as_str(), body.as_str());
+    match game {
+        Game::Destiny2 => address,
+        Game::Destiny1 => format!("{address}&game={}", game.as_str()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::new_address;
+    use dfl_types::{
+        game::Game,
+        outfit::{Body, Class},
+    };
+
+    #[test]
+    fn new_keeps_the_destiny2_address_and_names_destiny1() {
+        assert_eq!(
+            new_address(Class::Hunter, Body::Female, Game::Destiny2),
+            "/editor?class=hunter&body=female"
+        );
+        assert_eq!(
+            new_address(Class::Warlock, Body::Male, Game::Destiny1),
+            "/editor?class=warlock&body=male&game=destiny1"
+        );
     }
 }
