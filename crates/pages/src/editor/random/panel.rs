@@ -69,8 +69,7 @@ pub(in crate::editor) fn RandomSettings(
                 .unwrap_or_default()
         }
     });
-    // Nothing to search on the server, and no `LocalResource` there: one read
-    // under a `Suspense` makes the server send the fallback for the whole page.
+    // Nothing to search on the server, and no `LocalResource` there.
     #[cfg(not(feature = "hydrate"))]
     let found = {
         let _ = editor;
@@ -231,8 +230,13 @@ pub(in crate::editor) fn RandomSettings(
                 stacked=true
                 on_input=crate::editor::picker::search::debounce::after_typing(move |value| text.set(value))
             />
-            <div class="gu-drop-tiles">{results}</div>
-            {more}
+            // Its own boundary: a read of `found` under the editor page's
+            // `Suspense` swaps the whole editor for "Loading…" at every
+            // search, the panel's opening included.
+            <Transition fallback=|| ()>
+                <div class="gu-drop-tiles">{results}</div>
+                {more}
+            </Transition>
             <FilterRow>
                 {move || {
                     settings
