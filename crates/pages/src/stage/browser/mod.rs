@@ -12,6 +12,9 @@ pub(crate) use self::{
         items::{Learn, Want, evict, is_cached, load, want, want_weapon},
     },
     input::{joint_drag::joint_down, pointer_down, pointer_move, pointer_up, wheel},
-    pose::{animation::set_animation, frozen_pose, pose_of, preview::preview, set_pose},
+    pose::{
+        animation::set_animation, export::export_model, frozen_pose, pose_of, preview::preview,
+        set_pose,
+    },
     scene::{mount, unmount, view::refit},
 };

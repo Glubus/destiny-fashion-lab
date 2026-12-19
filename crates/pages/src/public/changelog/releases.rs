@@ -6,6 +6,30 @@ use glubus_ui::{Change, UpdateRelease};
 /// change is a plain sentence about what a player sees.
 pub const RELEASES: &[UpdateRelease] = &[
     UpdateRelease {
+        version: "0.5.0",
+        date: "2026-12-19",
+        changes: &[
+            Change::new(
+                "Search the gallery by outfit name, tag or creator. Put # before a word to look in tags only, @ to look at creators only.",
+            ),
+            Change::new(
+                "Actions > Export 3D model (.glb) saves the guardian as shown, in its pose, to open in Blender or any 3D viewer. Parts are colored by their dyes; game textures are not included.",
+            ),
+            Change::new(
+                "Pick the site's accent color in the footer: one of the subclass colors, or any other. This browser remembers it.",
+            ),
+            Change::improved(
+                "The mouse wheel zooms toward the point under the cursor instead of the center.",
+            ),
+            Change::improved(
+                "Parts drawn with the game's own effect materials, like the glowing cracks of Verity's Brow, now show.",
+            ),
+            Change::improved(
+                "On a hunter, helmets that take the cloak's hood off in game (Couturier Mask, Omnioculus Mask, Blanka, Chromacloak Visage, Autonomous Flayer Mask and others) hide it here too.",
+            ),
+        ],
+    },
+    UpdateRelease {
         version: "0.4.0",
         date: "2026-12-17",
         changes: &[

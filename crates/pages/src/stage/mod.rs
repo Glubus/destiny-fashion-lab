@@ -37,3 +37,10 @@ pub fn capture_preview(pose: Option<&dfl_types::pose::PoseAngles>) -> Option<Str
 pub fn frozen_pose() -> Option<dfl_types::pose::PoseAngles> {
     browser::frozen_pose()
 }
+
+/// Saves what is on the stage as a 3D model (`.glb`) through the browser's
+/// download; `false` when there is nothing to save yet.
+#[cfg(feature = "hydrate")]
+pub fn export_model() -> bool {
+    browser::export_model()
+}

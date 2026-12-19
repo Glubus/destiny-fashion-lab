@@ -15,6 +15,8 @@
 //!
 //! `--joint` turns a skeleton bone (`b_l_upperarm`, …) by degrees about
 //! the rest axes; repeat it to build a pose.
+//!
+//! `--glb <file>` also writes the armor as a glTF binary, in the pose given.
 
 use three_d::{SurfaceSettings, Window};
 use viewer::{
@@ -47,6 +49,8 @@ struct Args {
     pose: Option<Pose>,
     clip: Option<String>,
     times: Vec<f32>,
+    /// Where to write the glTF binary of the armor.
+    glb: Option<String>,
 }
 
 fn args() -> Args {
@@ -71,6 +75,7 @@ fn args() -> Args {
         pose: None,
         clip: None,
         times: vec![0.0],
+        glb: None,
     };
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -79,6 +84,7 @@ fn args() -> Args {
             "--dye-animations" => parsed.dye_animations = args.next(),
             "--coop" => parsed.coop = args.next(),
             "--effects" => parsed.effects = args.next(),
+            "--glb" => parsed.glb = args.next(),
             "--size" => {
                 let spec = args.next().expect("--size <width>x<height>");
                 let (width, height) = spec.split_once('x').expect("--size <width>x<height>");
@@ -222,6 +228,16 @@ fn main() {
         scene.set_slot(slot, Some(item), own_shader.as_ref().or(shader.as_ref()));
     }
     scene.set_weapon(weapon.as_ref(), None);
+    if let Some(path) = &args.glb {
+        let mut slots: [Option<(&LoadedItem, Option<&LoadedItem>)>; viewer::SLOTS] =
+            Default::default();
+        for (slot, (item, own_shader)) in items.iter().enumerate().take(viewer::SLOTS) {
+            slots[slot] = Some((item, own_shader.as_ref().or(shader.as_ref())));
+        }
+        let bytes = scene.export_glb(slots, rig.as_ref());
+        std::fs::write(path, &bytes).expect("glb written");
+        println!("wrote {path} ({} bytes)", bytes.len());
+    }
     scene.frame();
     scene.orbit(-args.yaw * 100.0, 0.0);
     if let Some(point) = args.focus {

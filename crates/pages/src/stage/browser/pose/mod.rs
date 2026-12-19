@@ -1,4 +1,5 @@
 pub(in crate::stage::browser) mod animation;
+pub(in crate::stage::browser) mod export;
 pub(in crate::stage::browser) mod preview;
 
 use crate::stage::Markers;

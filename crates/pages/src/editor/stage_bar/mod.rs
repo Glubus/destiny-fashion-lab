@@ -230,6 +230,14 @@ pub(super) fn StageBar(
             ]),
         ),
         MenuAction::new(
+            "Export 3D model (.glb)",
+            Callback::new(move |()| {
+                close_panels();
+                #[cfg(feature = "hydrate")]
+                let _ = crate::stage::export_model();
+            }),
+        ),
+        MenuAction::new(
             "Delete",
             Callback::new(move |()| {
                 close_panels();

@@ -6,7 +6,7 @@ use std::{
     rc::Rc,
 };
 
-use tgx::{CoopTable, DyeAnimations, EffectTable, HOOD_TOP, removes_hood};
+use tgx::{CoopTable, DyeAnimations, EffectTable, HOOD_TOP, PartKey, removes_hood};
 use three_d::InnerSpace;
 use three_d::{
     AxisAlignedBoundingBox, Camera, ClearState, Context, Geometry, RenderTarget, Vec3, Viewport,
@@ -15,6 +15,7 @@ use three_d::{
 use super::camera::{FIELD_OF_VIEW_DEGREES, Orbit, ShiftedViewer, ViewShift};
 use super::capture::{Offscreen, SNAPSHOT_SUPERSAMPLING, Silhouette, average_down, mask_bounds};
 use crate::Quality;
+use crate::export::{self, Piece};
 use crate::load::{Image, LoadedItem};
 use crate::pose::{BoneTexture, Rig, SharedBones};
 use crate::render::effects::ssao::Ssao;
@@ -228,6 +229,45 @@ impl Scene {
         // Weapon models sit in the grip bone's axes, grip at the origin.
         self.weapon_mount.set(rig.and_then(Rig::right_grip));
         self.shadows_stale = true;
+    }
+
+    /// The `.glb` of what the scene shows of the armor: `items` are, for
+    /// each slot, what was put there (the item and its shader), `rig` the
+    /// pose shown (`None`: the rest pose). Parts the cross-item rules hide
+    /// are left out. Colors come from the dyes; textures are not exported.
+    #[must_use]
+    pub fn export_glb(
+        &self,
+        items: [Option<(&LoadedItem, Option<&LoadedItem>)>; SLOTS],
+        rig: Option<&Rig>,
+    ) -> Vec<u8> {
+        const NAMES: [&str; SLOTS] = ["helmet", "arms", "chest", "legs", "class_item"];
+        let shown: Vec<HashSet<PartKey>> = self
+            .slots
+            .iter()
+            .map(|parts| {
+                parts
+                    .iter()
+                    .filter(|part| part.geometry.drawn)
+                    .map(|part| part.geometry.key)
+                    .collect()
+            })
+            .collect();
+        let pieces: Vec<Piece<'_>> = items
+            .into_iter()
+            .zip(&shown)
+            .zip(NAMES)
+            .filter_map(|((item, shown), name)| {
+                let (item, shader) = item?;
+                Some(Piece {
+                    name,
+                    item,
+                    shader,
+                    shown,
+                })
+            })
+            .collect();
+        export::glb(&pieces, rig.map(Rig::matrices))
     }
 
     /// Rotates the camera by a drag of `dx`, `dy` pixels.

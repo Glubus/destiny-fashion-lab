@@ -8,6 +8,7 @@
 //!
 //! Ported from [tgxm-loader](https://github.com/SolUnshadowed/tgxm-loader) (GPL-3.0).
 
+mod export;
 mod load;
 mod pose;
 mod quality;
