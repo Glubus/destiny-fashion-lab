@@ -12,8 +12,15 @@ use state::text::{Action, explain};
 pub struct SocialFeed {
     pub(super) code: StoredValue<Option<String>>,
     /// The last answer of the server, or what an optimistic change made of it.
-    pub(super) data: LocalResource<Result<Social, String>>,
+    pub(super) data: Answer,
 }
+
+#[cfg(feature = "hydrate")]
+type Answer = LocalResource<Result<Social, String>>;
+/// The server reads nothing, and holds no `LocalResource`: one read under a
+/// `Suspense` makes the server send the fallback for the whole page.
+#[cfg(not(feature = "hydrate"))]
+type Answer = RwSignal<Option<Result<Social, String>>>;
 
 impl SocialFeed {
     /// A feed of `code`'s outfit. Without a code there is no social side to
@@ -33,10 +40,7 @@ impl SocialFeed {
             }
         });
         #[cfg(not(feature = "hydrate"))]
-        let data = {
-            let _ = stored;
-            LocalResource::new(|| async { Err::<Social, String>(String::new()) })
-        };
+        let data = RwSignal::new(None);
         Self { code: stored, data }
     }
 

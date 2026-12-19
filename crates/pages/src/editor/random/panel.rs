@@ -68,10 +68,12 @@ pub(in crate::editor) fn RandomSettings(
                 .unwrap_or_default()
         }
     });
+    // Nothing to search on the server, and no `LocalResource` there: one read
+    // under a `Suspense` makes the server send the fallback for the whole page.
     #[cfg(not(feature = "hydrate"))]
     let found = {
         let _ = editor;
-        LocalResource::new(|| async { (Vec::<dfl_types::catalog::CatalogEntry>::new(), 0_u64) })
+        Signal::stored(None::<(Vec<dfl_types::catalog::CatalogEntry>, u64)>)
     };
     let toggle = move |shader: Chosen| {
         Callback::new(move |()| settings.update(|s| s.toggle_chosen(shader.clone())))
