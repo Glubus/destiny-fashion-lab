@@ -10,7 +10,7 @@ mod thumbnails;
 
 pub use self::{
     account::{LoadoutsPage, MyOutfitsPage, SavedPage},
-    chrome::{CharacterBanner, ImportToast, NavBar},
+    chrome::{APPLY_SAVED, AccentPicker, CharacterBanner, ImportToast, NavBar},
     editor::EditorPage,
     public::{
         ChangelogNotice, ChangelogPage, Creator, Gallery, Landing, Look, NotFound, RELEASES, Shared,

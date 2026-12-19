@@ -180,3 +180,38 @@
   padding-top: 12px;
   border-top: 1px solid var(--pv-line);
 }
+
+/* The accent colour row in the footer. */
+.accent-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin-bottom: 12px;
+}
+
+.accent-picker .gu-swatches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.accent-picker .gu-swatches-dots {
+  display: flex;
+}
+
+.accent-custom {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.accent-custom input {
+  width: 32px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--pv-border-strong);
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}

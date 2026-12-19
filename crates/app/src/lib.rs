@@ -15,8 +15,9 @@ use leptos_router::{
 };
 
 use pages::{
-    ChangelogNotice, ChangelogPage, Creator, EditorPage, Gallery, ImportToast, Landing,
-    LoadoutsPage, Look, MyOutfitsPage, NavBar, NotFound, SITE_NAME, SavedPage, Shared,
+    APPLY_SAVED, AccentPicker, ChangelogNotice, ChangelogPage, Creator, EditorPage, Gallery,
+    ImportToast, Landing, LoadoutsPage, Look, MyOutfitsPage, NavBar, NotFound, SITE_NAME,
+    SavedPage, Shared,
 };
 use state::{account, outfit, owned, saved};
 /// Where the source code is published.
@@ -32,6 +33,7 @@ pub fn shell(options: LeptosOptions, stylesheet: &'static str) -> impl IntoView 
                 <meta charset="utf-8"/>
                 <meta name="viewport" content="width=device-width, initial-scale=1"/>
                 <link rel="stylesheet" href=stylesheet/>
+                <script inner_html=APPLY_SAVED></script>
                 <HydrationScripts options/>
                 <MetaTags/>
             </head>
@@ -68,6 +70,7 @@ pub fn App() -> impl IntoView {
                 </Routes>
             </main>
             <SiteFooter>
+                <AccentPicker/>
                 <p><a href=SOURCE_URL rel="noopener" target="_blank">"Source code on GitHub"</a>" · GPL-3.0"</p>
                 <p>"Not affiliated with Bungie. Destiny 2 and its content are trademarks and copyrights of Bungie, Inc."</p>
             </SiteFooter>
